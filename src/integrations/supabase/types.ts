@@ -14,7 +14,339 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      analyses: {
+        Row: {
+          analysis_json: Json
+          business_summary: string | null
+          created_at: string
+          executive_summary: string | null
+          id: string
+          model: string | null
+          prospect_id: string
+          user_id: string
+          website_fetched: boolean
+        }
+        Insert: {
+          analysis_json: Json
+          business_summary?: string | null
+          created_at?: string
+          executive_summary?: string | null
+          id?: string
+          model?: string | null
+          prospect_id: string
+          user_id: string
+          website_fetched?: boolean
+        }
+        Update: {
+          analysis_json?: Json
+          business_summary?: string | null
+          created_at?: string
+          executive_summary?: string | null
+          id?: string
+          model?: string | null
+          prospect_id?: string
+          user_id?: string
+          website_fetched?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analyses_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_messages: {
+        Row: {
+          channel: string
+          content: string
+          created_at: string
+          id: string
+          prospect_id: string
+          tone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          channel: string
+          content: string
+          created_at?: string
+          id?: string
+          prospect_id: string
+          tone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          content?: string
+          created_at?: string
+          id?: string
+          prospect_id?: string
+          tone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_messages_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          account_type: string | null
+          agency_description: string | null
+          agency_name: string | null
+          client_size: string | null
+          country: string | null
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          onboarded: boolean
+          outreach_length: string
+          outreach_tone: string
+          target_industries: string | null
+          target_markets: string | null
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          account_type?: string | null
+          agency_description?: string | null
+          agency_name?: string | null
+          client_size?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id: string
+          onboarded?: boolean
+          outreach_length?: string
+          outreach_tone?: string
+          target_industries?: string | null
+          target_markets?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          account_type?: string | null
+          agency_description?: string | null
+          agency_name?: string | null
+          client_size?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          onboarded?: boolean
+          outreach_length?: string
+          outreach_tone?: string
+          target_industries?: string | null
+          target_markets?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: []
+      }
+      prospect_notes: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          prospect_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          prospect_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          prospect_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_notes_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prospects: {
+        Row: {
+          business_name: string
+          city: string | null
+          confidence_score: number | null
+          country: string | null
+          created_at: string
+          facebook: string | null
+          id: string
+          industry: string
+          instagram: string | null
+          linkedin: string | null
+          notes: string | null
+          opportunity_score: number | null
+          priority: string | null
+          recommended_service: string | null
+          status: string
+          top_opportunity: string | null
+          updated_at: string
+          user_id: string
+          website: string | null
+        }
+        Insert: {
+          business_name: string
+          city?: string | null
+          confidence_score?: number | null
+          country?: string | null
+          created_at?: string
+          facebook?: string | null
+          id?: string
+          industry: string
+          instagram?: string | null
+          linkedin?: string | null
+          notes?: string | null
+          opportunity_score?: number | null
+          priority?: string | null
+          recommended_service?: string | null
+          status?: string
+          top_opportunity?: string | null
+          updated_at?: string
+          user_id: string
+          website?: string | null
+        }
+        Update: {
+          business_name?: string
+          city?: string | null
+          confidence_score?: number | null
+          country?: string | null
+          created_at?: string
+          facebook?: string | null
+          id?: string
+          industry?: string
+          instagram?: string | null
+          linkedin?: string | null
+          notes?: string | null
+          opportunity_score?: number | null
+          priority?: string | null
+          recommended_service?: string | null
+          status?: string
+          top_opportunity?: string | null
+          updated_at?: string
+          user_id?: string
+          website?: string | null
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          plan: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      usage_periods: {
+        Row: {
+          analyses_used: number
+          analysis_limit: number
+          billing_period: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          analyses_used?: number
+          analysis_limit?: number
+          billing_period: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analyses_used?: number
+          analysis_limit?: number
+          billing_period?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_services: {
+        Row: {
+          created_at: string
+          id: string
+          service_name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          service_name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          service_name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
