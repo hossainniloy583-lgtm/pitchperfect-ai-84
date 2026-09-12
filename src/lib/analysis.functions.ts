@@ -1,0 +1,212 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const analyzeProspect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { prospect_id: string }) => input)
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { callAi, extractJson, validateReport, ANALYST_SYSTEM_PROMPT, DEFAULT_MODEL, AiError } =
+      await import("./ai.server");
+    const { fetchSiteSnapshot } = await import("./scrape.server");
+    const { buildAnalysisPrompt } = await import("./analysis.server");
+    const { ensureUsage, consumeCredit } = await import("./usage.server");
+
+    const { data: prospect } = await supabase
+      .from("prospects")
+      .select("*")
+      .eq("id", data.prospect_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!prospect) throw new Error("Prospect not found.");
+
+    const usage = await ensureUsage(userId);
+    if (usage.analyses_used >= usage.analysis_limit) {
+      throw new Error("NO_CREDITS");
+    }
+
+    const [profileRes, servicesRes] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("user_services").select("service_name").eq("user_id", userId),
+    ]);
+    const profile = profileRes.data;
+
+    const snapshot = prospect.website ? await fetchSiteSnapshot(prospect.website) : null;
+
+    const prompt = buildAnalysisPrompt(
+      {
+        business_name: prospect.business_name,
+        industry: prospect.industry,
+        country: prospect.country,
+        city: prospect.city,
+        website: prospect.website,
+        instagram: prospect.instagram,
+        facebook: prospect.facebook,
+        linkedin: prospect.linkedin,
+        notes: prospect.notes,
+      },
+      {
+        services: (servicesRes.data ?? []).map((s) => s.service_name),
+        account_type: profile?.account_type ?? null,
+        agency_name: profile?.agency_name ?? null,
+        target_markets: profile?.target_markets ?? null,
+        agency_description: profile?.agency_description ?? null,
+        outreach_tone: profile?.outreach_tone ?? "Professional",
+        outreach_length: profile?.outreach_length ?? "Medium",
+      },
+      snapshot,
+    );
+
+    let report;
+    try {
+      const raw = await callAi({ system: ANALYST_SYSTEM_PROMPT, user: prompt, json: true });
+      report = validateReport(extractJson(raw));
+    } catch (err) {
+      if (err instanceof AiError && err.code === "rate_limit") throw new Error("RATE_LIMIT");
+      if (err instanceof AiError && err.code === "credits") throw new Error("AI_CREDITS");
+      console.error("analysis failed", err);
+      throw new Error("ANALYSIS_FAILED");
+    }
+
+    const { data: analysis, error: insertErr } = await supabase
+      .from("analyses")
+      .insert({
+        prospect_id: prospect.id,
+        user_id: userId,
+        business_summary: report.business_summary,
+        executive_summary: report.executive_summary,
+        analysis_json: report as unknown as never,
+        website_fetched: Boolean(snapshot?.ok),
+        model: DEFAULT_MODEL,
+      })
+      .select()
+      .single();
+    if (insertErr) throw new Error("ANALYSIS_FAILED");
+
+    await supabase
+      .from("prospects")
+      .update({
+        opportunity_score: report.opportunity_score,
+        confidence_score: report.confidence_score,
+        priority: report.priority,
+        top_opportunity: report.top_opportunities[0]?.title ?? null,
+        recommended_service: report.recommended_services[0]?.service ?? null,
+        status: prospect.status === "New" ? "Reviewed" : prospect.status,
+      })
+      .eq("id", prospect.id)
+      .eq("user_id", userId);
+
+    for (const [channel, content] of Object.entries(report.outreach)) {
+      if (!content) continue;
+      await supabase.from("outreach_messages").upsert(
+        {
+          user_id: userId,
+          prospect_id: prospect.id,
+          channel,
+          content,
+          tone: profile?.outreach_tone ?? "Professional",
+        },
+        { onConflict: "prospect_id,channel" },
+      );
+    }
+
+    await consumeCredit(userId, usage.billing_period);
+
+    return { analysis_id: analysis.id, website_fetched: Boolean(snapshot?.ok) };
+  });
+
+export const regenerateOutreach = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string }) => input)
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { callAi, AiError } = await import("./ai.server");
+    const { OUTREACH_SYSTEM, buildOutreachPrompt, summarizeReport } = await import(
+      "./analysis.server"
+    );
+
+    const { data: prospect } = await supabase
+      .from("prospects")
+      .select("*")
+      .eq("id", data.prospect_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!prospect) throw new Error("Prospect not found.");
+
+    const [analysisRes, profileRes, servicesRes, currentRes] = await Promise.all([
+      supabase
+        .from("analyses")
+        .select("analysis_json")
+        .eq("prospect_id", prospect.id)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("user_services").select("service_name").eq("user_id", userId),
+      supabase
+        .from("outreach_messages")
+        .select("content")
+        .eq("prospect_id", prospect.id)
+        .eq("user_id", userId)
+        .eq("channel", data.channel)
+        .maybeSingle(),
+    ]);
+
+    if (!analysisRes.data) throw new Error("Run an analysis for this prospect first.");
+    const profile = profileRes.data;
+
+    const prompt = buildOutreachPrompt({
+      channel: data.channel,
+      businessName: prospect.business_name,
+      industry: prospect.industry,
+      location: [prospect.city, prospect.country].filter(Boolean).join(", "),
+      reportSummary: summarizeReport(analysisRes.data.analysis_json as Record<string, unknown>),
+      services: (servicesRes.data ?? []).map((s) => s.service_name),
+      agencyName: profile?.agency_name ?? null,
+      tone: profile?.outreach_tone ?? "Professional",
+      length: profile?.outreach_length ?? "Medium",
+      current: currentRes.data?.content ?? null,
+      adjustment: data.adjustment ?? null,
+    });
+
+    let content: string;
+    try {
+      const raw = await callAi({ system: OUTREACH_SYSTEM, user: prompt });
+      content = raw.trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/, "").trim();
+    } catch (err) {
+      if (err instanceof AiError && err.code === "rate_limit") throw new Error("RATE_LIMIT");
+      console.error("outreach failed", err);
+      throw new Error("OUTREACH_FAILED");
+    }
+
+    const { error } = await supabase.from("outreach_messages").upsert(
+      {
+        user_id: userId,
+        prospect_id: prospect.id,
+        channel: data.channel,
+        content,
+        tone: profile?.outreach_tone ?? "Professional",
+      },
+      { onConflict: "prospect_id,channel" },
+    );
+    if (error) throw new Error("Could not save the message.");
+    return { content };
+  });
+
+export const saveOutreach = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { prospect_id: string; channel: string; content: string }) => input)
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("outreach_messages").upsert(
+      {
+        user_id: context.userId,
+        prospect_id: data.prospect_id,
+        channel: data.channel,
+        content: data.content.slice(0, 8000),
+      },
+      { onConflict: "prospect_id,channel" },
+    );
+    if (error) throw new Error("Could not save the message.");
+    return { ok: true };
+  });
