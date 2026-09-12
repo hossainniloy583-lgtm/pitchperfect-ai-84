@@ -5,9 +5,9 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/s
 import { Wordmark } from "@/components/brand";
 
 const links = [
-  { to: "/", hash: "product", label: "Product" },
-  { to: "/", hash: "how-it-works", label: "How It Works" },
-  { to: "/pricing", label: "Pricing" },
+  { href: "/#product", label: "Product" },
+  { href: "/#how-it-works", label: "How It Works" },
+  { href: "/pricing", label: "Pricing" },
 ];
 
 export function MarketingNav() {
@@ -20,14 +20,13 @@ export function MarketingNav() {
         <Wordmark />
         <div className="hidden items-center gap-1 md:flex">
           {links.map((l) => (
-            <Link
+            <a
               key={l.label}
-              to={l.to}
-              hash={l.hash}
+              href={l.href}
               className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               {l.label}
-            </Link>
+            </a>
           ))}
         </div>
         <div className="hidden items-center gap-2 md:flex">
@@ -48,14 +47,13 @@ export function MarketingNav() {
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <div className="mt-8 flex flex-col gap-1">
               {links.map((l) => (
-                <Link
+                <a
                   key={l.label}
-                  to={l.to}
-                  hash={l.hash}
+                  href={l.href}
                   className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-accent"
                 >
                   {l.label}
-                </Link>
+                </a>
               ))}
               <div className="mt-4 flex flex-col gap-2">
                 <Button asChild variant="outline">
