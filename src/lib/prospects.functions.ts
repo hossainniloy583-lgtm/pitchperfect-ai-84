@@ -117,7 +117,7 @@ export const updateProspect = createServerFn({ method: "POST" })
 
     const { error } = await context.supabase
       .from("prospects")
-      .update(patch)
+      .update(patch as never)
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error("Could not update this prospect.");
