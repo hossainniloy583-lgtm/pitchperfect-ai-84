@@ -229,7 +229,7 @@ function SidebarContent({
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to="/settings" search={{ tab: "billing" }}>
+              <Link to="/settings">
                 <CreditCard className="size-4" /> Billing
               </Link>
             </DropdownMenuItem>
