@@ -1,0 +1,277 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import {
+  LayoutDashboard,
+  Users,
+  Sparkles,
+  MessageSquareQuote,
+  Settings,
+  Gauge,
+  Menu,
+  LogOut,
+  CreditCard,
+  UserRound,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { getMyContext } from "@/lib/profile.functions";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Logo } from "@/components/brand";
+import { cn } from "@/lib/utils";
+
+export function useMyContext() {
+  return useQuery({ queryKey: ["me"], queryFn: () => getMyContext() });
+}
+
+const mainNav = [
+  { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { to: "/prospects", label: "Prospects", icon: Users },
+  { to: "/prospects/new", label: "Analyze Prospect", icon: Sparkles },
+  { to: "/outreach", label: "Outreach", icon: MessageSquareQuote },
+] as const;
+
+const secondaryNav = [
+  { to: "/usage", label: "Usage", icon: Gauge },
+  { to: "/settings", label: "Settings", icon: Settings },
+] as const;
+
+export function AppShell({
+  children,
+  title,
+  subtitle,
+  actions,
+}: {
+  children: ReactNode;
+  title?: string;
+  subtitle?: string;
+  actions?: ReactNode;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { data } = useMyContext();
+
+  useEffect(() => {
+    if (data?.profile && data.profile.onboarded === false && pathname !== "/onboarding") {
+      navigate({ to: "/onboarding" });
+    }
+  }, [data, pathname, navigate]);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  const sidebar = (
+    <SidebarContent
+      collapsed={collapsed}
+      pathname={pathname}
+      usage={data?.usage}
+      plan={data?.subscription?.plan ?? "Free"}
+      name={data?.profile?.full_name || data?.profile?.email || "Account"}
+      email={data?.profile?.email ?? ""}
+    />
+  );
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <aside
+        className={cn(
+          "hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:block",
+          collapsed ? "w-[72px]" : "w-60",
+        )}
+      >
+        <div className="sticky top-0 flex h-screen flex-col">{sidebar}</div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur-md sm:px-6">
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="icon" className="lg:hidden" aria-label="Open menu">
+                <Menu className="size-4" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-64 bg-sidebar p-0">
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              <div className="flex h-full flex-col">
+                <SidebarContent
+                  collapsed={false}
+                  pathname={pathname}
+                  usage={data?.usage}
+                  plan={data?.subscription?.plan ?? "Free"}
+                  name={data?.profile?.full_name || data?.profile?.email || "Account"}
+                  email={data?.profile?.email ?? ""}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden lg:inline-flex"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
+          </Button>
+
+          <div className="min-w-0 flex-1">
+            {title ? (
+              <>
+                <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
+                {subtitle ? (
+                  <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+        </header>
+
+        <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8">
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function SidebarContent({
+  collapsed,
+  pathname,
+  usage,
+  plan,
+  name,
+  email,
+}: {
+  collapsed: boolean;
+  pathname: string;
+  usage?: { analyses_used: number; analysis_limit: number } | undefined;
+  plan: string;
+  name: string;
+  email: string;
+}) {
+  const navigate = useNavigate();
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    navigate({ to: "/login" });
+  }
+
+  const used = usage?.analyses_used ?? 0;
+  const limit = usage?.analysis_limit ?? 3;
+
+  return (
+    <>
+      <div className="flex h-16 items-center gap-2.5 px-4">
+        <Logo />
+        {!collapsed && <span className="text-sm font-semibold tracking-tight">ProspectIQ AI</span>}
+      </div>
+
+      <nav className="flex-1 space-y-1 px-3" aria-label="Sidebar">
+        {mainNav.map((item) => (
+          <NavItem key={item.to} {...item} collapsed={collapsed} pathname={pathname} />
+        ))}
+        <div className="my-3 h-px bg-sidebar-border" />
+        {secondaryNav.map((item) => (
+          <NavItem key={item.to} {...item} collapsed={collapsed} pathname={pathname} />
+        ))}
+      </nav>
+
+      {!collapsed && (
+        <div className="mx-3 mb-3 rounded-lg border border-sidebar-border bg-secondary p-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium">{plan} plan</span>
+            <span className="text-muted-foreground">
+              {used} / {limit}
+            </span>
+          </div>
+          <Progress value={limit ? (used / limit) * 100 : 0} className="mt-2 h-1.5" />
+          <p className="mt-2 text-xs text-muted-foreground">analyses this month</p>
+        </div>
+      )}
+
+      <div className="border-t border-sidebar-border p-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent"
+              aria-label="Account menu"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
+                {name.slice(0, 1).toUpperCase()}
+              </span>
+              {!collapsed && (
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{email}</span>
+                </span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-52">
+            <DropdownMenuItem asChild>
+              <Link to="/settings">
+                <UserRound className="size-4" /> Account
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/settings" search={{ tab: "billing" }}>
+                <CreditCard className="size-4" /> Billing
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={signOut}>
+              <LogOut className="size-4" /> Logout
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </>
+  );
+}
+
+function NavItem({
+  to,
+  label,
+  icon: Icon,
+  collapsed,
+  pathname,
+}: {
+  to: string;
+  label: string;
+  icon: typeof Users;
+  collapsed: boolean;
+  pathname: string;
+}) {
+  const active = pathname === to || (to !== "/dashboard" && pathname.startsWith(`${to}/`));
+  return (
+    <Link
+      to={to}
+      title={collapsed ? label : undefined}
+      className={cn(
+        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+        active
+          ? "bg-accent text-accent-foreground"
+          : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+        collapsed && "justify-center px-2",
+      )}
+    >
+      <Icon className="size-4 shrink-0" aria-hidden />
+      {!collapsed && <span className="truncate">{label}</span>}
+    </Link>
+  );
+}
