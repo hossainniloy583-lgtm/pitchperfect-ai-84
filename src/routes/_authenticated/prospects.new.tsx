@@ -33,9 +33,258 @@ export const Route = createFileRoute("/_authenticated/prospects/new")({
       { property: "og:description", content: "Add a business and generate an opportunity report." },
     ],
   }),
-  component: NewProspect;
+  component: NewProspect,
 });
 
 function NewProspect() {
-  return null;
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: me } = useMyContext();
+  const [form, setForm] = useState({
+    business_name: "",
+    industry: "",
+    country: "",
+    city: "",
+    website: "",
+    instagram: "",
+    facebook: "",
+    linkedin: "",
+    notes: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+
+  const used = me?.usage?.analyses_used ?? 0;
+  const limit = me?.usage?.analysis_limit ?? 3;
+  const remaining = Math.max(limit - used, 0);
+
+  function set(key: keyof typeof form, value: string) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  async function submit(runAnalysis: boolean) {
+    if (!form.business_name.trim()) return toast.error("Business name is required");
+    if (!form.industry) return toast.error("Pick an industry");
+    for (const key of ["website", "instagram", "facebook", "linkedin"] as const) {
+      if (!isValidUrl(form[key])) return toast.error(`That ${key} link doesn't look valid`);
+    }
+    if (runAnalysis && remaining <= 0) {
+      return toast.error("You're out of analyses", {
+        description: "Upgrade your plan to analyze more prospects.",
+      });
+    }
+
+    setBusy(true);
+    let prospectId: string;
+    try {
+      const row = await createProspect({
+        data: {
+          business_name: form.business_name,
+          industry: form.industry,
+          country: form.country,
+          city: form.city,
+          website: form.website ? normalizeUrl(form.website) : "",
+          instagram: form.instagram ? normalizeUrl(form.instagram) : "",
+          facebook: form.facebook ? normalizeUrl(form.facebook) : "",
+          linkedin: form.linkedin ? normalizeUrl(form.linkedin) : "",
+          notes: form.notes,
+        },
+      });
+      prospectId = row.id;
+    } catch {
+      setBusy(false);
+      return toast.error("We couldn't save this prospect", { description: "Please try again." });
+    }
+
+    await queryClient.invalidateQueries({ queryKey: ["prospects"] });
+
+    if (!runAnalysis) {
+      toast.success("Prospect saved");
+      navigate({ to: "/prospects/$id", params: { id: prospectId } });
+      return;
+    }
+
+    setAnalyzing(true);
+    try {
+      await analyzeProspect({ data: { prospect_id: prospectId } });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["prospects"] }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]);
+      toast.success("Analysis ready");
+    } catch (err) {
+      const { title, description } = describeAnalysisError(
+        err instanceof Error ? err.message : "",
+      );
+      toast.error(title, { description });
+    } finally {
+      setAnalyzing(false);
+      setBusy(false);
+      navigate({ to: "/prospects/$id", params: { id: prospectId } });
+    }
+  }
+
+  return (
+    <AppShell
+      title="Analyze a prospect"
+      subtitle={`${remaining} of ${limit} analyses left this month`}
+    >
+      {analyzing && <AnalyzingOverlay businessName={form.business_name} />}
+
+      <form
+        className="grid gap-5 lg:grid-cols-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(true);
+        }}
+      >
+        <div className="space-y-5 lg:col-span-2">
+          <section className="surface p-6">
+            <h2 className="text-base font-semibold">Business details</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="business_name">Business name *</Label>
+                <Input
+                  id="business_name"
+                  className="h-11"
+                  placeholder="Fika Cafe"
+                  value={form.business_name}
+                  onChange={(e) => set("business_name", e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="industry">Industry *</Label>
+                <Select value={form.industry} onValueChange={(v) => set("industry", v)}>
+                  <SelectTrigger id="industry" className="h-11 w-full">
+                    <SelectValue placeholder="Select industry" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INDUSTRIES.map((i) => (
+                      <SelectItem key={i} value={i}>
+                        {i}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="country">Country</Label>
+                <Select value={form.country} onValueChange={(v) => set("country", v)}>
+                  <SelectTrigger id="country" className="h-11 w-full">
+                    <SelectValue placeholder="Select country" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTRIES.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="city">City</Label>
+                <Input
+                  id="city"
+                  className="h-11"
+                  placeholder="Dhaka"
+                  value={form.city}
+                  onChange={(e) => set("city", e.target.value)}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="surface p-6">
+            <h2 className="text-base font-semibold">Digital presence</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              We read the website directly. Social links are recorded, but not fetched — the report
+              will say so.
+            </p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="website">Website</Label>
+                <Input
+                  id="website"
+                  className="h-11"
+                  placeholder="fikacafe.com"
+                  value={form.website}
+                  onChange={(e) => set("website", e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="instagram">Instagram</Label>
+                <Input
+                  id="instagram"
+                  className="h-11"
+                  placeholder="instagram.com/fikacafe"
+                  value={form.instagram}
+                  onChange={(e) => set("instagram", e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="facebook">Facebook</Label>
+                <Input
+                  id="facebook"
+                  className="h-11"
+                  value={form.facebook}
+                  onChange={(e) => set("facebook", e.target.value)}
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="linkedin">LinkedIn</Label>
+                <Input
+                  id="linkedin"
+                  className="h-11"
+                  value={form.linkedin}
+                  onChange={(e) => set("linkedin", e.target.value)}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="surface p-6">
+            <Label htmlFor="notes" className="text-base font-semibold">
+              Your notes
+            </Label>
+            <Textarea
+              id="notes"
+              className="mt-3 min-h-24"
+              placeholder="Anything you already know about this business."
+              value={form.notes}
+              onChange={(e) => set("notes", e.target.value)}
+            />
+          </section>
+        </div>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="surface p-6">
+            <h2 className="text-base font-semibold">Ready to analyze</h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              One analysis costs 1 credit. Nothing is charged if it fails.
+            </p>
+            <Button type="submit" className="mt-5 h-11 w-full" disabled={busy || remaining <= 0}>
+              <Sparkles className="size-4" />
+              {busy ? "Working…" : "Analyze Now"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2 h-11 w-full"
+              disabled={busy}
+              onClick={() => void submit(false)}
+            >
+              Save without analyzing
+            </Button>
+            {remaining <= 0 && (
+              <p className="mt-3 text-xs text-destructive">
+                You've used all {limit} analyses this month.
+              </p>
+            )}
+          </div>
+        </aside>
+      </form>
+    </AppShell>
+  );
 }
