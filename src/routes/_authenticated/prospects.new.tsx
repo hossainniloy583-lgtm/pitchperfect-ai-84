@@ -63,15 +63,25 @@ function NewProspect() {
   }
 
   async function submit(runAnalysis: boolean) {
-    if (!form.business_name.trim()) return toast.error("Business name is required");
-    if (!form.industry) return toast.error("Pick an industry");
+    if (!form.business_name.trim()) {
+      toast.error("Business name is required");
+      return;
+    }
+    if (!form.industry) {
+      toast.error("Pick an industry");
+      return;
+    }
     for (const key of ["website", "instagram", "facebook", "linkedin"] as const) {
-      if (!isValidUrl(form[key])) return toast.error(`That ${key} link doesn't look valid`);
+      if (!isValidUrl(form[key])) {
+        toast.error(`That ${key} link doesn't look valid`);
+        return;
+      }
     }
     if (runAnalysis && remaining <= 0) {
-      return toast.error("You're out of analyses", {
+      toast.error("You're out of analyses", {
         description: "Upgrade your plan to analyze more prospects.",
       });
+      return;
     }
 
     setBusy(true);
