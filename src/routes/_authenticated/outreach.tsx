@@ -1,0 +1,119 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Copy, MessageSquareQuote } from "lucide-react";
+import { toast } from "sonner";
+import { formatDistanceToNow } from "date-fns";
+import { AppShell } from "@/components/app-shell";
+import { EmptyState } from "@/components/data-bits";
+import { listOutreach } from "@/lib/prospects.functions";
+import { CHANNELS } from "@/lib/prospectiq";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/outreach")({
+  head: () => ({
+    meta: [
+      { title: "Outreach — ProspectIQ AI" },
+      { name: "description", content: "Every personalized message ProspectIQ has written for you." },
+      { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Outreach — ProspectIQ AI" },
+      { property: "og:description", content: "Every personalized message written for your prospects." },
+    ],
+  }),
+  component: OutreachPage,
+});
+
+function OutreachPage() {
+  const { data, isLoading } = useQuery({ queryKey: ["outreach"], queryFn: () => listOutreach() });
+  const [channel, setChannel] = useState("all");
+
+  const rows = useMemo(
+    () => (data ?? []).filter((m) => channel === "all" || m.channel === channel),
+    [data, channel],
+  );
+
+  async function copy(text: string) {
+    await navigator.clipboard.writeText(text);
+    toast.success("Copied to clipboard");
+  }
+
+  return (
+    <AppShell title="Outreach" subtitle="Messages generated from your prospect reports">
+      <div className="mb-5 flex flex-wrap gap-2">
+        {[{ key: "all", label: "All" }, ...CHANNELS].map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            aria-pressed={channel === c.key}
+            onClick={() => setChannel(c.key)}
+            className={cn(
+              "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+              channel === c.key
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card hover:bg-secondary",
+            )}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-40 w-full" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <EmptyState
+          icon={<MessageSquareQuote className="size-5" />}
+          title="No messages yet"
+          body="Analyze a prospect and ProspectIQ writes outreach for every channel."
+          action={
+            <Button asChild>
+              <Link to="/prospects/new">Analyze Prospect</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {rows.map((m) => {
+            const label = CHANNELS.find((c) => c.key === m.channel)?.label ?? m.channel;
+            const prospect = (m as { prospects?: { business_name: string } | null }).prospects;
+            return (
+              <article key={m.id} className="surface flex flex-col p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      to="/prospects/$id"
+                      params={{ id: m.prospect_id }}
+                      className="block truncate font-medium hover:underline"
+                    >
+                      {prospect?.business_name ?? "Prospect"}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      {label} · {formatDistanceToNow(new Date(m.created_at), { addSuffix: true })}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copy(m.content)}
+                    aria-label={`Copy ${label} message`}
+                  >
+                    <Copy className="size-3.5" /> Copy
+                  </Button>
+                </div>
+                <p className="mt-4 line-clamp-[10] text-sm whitespace-pre-wrap text-muted-foreground">
+                  {m.content}
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </AppShell>
+  );
+}
