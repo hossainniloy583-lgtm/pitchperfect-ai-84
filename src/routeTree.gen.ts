@@ -22,6 +22,7 @@ import { Route as AuthenticatedOutreachRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
 import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authenticated/prospects.index'
+import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
 import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authenticated/prospects.new'
 
 const IndexRoute = IndexRouteImport.update({
@@ -89,6 +90,12 @@ const AuthenticatedProspectsIndexRoute =
     path: '/prospects/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedProspectsIdRoute =
+  AuthenticatedProspectsIdRouteImport.update({
+    id: '/prospects/$id',
+    path: '/prospects/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedProspectsNewRoute =
   AuthenticatedProspectsNewRouteImport.update({
     id: '/prospects/new',
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/outreach': typeof AuthenticatedOutreachRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
 }
@@ -123,6 +131,7 @@ export interface FileRoutesByTo {
   '/outreach': typeof AuthenticatedOutreachRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
 }
@@ -140,6 +149,7 @@ export interface FileRoutesById {
   '/_authenticated/outreach': typeof AuthenticatedOutreachRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
+  '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
 }
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/outreach'
     | '/settings'
     | '/usage'
+    | '/prospects/$id'
     | '/prospects/new'
     | '/prospects/'
   fileRoutesByTo: FileRoutesByTo
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/outreach'
     | '/settings'
     | '/usage'
+    | '/prospects/$id'
     | '/prospects/new'
     | '/prospects'
   id:
@@ -188,6 +200,7 @@ export interface FileRouteTypes {
     | '/_authenticated/outreach'
     | '/_authenticated/settings'
     | '/_authenticated/usage'
+    | '/_authenticated/prospects/$id'
     | '/_authenticated/prospects/new'
     | '/_authenticated/prospects/'
   fileRoutesById: FileRoutesById
@@ -295,6 +308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProspectsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/prospects/$id': {
+      id: '/_authenticated/prospects/$id'
+      path: '/prospects/$id'
+      fullPath: '/prospects/$id'
+      preLoaderRoute: typeof AuthenticatedProspectsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/prospects/new': {
       id: '/_authenticated/prospects/new'
       path: '/prospects/new'
@@ -311,6 +331,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedOutreachRoute: typeof AuthenticatedOutreachRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
+  AuthenticatedProspectsIdRoute: typeof AuthenticatedProspectsIdRoute
   AuthenticatedProspectsNewRoute: typeof AuthenticatedProspectsNewRoute
   AuthenticatedProspectsIndexRoute: typeof AuthenticatedProspectsIndexRoute
 }
@@ -321,6 +342,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedOutreachRoute: AuthenticatedOutreachRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
+  AuthenticatedProspectsIdRoute: AuthenticatedProspectsIdRoute,
   AuthenticatedProspectsNewRoute: AuthenticatedProspectsNewRoute,
   AuthenticatedProspectsIndexRoute: AuthenticatedProspectsIndexRoute,
 }
