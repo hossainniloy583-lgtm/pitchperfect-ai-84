@@ -62,7 +62,7 @@ function NewProspect() {
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  async function submit(runAnalysis: boolean) {
+  async function submit(runAnalysis: boolean): Promise<void> {
     if (!form.business_name.trim()) {
       toast.error("Business name is required");
       return;
@@ -103,7 +103,8 @@ function NewProspect() {
       prospectId = row.id;
     } catch {
       setBusy(false);
-      return toast.error("We couldn't save this prospect", { description: "Please try again." });
+      toast.error("We couldn't save this prospect", { description: "Please try again." });
+      return;
     }
 
     await queryClient.invalidateQueries({ queryKey: ["prospects"] });

@@ -549,7 +549,11 @@ function OutreachPanel({
   async function regen(channel: string, adjustment?: string) {
     setBusy(channel);
     try {
-      await regenerateOutreach({ data: { prospect_id: prospectId, channel, adjustment } });
+      await regenerateOutreach({
+        data: adjustment
+          ? { prospect_id: prospectId, channel, adjustment }
+          : { prospect_id: prospectId, channel },
+      });
       await onChanged();
       toast.success("Message updated");
     } catch {
