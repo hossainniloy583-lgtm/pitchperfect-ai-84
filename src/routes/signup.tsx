@@ -51,10 +51,13 @@ function SignupPage() {
     setLoading(false);
 
     if (error) {
+      const weak = error.message.toLowerCase().includes("weak");
       toast.error("We couldn't create your account", {
         description: error.message.includes("already")
           ? "That email is already registered. Try signing in."
-          : "Please check your details and try again.",
+          : weak
+            ? "That password is too easy to guess. Try a longer, more unusual one."
+            : "Please check your details and try again.",
       });
       return;
     }
