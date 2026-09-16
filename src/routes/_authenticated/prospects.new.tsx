@@ -103,7 +103,8 @@ function NewProspect() {
       prospectId = row.id;
     } catch {
       setBusy(false);
-      return toast.error("We couldn't save this prospect", { description: "Please try again." });
+      toast.error("We couldn't save this prospect", { description: "Please try again." });
+      return;
     }
 
     await queryClient.invalidateQueries({ queryKey: ["prospects"] });
