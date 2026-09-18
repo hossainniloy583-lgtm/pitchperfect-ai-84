@@ -34,19 +34,30 @@ export const saveOnboarding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
     (input: {
-      account_type: string;
-      services: string[];
+      account_type?: string;
+      services?: string[];
       target_industries?: string;
       target_markets?: string;
       client_size?: string;
+      skipped?: boolean;
     }) => input,
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    if (data.skipped) {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ onboarded: true })
+        .eq("id", userId);
+      if (error) throw new Error("Could not save your details.");
+      return { ok: true };
+    }
+
     const { error: pErr } = await supabase
       .from("profiles")
       .update({
-        account_type: data.account_type,
+        account_type: data.account_type ?? null,
         target_industries: data.target_industries ?? null,
         target_markets: data.target_markets ?? null,
         client_size: data.client_size ?? null,
@@ -55,9 +66,10 @@ export const saveOnboarding = createServerFn({ method: "POST" })
       .eq("id", userId);
     if (pErr) throw new Error("Could not save your details.");
 
+    const services = data.services ?? [];
     await supabase.from("user_services").delete().eq("user_id", userId);
-    if (data.services.length) {
-      const rows = data.services.slice(0, 20).map((s) => ({ user_id: userId, service_name: s }));
+    if (services.length) {
+      const rows = services.slice(0, 20).map((s) => ({ user_id: userId, service_name: s }));
       const { error } = await supabase.from("user_services").insert(rows);
       if (error) throw new Error("Could not save your services.");
     }
