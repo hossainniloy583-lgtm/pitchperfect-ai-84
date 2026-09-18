@@ -21,6 +21,7 @@ import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOutreachRouteImport } from './routes/_authenticated/outreach'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authenticated/prospects.index'
 import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
 import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authenticated/prospects.new'
@@ -84,6 +85,11 @@ const AuthenticatedUsageRoute = AuthenticatedUsageRouteImport.update({
   path: '/usage',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProspectsIndexRoute =
   AuthenticatedProspectsIndexRouteImport.update({
     id: '/prospects/',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/outreach': typeof AuthenticatedOutreachRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/outreach': typeof AuthenticatedOutreachRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/_authenticated/outreach': typeof AuthenticatedOutreachRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/outreach'
     | '/settings'
     | '/usage'
+    | '/auth/callback'
     | '/prospects/$id'
     | '/prospects/new'
     | '/prospects/'
@@ -183,6 +193,7 @@ export interface FileRouteTypes {
     | '/outreach'
     | '/settings'
     | '/usage'
+    | '/auth/callback'
     | '/prospects/$id'
     | '/prospects/new'
     | '/prospects'
@@ -200,6 +211,7 @@ export interface FileRouteTypes {
     | '/_authenticated/outreach'
     | '/_authenticated/settings'
     | '/_authenticated/usage'
+    | '/auth/callback'
     | '/_authenticated/prospects/$id'
     | '/_authenticated/prospects/new'
     | '/_authenticated/prospects/'
@@ -213,6 +225,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -301,6 +314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsageRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/prospects/': {
       id: '/_authenticated/prospects/'
       path: '/prospects'
@@ -358,6 +378,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
