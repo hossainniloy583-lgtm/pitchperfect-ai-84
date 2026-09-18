@@ -1,0 +1,57 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Logo } from "@/components/brand";
+
+export const Route = createFileRoute("/auth/callback")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Signing you in — ProspectIQ AI" },
+      { name: "description", content: "Completing your ProspectIQ AI sign-in." },
+      { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Signing you in — ProspectIQ AI" },
+      { property: "og:description", content: "Completing your ProspectIQ AI sign-in." },
+    ],
+  }),
+  component: CallbackPage,
+});
+
+function CallbackPage() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let done = false;
+    const go = (to: "/dashboard" | "/login") => {
+      if (done) return;
+      done = true;
+      navigate({ to, replace: true });
+    };
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) go("/dashboard");
+    });
+
+    let tries = 0;
+    const timer = window.setInterval(async () => {
+      tries += 1;
+      const { data } = await supabase.auth.getSession();
+      if (data.session) go("/dashboard");
+      else if (tries > 20) go("/login");
+    }, 500);
+
+    return () => {
+      window.clearInterval(timer);
+      sub.subscription.unsubscribe();
+    };
+  }, [navigate]);
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-4 text-center">
+        <Logo />
+        <p className="text-sm text-muted-foreground">Signing you in…</p>
+      </div>
+    </main>
+  );
+}
