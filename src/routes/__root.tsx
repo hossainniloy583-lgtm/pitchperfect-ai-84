@@ -121,14 +121,34 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+const APP_PREFIXES = [
+  "/dashboard",
+  "/leads",
+  "/prospects",
+  "/outreach",
+  "/settings",
+  "/usage",
+  "/onboarding",
+];
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // App pages animate via the keyed wrapper inside AppShell; public pages
+  // (landing, login, signup, pricing…) get the transition here.
+  const isApp = APP_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <SmoothScroll />
-      <Outlet />
+      {isApp ? (
+        <Outlet />
+      ) : (
+        <div key={pathname} className="page-enter">
+          <Outlet />
+        </div>
+      )}
       <Toaster position="top-right" />
     </QueryClientProvider>
   );
