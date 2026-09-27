@@ -215,8 +215,8 @@ html {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 650ms ease, transform 650ms ease; }
-  [data-reveal].is-visible { opacity: 1; transform: translateY(0); }
+  .reveal-ready [data-reveal]:not(.is-visible) { opacity: 0; transform: translateY(14px); }
+  [data-reveal] { transition: opacity 500ms ease, transform 500ms ease; }
   .animate-demo-enter { animation: demo-enter 450ms ease both; }
   .landing-page a, .landing-page button { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
   .landing-page a:hover, .landing-page button:hover { transform: translateY(-2px); }
@@ -312,20 +312,19 @@ html.lenis-on body { overscroll-behavior: none; }
 @keyframes mote { 0% { opacity: 0; transform: translateY(20px) scale(.6); } 30%,70% { opacity: .7; } 100% { opacity: 0; transform: translateY(-60px) scale(1); } }
 @keyframes shimmer { 0%,100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
 @keyframes float-slow { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-@keyframes hero-in { from { opacity: 0; transform: translateY(24px); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
-@keyframes page-enter { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes hero-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes page-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* App pages: soft aura + entry motion */
 .app-main { isolation: isolate; }
 .app-aura { position: absolute; inset: 0 0 auto 0; height: 420px; z-index: -1; pointer-events: none; background: radial-gradient(40% 70% at 15% 0%, color-mix(in oklab, var(--primary) 9%, transparent), transparent 70%), radial-gradient(35% 60% at 85% 0%, color-mix(in oklab, var(--primary) 6%, transparent), transparent 70%); }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-reveal] { filter: blur(6px); transition: opacity 900ms cubic-bezier(.2,.7,.2,1), transform 900ms cubic-bezier(.2,.7,.2,1), filter 900ms ease; }
-  [data-reveal].is-visible { filter: blur(0); }
-  .hero-in { animation: hero-in 1s cubic-bezier(.2,.7,.2,1) both; }
-  .hero-d1 { animation-delay: .12s; } .hero-d2 { animation-delay: .24s; } .hero-d3 { animation-delay: .36s; }
+  [data-reveal] { transition: opacity 550ms cubic-bezier(.2,.7,.2,1), transform 550ms cubic-bezier(.2,.7,.2,1); }
+  .hero-in { animation: hero-in 600ms cubic-bezier(.2,.7,.2,1) both; }
+  .hero-d1 { animation-delay: .05s; } .hero-d2 { animation-delay: .1s; } .hero-d3 { animation-delay: .15s; } .hero-d4 { animation-delay: .2s; }
   .float-slow.is-visible > * { animation: float-slow 8s ease-in-out 1s infinite; }
-  .page-enter { animation: page-enter 500ms cubic-bezier(.2,.7,.2,1) both; }
+  .page-enter { animation: page-enter 280ms ease-out both; }
   .page-enter .surface:hover { transform: translateY(-2px); }
   .page-enter a, .page-enter button { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
 }
