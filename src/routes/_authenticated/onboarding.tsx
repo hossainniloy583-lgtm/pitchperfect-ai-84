@@ -15,10 +15,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({
     meta: [
-      { title: "Welcome — ProspectIQ AI" },
-      { name: "description", content: "Set up your ProspectIQ AI workspace in three quick steps." },
+      { title: "Welcome — Rover" },
+      { name: "description", content: "Set up your Rover workspace in three quick steps." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Welcome to ProspectIQ AI" },
+      { property: "og:title", content: "Welcome to Rover" },
       { property: "og:description", content: "Set up your workspace in three quick steps." },
     ],
   }),
@@ -63,6 +63,18 @@ function Onboarding() {
     }
   }
 
+  async function skip() {
+    setSaving(true);
+    try {
+      await saveOnboarding({ data: { skipped: true } });
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+      navigate({ to: "/dashboard" });
+    } catch {
+      toast.error("Something went wrong", { description: "Please try again." });
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-5 py-12">
       <div aria-hidden className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
@@ -76,7 +88,7 @@ function Onboarding() {
 
           {step === 1 && (
             <div className="mt-2">
-              <h1 className="text-2xl font-bold tracking-tight">Welcome to ProspectIQ</h1>
+              <h1 className="text-2xl font-bold tracking-tight">Welcome to Rover</h1>
               <p className="mt-1.5 text-sm text-muted-foreground">What best describes you?</p>
               <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
                 {ACCOUNT_TYPES.map((t) => (
@@ -104,7 +116,7 @@ function Onboarding() {
             <div className="mt-2">
               <h1 className="text-2xl font-bold tracking-tight">What services do you sell?</h1>
               <p className="mt-1.5 text-sm text-muted-foreground">
-                ProspectIQ prioritizes recommendations you can actually deliver.
+                Rover prioritizes recommendations you can actually deliver.
               </p>
               <div className="mt-6 flex flex-wrap gap-2">
                 {SERVICES.map((s) => (
@@ -166,7 +178,7 @@ function Onboarding() {
             </div>
           )}
 
-          <div className="mt-8 flex items-center justify-between">
+          <div className="mt-8 flex items-center justify-between gap-3">
             <Button
               variant="ghost"
               onClick={() => setStep((s) => s - 1)}
@@ -175,18 +187,23 @@ function Onboarding() {
             >
               <ArrowLeft className="size-4" /> Back
             </Button>
-            {step < 3 ? (
-              <Button
-                onClick={() => setStep((s) => s + 1)}
-                disabled={(step === 1 && !accountType) || (step === 2 && services.length === 0)}
-              >
-                Continue <ArrowRight className="size-4" />
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={skip} disabled={saving} className="text-muted-foreground">
+                Skip for now
               </Button>
-            ) : (
-              <Button onClick={finish} disabled={saving}>
-                {saving ? "Saving…" : "Go to Dashboard"} <ArrowRight className="size-4" />
-              </Button>
-            )}
+              {step < 3 ? (
+                <Button
+                  onClick={() => setStep((s) => s + 1)}
+                  disabled={(step === 1 && !accountType) || (step === 2 && services.length === 0)}
+                >
+                  Continue <ArrowRight className="size-4" />
+                </Button>
+              ) : (
+                <Button onClick={finish} disabled={saving}>
+                  {saving ? "Saving…" : "Go to Dashboard"} <ArrowRight className="size-4" />
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>

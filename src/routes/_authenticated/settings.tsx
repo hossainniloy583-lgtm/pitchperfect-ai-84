@@ -24,10 +24,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
-      { title: "Settings — ProspectIQ AI" },
+      { title: "Settings — Rover" },
       { name: "description", content: "Manage your profile, services, AI preferences and plan." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Settings — ProspectIQ AI" },
+      { property: "og:title", content: "Settings — Rover" },
       { property: "og:description", content: "Manage your profile, services and plan." },
     ],
   }),

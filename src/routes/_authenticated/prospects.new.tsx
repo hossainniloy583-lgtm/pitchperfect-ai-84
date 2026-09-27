@@ -23,13 +23,13 @@ import { AnalyzingOverlay, describeAnalysisError } from "@/components/analyze";
 export const Route = createFileRoute("/_authenticated/prospects/new")({
   head: () => ({
     meta: [
-      { title: "Analyze a Prospect — ProspectIQ AI" },
+      { title: "Analyze a Prospect — Rover" },
       {
         name: "description",
-        content: "Add a business and let ProspectIQ AI audit its digital presence.",
+        content: "Add a business and let Rover audit its digital presence.",
       },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Analyze a Prospect — ProspectIQ AI" },
+      { property: "og:title", content: "Analyze a Prospect — Rover" },
       { property: "og:description", content: "Add a business and generate an opportunity report." },
     ],
   }),

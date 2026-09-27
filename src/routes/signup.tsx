@@ -11,12 +11,12 @@ import { GoogleButton } from "@/components/google-button";
 export const Route = createFileRoute("/signup")({
   head: () => ({
     meta: [
-      { title: "Create your account — ProspectIQ AI" },
+      { title: "Create your account — Rover" },
       {
         name: "description",
-        content: "Create a free ProspectIQ AI account and run your first prospect analysis.",
+        content: "Create a free Rover account and run your first prospect analysis.",
       },
-      { property: "og:title", content: "Create your account — ProspectIQ AI" },
+      { property: "og:title", content: "Create your account — Rover" },
       {
         property: "og:description",
         content: "3 free prospect analyses. No credit card required.",

@@ -177,8 +177,7 @@ function SidebarContent({
   return (
     <>
       <div className="flex h-16 items-center gap-2.5 px-4">
-        <Logo />
-        {!collapsed && <span className="text-sm font-semibold tracking-tight">ProspectIQ AI</span>}
+        <Logo className={collapsed ? "h-7" : "h-8"} />
       </div>
 
       <nav className="flex-1 space-y-1 px-3" aria-label="Sidebar">

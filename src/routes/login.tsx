@@ -11,11 +11,11 @@ import { GoogleButton } from "@/components/google-button";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Sign in — ProspectIQ AI" },
-      { name: "description", content: "Sign in to your ProspectIQ AI prospecting workspace." },
+      { title: "Sign in — Rover" },
+      { name: "description", content: "Sign in to your Rover prospecting workspace." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Sign in — ProspectIQ AI" },
-      { property: "og:description", content: "Sign in to your ProspectIQ AI workspace." },
+      { property: "og:title", content: "Sign in — Rover" },
+      { property: "og:description", content: "Sign in to your Rover workspace." },
     ],
   }),
   component: LoginPage,

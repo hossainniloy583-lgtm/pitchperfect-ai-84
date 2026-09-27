@@ -60,7 +60,7 @@ export function extractJson(raw: string): unknown {
   }
 }
 
-export const ANALYST_SYSTEM_PROMPT = `You are a digital business analyst assisting agencies and freelancers with prospect research for ProspectIQ AI.
+export const ANALYST_SYSTEM_PROMPT = `You are a digital business analyst assisting agencies and freelancers with prospect research for Rover.
 
 Your job is to identify commercially meaningful digital opportunities based ONLY on available evidence.
 

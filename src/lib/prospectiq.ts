@@ -1,4 +1,4 @@
-export const APP_NAME = "ProspectIQ AI";
+export const APP_NAME = "Rover";
 export const TAGLINE = "Know what to pitch before you reach out.";
 
 export const INDUSTRIES = [

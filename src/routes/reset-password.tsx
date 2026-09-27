@@ -10,10 +10,10 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Choose a new password — ProspectIQ AI" },
-      { name: "description", content: "Set a new password for your ProspectIQ AI account." },
+      { title: "Choose a new password — Rover" },
+      { name: "description", content: "Set a new password for your Rover account." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Choose a new password — ProspectIQ AI" },
+      { property: "og:title", content: "Choose a new password — Rover" },
       { property: "og:description", content: "Set a new password for your account." },
     ],
   }),

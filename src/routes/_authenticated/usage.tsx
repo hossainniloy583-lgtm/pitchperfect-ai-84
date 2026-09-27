@@ -11,10 +11,10 @@ import { listProspects } from "@/lib/prospects.functions";
 export const Route = createFileRoute("/_authenticated/usage")({
   head: () => ({
     meta: [
-      { title: "Usage — ProspectIQ AI" },
+      { title: "Usage — Rover" },
       { name: "description", content: "Track your monthly analysis usage and plan limits." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Usage — ProspectIQ AI" },
+      { property: "og:title", content: "Usage — Rover" },
       { property: "og:description", content: "Track your monthly analysis usage and plan limits." },
     ],
   }),

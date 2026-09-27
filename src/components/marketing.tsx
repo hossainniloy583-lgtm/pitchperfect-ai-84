@@ -77,7 +77,7 @@ export function MarketingFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 sm:flex-row sm:items-center sm:justify-between">
         <Wordmark />
         <p className="text-sm text-muted-foreground">
-          Know what to pitch before you reach out. © {new Date().getFullYear()} ProspectIQ AI.
+          Know what to pitch before you reach out. © {new Date().getFullYear()} Rover.
         </p>
       </div>
     </footer>
