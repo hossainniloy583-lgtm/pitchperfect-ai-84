@@ -79,6 +79,15 @@ function LeadsPage() {
   });
 
   useEffect(() => setSelected(new Set()), [chat]);
+  // A query handed over from the dashboard chat bar is sent once, then cleared
+  // from the URL so refreshing doesn't resend it.
+  useEffect(() => {
+    if (!q || sentQuery.current === q) return;
+    sentQuery.current = q;
+    navigate({ to: "/leads", search: { chat }, replace: true }).catch(() => {});
+    send(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [thread.data?.messages.length, pending]);
