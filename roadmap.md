@@ -5,3 +5,4 @@
 
 - [x] AI lead finder chat (Apollo search, saved chats, reveal-on-click, lead credits, save/analyze prospects)
 - [ ] Live lead results — blocked: connected Apollo account is on the Free plan (search API needs a paid plan)
+- [x] Redesign public landing page around conversational lead finding, prospect evidence, outreach and editorial motion

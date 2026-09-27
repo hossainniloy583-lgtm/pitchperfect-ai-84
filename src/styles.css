@@ -11,7 +11,8 @@
  */
 
 @theme inline {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -55,6 +56,8 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-landing-tint: var(--landing-tint);
+  --color-landing-soft: var(--landing-soft);
   --shadow-card: 0 1px 2px 0 oklch(0.208 0.042 265.755 / 0.04);
   --shadow-elevated:
     0 1px 3px 0 oklch(0.208 0.042 265.755 / 0.06), 0 8px 24px -6px oklch(0.208 0.042 265.755 / 0.08);
@@ -98,6 +101,8 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.424 0.157 264.5);
+  --landing-tint: oklch(0.971 0.009 257);
+  --landing-soft: oklch(0.84 0.055 257);
 }
 
 .dark {
@@ -137,6 +142,8 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.55 0.17 264.5);
+  --landing-tint: oklch(0.24 0.025 260);
+  --landing-soft: oklch(0.56 0.08 257);
 }
 
 @layer base {
@@ -156,13 +163,71 @@
   h2,
   h3,
   h4 {
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
 
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
   }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.landing-page {
+  --background: oklch(0.971 0.009 257);
+  --card: oklch(1 0 0);
+  --foreground: oklch(0.245 0.04 261);
+  --primary: oklch(0.335 0.126 259);
+  --primary-foreground: oklch(1 0 0);
+  --accent: oklch(0.944 0.026 259);
+  --accent-foreground: oklch(0.335 0.126 259);
+  --secondary: oklch(0.971 0.009 257);
+  --secondary-foreground: oklch(0.245 0.04 261);
+  --muted-foreground: oklch(0.495 0.026 260);
+  --border: oklch(0.903 0.025 259);
+}
+
+.dark .landing-page {
+  --background: oklch(0.16 0.02 265);
+  --card: oklch(0.21 0.024 265);
+  --foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.65 0.13 259);
+  --primary-foreground: oklch(0.16 0.02 265);
+  --accent: oklch(0.28 0.05 264);
+  --accent-foreground: oklch(0.88 0.06 264);
+  --secondary: oklch(0.27 0.03 260);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --muted-foreground: oklch(0.72 0.03 256);
+  --border: oklch(1 0 0 / 10%);
+}
+
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes demo-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 650ms ease, transform 650ms ease; }
+  [data-reveal].is-visible { opacity: 1; transform: translateY(0); }
+  .animate-demo-enter { animation: demo-enter 450ms ease both; }
+  .landing-page a, .landing-page button { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
+  .landing-page a:hover, .landing-page button:hover { transform: translateY(-2px); }
+  .landing-page a:active, .landing-page button:active { transform: translateY(0); }
+  .surface { transition: box-shadow 200ms ease, border-color 200ms ease, transform 200ms ease; }
+  .surface:hover { box-shadow: var(--shadow-elevated); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
 @utility surface {
