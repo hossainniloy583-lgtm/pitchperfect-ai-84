@@ -41,29 +41,25 @@ export function SmoothScroll() {
     };
   }, []);
 
-  // Reveal-on-scroll for any page using data-reveal
+  // Reveal-on-scroll: content stays visible until JS is ready (no blank SSR paint)
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setTimeout(() => {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add("is-visible");
-              observer.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.1, rootMargin: "0px 0px -24px 0px" },
-      );
-      document.querySelectorAll("[data-reveal]:not(.is-visible)").forEach((el) => observer.observe(el));
-      cleanup = () => observer.disconnect();
-    }, 50);
-    let cleanup = () => {};
-    return () => {
-      window.clearTimeout(id);
-      cleanup();
-    };
+    const vh = window.innerHeight;
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add("is-visible"); observer.unobserve(e.target); }
+      }),
+      { threshold: 0.05, rootMargin: "0px 0px -24px 0px" },
+    );
+    const scan = () => document.querySelectorAll("[data-reveal]:not(.is-visible)").forEach((el) => {
+      if (el.getBoundingClientRect().top < vh) el.classList.add("is-visible");
+      else observer.observe(el);
+    });
+    scan();
+    document.documentElement.classList.add("reveal-ready");
+    const mo = new MutationObserver(scan);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => { observer.disconnect(); mo.disconnect(); };
   }, [pathname]);
 
   return null;
