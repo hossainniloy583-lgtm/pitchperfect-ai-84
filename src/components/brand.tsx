@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
-import roverLogo from "@/assets/rover-logo.png.asset.json";
+import roverLogo from "@/assets/rover-logo.png";
 
 export function Logo({ className }: { className?: string }) {
   return (
