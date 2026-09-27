@@ -129,7 +129,7 @@ function LeadsPage() {
         return;
       }
       if (prospectIds.length === 1) {
-        navigate({ to: "/prospects/$id", params: { id: prospectIds[0] } });
+        navigate({ to: "/prospects/$id", params: { id: prospectIds[0]! } });
         return;
       }
       let ok = 0;
