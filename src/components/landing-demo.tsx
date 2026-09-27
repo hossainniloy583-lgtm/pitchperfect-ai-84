@@ -80,7 +80,7 @@ export function LandingDemo() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-7">
-              <div><p className="text-sm font-semibold">Matching people</p><p className="mt-0.5 text-xs text-muted-foreground">Review before saving to prospects</p></div>
+              <div><p className="text-sm font-semibold">Matching people</p><p className="mt-0.5 text-xs text-muted-foreground">Illustrative match confidence and criteria-fit scores</p></div>
               <span className="text-xs font-medium text-primary">03 sample results</span>
             </div>
             <div className={showing ? "animate-demo-enter" : "opacity-40"}>
@@ -92,13 +92,13 @@ export function LandingDemo() {
                   </div>
                   <div className="flex items-center gap-3 pl-13 sm:pl-0">
                     <span className="hidden text-xs text-muted-foreground md:block">{lead.place}</span>
-                    <span className="inline-flex items-center gap-1.5 border border-success/25 bg-success/5 px-2 py-1 text-xs font-medium text-success"><Check className="size-3" /> {lead.fit}</span>
-                    <span className="inline-flex min-w-10 justify-center bg-accent px-2 py-1 text-xs font-bold text-primary" title={`Illustrative match score: ${lead.signal}`}>{lead.score}</span>
+                    <span className="inline-flex items-center gap-1.5 border border-success/25 bg-success/5 px-2 py-1 text-xs font-medium text-success" title="Illustrative match confidence"><Check className="size-3" /> {lead.fit}</span>
+                    <span className="inline-flex min-w-10 justify-center bg-accent px-2 py-1 text-xs font-bold text-primary" title={`Illustrative quality score: ${lead.signal}`}>{lead.score}</span>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/40 px-5 py-3 text-xs text-muted-foreground sm:px-7"><span>Example scores indicate search-criteria fit, not buying intent.</span><span>Contact details revealed on request</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/40 px-5 py-3 text-xs text-muted-foreground sm:px-7"><span>Example quality scores indicate criteria fit, not buying intent.</span><span>Contact details revealed on request</span></div>
           </div>
         </div>
       </div>
