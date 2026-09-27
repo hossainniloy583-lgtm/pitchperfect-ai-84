@@ -2,7 +2,10 @@ import { useState } from "react";
 import { ArrowUpRight, Check, Eye, MessageCircle, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const examples = [
+const examples: [
+  { query: string; filters: string[]; leads: { initials: string; name: string; role: string; company: string; place: string; fit: string; score: string; signal: string }[] },
+  { query: string; filters: string[]; leads: { initials: string; name: string; role: string; company: string; place: string; fit: string; score: string; signal: string }[] },
+] = [
   {
     query: "Find founders at independent design agencies in London with 10–50 employees",
     filters: ["Design agencies", "London", "10–50 employees", "Founder"],
@@ -27,7 +30,7 @@ export function LandingDemo() {
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState(examples[0].query);
   const [showing, setShowing] = useState(true);
-  const example = examples[active];
+  const example = examples[active] ?? examples[0];
 
   function runDemo() {
     setShowing(false);
