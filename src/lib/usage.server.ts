@@ -1,4 +1,5 @@
 const PLAN_LIMITS: Record<string, number> = { Free: 3, Starter: 30, Pro: 150, Agency: 500 };
+const LEAD_LIMITS: Record<string, number> = { Free: 10, Starter: 100, Pro: 400, Agency: 1500 };
 
 export async function ensureUsage(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -10,6 +11,7 @@ export async function ensureUsage(userId: string) {
     .eq("user_id", userId)
     .maybeSingle();
   const limit = PLAN_LIMITS[sub?.plan ?? "Free"] ?? 3;
+  const leadLimit = LEAD_LIMITS[sub?.plan ?? "Free"] ?? 10;
 
   const { data: existing } = await supabaseAdmin
     .from("usage_periods")
@@ -19,23 +21,31 @@ export async function ensureUsage(userId: string) {
     .maybeSingle();
 
   if (existing) {
-    if (existing.analysis_limit !== limit) {
+    if (existing.analysis_limit !== limit || existing.lead_reveal_limit !== leadLimit) {
       await supabaseAdmin
         .from("usage_periods")
-        .update({ analysis_limit: limit })
+        .update({ analysis_limit: limit, lead_reveal_limit: leadLimit })
         .eq("id", existing.id);
-      return { ...existing, analysis_limit: limit };
+      return { ...existing, analysis_limit: limit, lead_reveal_limit: leadLimit };
     }
     return existing;
   }
 
   const { data: created } = await supabaseAdmin
     .from("usage_periods")
-    .insert({ user_id: userId, billing_period: period, analysis_limit: limit })
+    .insert({ user_id: userId, billing_period: period, analysis_limit: limit, lead_reveal_limit: leadLimit })
     .select()
     .single();
 
-  return created ?? { analyses_used: 0, analysis_limit: limit, billing_period: period };
+  return (
+    created ?? {
+      analyses_used: 0,
+      analysis_limit: limit,
+      lead_reveals_used: 0,
+      lead_reveal_limit: leadLimit,
+      billing_period: period,
+    }
+  );
 }
 
 export async function consumeCredit(userId: string, period: string) {
