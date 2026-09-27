@@ -145,7 +145,9 @@ export function AppShell({
 
         <main className="app-main relative flex-1 px-4 py-6 sm:px-6 sm:py-8">
           <div className="app-aura" aria-hidden />
-          <div className="page-enter relative mx-auto w-full max-w-6xl">{children}</div>
+          <div key={pathname} className="page-enter relative mx-auto w-full max-w-6xl">
+            {children}
+          </div>
         </main>
       </div>
     </div>
