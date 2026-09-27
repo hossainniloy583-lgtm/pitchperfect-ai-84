@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
-import roverLogo from "@/assets/rover-logo.png.asset.json";
+import roverLogo from "@/assets/rover-logo.png";
 
 export function Logo({ className }: { className?: string }) {
   return (
     <img
-      src={roverLogo.url}
+      src={roverLogo}
       alt="Rover"
-      className={cn("h-8 w-auto shrink-0 object-contain", className)}
+      className={cn("h-10 w-auto shrink-0 object-contain", className)}
     />
   );
 }
@@ -15,7 +15,7 @@ export function Logo({ className }: { className?: string }) {
 export function Wordmark({ to = "/", className }: { to?: string; className?: string }) {
   return (
     <Link to={to} className={cn("flex items-center", className)} aria-label="Rover home">
-      <img src={roverLogo.url} alt="Rover" className="h-9 w-auto object-contain" />
+      <img src={roverLogo} alt="Rover" className="h-12 w-auto object-contain" />
     </Link>
   );
 }
