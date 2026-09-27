@@ -36,7 +36,7 @@ import { analyzeProspect } from "@/lib/analysis.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/leads")({
-  validateSearch: z.object({ chat: z.string().optional() }),
+  validateSearch: z.object({ chat: z.string().optional(), q: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Find Leads — Rover" },
