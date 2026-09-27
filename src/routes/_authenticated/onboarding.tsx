@@ -63,6 +63,18 @@ function Onboarding() {
     }
   }
 
+  async function skip() {
+    setSaving(true);
+    try {
+      await saveOnboarding({ data: { skipped: true } });
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+      navigate({ to: "/dashboard" });
+    } catch {
+      toast.error("Something went wrong", { description: "Please try again." });
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-5 py-12">
       <div aria-hidden className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
