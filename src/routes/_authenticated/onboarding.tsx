@@ -72,6 +72,31 @@ function Onboarding() {
     return complete({ skipped: true });
   }
 
+  if (done) {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-5 py-12">
+        <div aria-hidden className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
+        <div className="relative w-full max-w-md text-center page-enter">
+          <div className="mb-8 flex justify-center">
+            <Wordmark />
+          </div>
+          <div className="surface p-9 shadow-[var(--shadow-elevated)]">
+            <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-full bg-primary/10">
+              <Check className="size-7 text-primary" aria-hidden />
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight">Welcome to Rover</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Your workspace is ready. Let's go find your next client.
+            </p>
+            <Button className="mt-7 w-full" onClick={() => navigate({ to: "/dashboard" })}>
+              Enter your dashboard <ArrowRight className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-5 py-12">
       <div aria-hidden className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
