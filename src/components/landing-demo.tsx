@@ -37,7 +37,7 @@ export function LandingDemo() {
     const next = active === 0 ? 1 : 0;
     setTimeout(() => {
       setActive(next);
-      setDraft(examples[next].query);
+      setDraft((examples[next] ?? examples[0]).query);
       setShowing(true);
     }, 350);
   }
