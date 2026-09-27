@@ -39,7 +39,7 @@ function Landing() {
           <div className="mx-auto max-w-6xl px-5 pt-14 pb-16 sm:pt-20 sm:pb-20">
             <div className="mx-auto max-w-4xl text-center">
               <div className="hero-in flex items-center justify-center gap-2.5">
-                <img src={homLogo.url} alt="House Of Misfits logo" className="size-5 shrink-0 object-contain" loading="eager" />
+                <img src={homLogo.url} alt="House Of Misfits logo" className="size-6 shrink-0 object-contain brightness-0" loading="eager" />
                 <span className="text-xs text-muted-foreground">A product of <span className="font-semibold text-foreground/80">House Of Misfits</span></span>
               </div>
               <span className="hero-in hero-d1 mt-5 inline-flex items-center gap-2 border border-primary/15 bg-accent/70 backdrop-blur px-3 py-1.5 text-[11px] font-bold uppercase text-primary sm:text-xs"><span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" /> Meet a better way to prospect</span>
