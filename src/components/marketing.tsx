@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/s
 import { Wordmark } from "@/components/brand";
 
 const links = [
-  { href: "/#product", label: "Product" },
+  { href: "/#product", label: "Lead finder" },
   { href: "/#how-it-works", label: "How It Works" },
   { href: "/pricing", label: "Pricing" },
 ];
@@ -15,7 +15,7 @@ export function MarketingNav() {
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-md">
       <nav
         aria-label="Main"
-        className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5"
+        className="mx-auto flex h-18 max-w-6xl items-center justify-between px-5"
       >
         <Wordmark />
         <div className="hidden items-center gap-1 md:flex">
@@ -77,7 +77,7 @@ export function MarketingFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 sm:flex-row sm:items-center sm:justify-between">
         <Wordmark />
         <p className="text-sm text-muted-foreground">
-          Know what to pitch before you reach out. © {new Date().getFullYear()} Rover.
+          Find the right leads. Know what to say. © {new Date().getFullYear()} Rover.
         </p>
       </div>
     </footer>
