@@ -178,7 +178,7 @@ function Onboarding() {
             </div>
           )}
 
-          <div className="mt-8 flex items-center justify-between">
+          <div className="mt-8 flex items-center justify-between gap-3">
             <Button
               variant="ghost"
               onClick={() => setStep((s) => s - 1)}
@@ -187,18 +187,23 @@ function Onboarding() {
             >
               <ArrowLeft className="size-4" /> Back
             </Button>
-            {step < 3 ? (
-              <Button
-                onClick={() => setStep((s) => s + 1)}
-                disabled={(step === 1 && !accountType) || (step === 2 && services.length === 0)}
-              >
-                Continue <ArrowRight className="size-4" />
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={skip} disabled={saving} className="text-muted-foreground">
+                Skip for now
               </Button>
-            ) : (
-              <Button onClick={finish} disabled={saving}>
-                {saving ? "Saving…" : "Go to Dashboard"} <ArrowRight className="size-4" />
-              </Button>
-            )}
+              {step < 3 ? (
+                <Button
+                  onClick={() => setStep((s) => s + 1)}
+                  disabled={(step === 1 && !accountType) || (step === 2 && services.length === 0)}
+                >
+                  Continue <ArrowRight className="size-4" />
+                </Button>
+              ) : (
+                <Button onClick={finish} disabled={saving}>
+                  {saving ? "Saving…" : "Go to Dashboard"} <ArrowRight className="size-4" />
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>
