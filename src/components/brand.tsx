@@ -15,7 +15,7 @@ export function Logo({ className }: { className?: string }) {
 export function Wordmark({ to = "/", className }: { to?: string; className?: string }) {
   return (
     <Link to={to} className={cn("flex items-center", className)} aria-label="Rover home">
-      <img src={roverLogo.url} alt="Rover" className="h-12 w-auto object-contain" />
+      <img src={roverLogo} alt="Rover" className="h-12 w-auto object-contain" />
     </Link>
   );
 }
