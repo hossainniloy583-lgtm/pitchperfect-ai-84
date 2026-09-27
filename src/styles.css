@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * ProspectIQ AI design system.
+ * Rover design system.
  * Neutral slate surfaces + indigo accent. Premium B2B SaaS.
  * All colors are oklch semantic tokens. Never hardcode colors in components.
  */

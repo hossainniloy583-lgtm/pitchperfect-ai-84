@@ -21,10 +21,10 @@ import {
 export const Route = createFileRoute("/_authenticated/prospects/")({
   head: () => ({
     meta: [
-      { title: "Prospects — ProspectIQ AI" },
+      { title: "Prospects — Rover" },
       { name: "description", content: "Every business you've added, scored and ready to pitch." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Prospects — ProspectIQ AI" },
+      { property: "og:title", content: "Prospects — Rover" },
       { property: "og:description", content: "Every business you've added, scored and ready to pitch." },
     ],
   }),

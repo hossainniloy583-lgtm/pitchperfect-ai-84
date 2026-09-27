@@ -15,10 +15,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({
     meta: [
-      { title: "Welcome — ProspectIQ AI" },
-      { name: "description", content: "Set up your ProspectIQ AI workspace in three quick steps." },
+      { title: "Welcome — Rover" },
+      { name: "description", content: "Set up your Rover workspace in three quick steps." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Welcome to ProspectIQ AI" },
+      { property: "og:title", content: "Welcome to Rover" },
       { property: "og:description", content: "Set up your workspace in three quick steps." },
     ],
   }),
@@ -88,7 +88,7 @@ function Onboarding() {
 
           {step === 1 && (
             <div className="mt-2">
-              <h1 className="text-2xl font-bold tracking-tight">Welcome to ProspectIQ</h1>
+              <h1 className="text-2xl font-bold tracking-tight">Welcome to Rover</h1>
               <p className="mt-1.5 text-sm text-muted-foreground">What best describes you?</p>
               <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
                 {ACCOUNT_TYPES.map((t) => (
@@ -116,7 +116,7 @@ function Onboarding() {
             <div className="mt-2">
               <h1 className="text-2xl font-bold tracking-tight">What services do you sell?</h1>
               <p className="mt-1.5 text-sm text-muted-foreground">
-                ProspectIQ prioritizes recommendations you can actually deliver.
+                Rover prioritizes recommendations you can actually deliver.
               </p>
               <div className="mt-6 flex flex-wrap gap-2">
                 {SERVICES.map((s) => (

@@ -7,11 +7,11 @@ export const Route = createFileRoute("/auth/callback")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Signing you in — ProspectIQ AI" },
-      { name: "description", content: "Completing your ProspectIQ AI sign-in." },
+      { title: "Signing you in — Rover" },
+      { name: "description", content: "Completing your Rover sign-in." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Signing you in — ProspectIQ AI" },
-      { property: "og:description", content: "Completing your ProspectIQ AI sign-in." },
+      { property: "og:title", content: "Signing you in — Rover" },
+      { property: "og:description", content: "Completing your Rover sign-in." },
     ],
   }),
   component: CallbackPage,

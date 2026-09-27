@@ -53,10 +53,10 @@ import {
 export const Route = createFileRoute("/_authenticated/prospects/$id")({
   head: () => ({
     meta: [
-      { title: "Prospect Report — ProspectIQ AI" },
+      { title: "Prospect Report — Rover" },
       { name: "description", content: "Opportunity report, recommended services and outreach." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Prospect Report — ProspectIQ AI" },
+      { property: "og:title", content: "Prospect Report — Rover" },
       { property: "og:description", content: "Opportunity report, recommended services and outreach." },
     ],
   }),
@@ -330,7 +330,7 @@ function ProspectDetail() {
       {analysis && (
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Report generated {format(new Date(analysis.created_at), "d MMM yyyy, HH:mm")} · Powered by
-          ProspectIQ AI
+          Rover
         </p>
       )}
     </AppShell>

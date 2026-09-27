@@ -5,13 +5,13 @@ import { PricingCards } from "@/components/pricing-cards";
 export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
-      { title: "Pricing — ProspectIQ AI" },
+      { title: "Pricing — Rover" },
       {
         name: "description",
         content:
-          "ProspectIQ AI pricing: start free with 3 prospect analyses, then scale to 30, 150 or 500 AI audits every month.",
+          "Rover pricing: start free with 3 prospect analyses, then scale to 30, 150 or 500 AI audits every month.",
       },
-      { property: "og:title", content: "Pricing — ProspectIQ AI" },
+      { property: "og:title", content: "Pricing — Rover" },
       {
         property: "og:description",
         content: "Start free with 3 prospect analyses. Plans from $12/month.",

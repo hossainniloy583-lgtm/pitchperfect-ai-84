@@ -15,10 +15,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/outreach")({
   head: () => ({
     meta: [
-      { title: "Outreach — ProspectIQ AI" },
-      { name: "description", content: "Every personalized message ProspectIQ has written for you." },
+      { title: "Outreach — Rover" },
+      { name: "description", content: "Every personalized message Rover has written for you." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Outreach — ProspectIQ AI" },
+      { property: "og:title", content: "Outreach — Rover" },
       { property: "og:description", content: "Every personalized message written for your prospects." },
     ],
   }),
@@ -70,7 +70,7 @@ function OutreachPage() {
         <EmptyState
           icon={<MessageSquareQuote className="size-5" />}
           title="No messages yet"
-          body="Analyze a prospect and ProspectIQ writes outreach for every channel."
+          body="Analyze a prospect and Rover writes outreach for every channel."
           action={
             <Button asChild>
               <Link to="/prospects/new">Analyze Prospect</Link>

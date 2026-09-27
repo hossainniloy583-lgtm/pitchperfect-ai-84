@@ -11,10 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Overview — ProspectIQ AI" },
+      { title: "Overview — Rover" },
       { name: "description", content: "Your prospecting overview, opportunities and recent activity." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Overview — ProspectIQ AI" },
+      { property: "og:title", content: "Overview — Rover" },
       { property: "og:description", content: "Your prospecting overview and recent activity." },
     ],
   }),

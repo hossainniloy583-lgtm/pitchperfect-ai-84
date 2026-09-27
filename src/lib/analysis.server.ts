@@ -71,7 +71,7 @@ export function buildAnalysisPrompt(
   ].join("\n");
 }
 
-export const OUTREACH_SYSTEM = `You write short, human B2B outreach for agencies and freelancers on behalf of ProspectIQ AI users.
+export const OUTREACH_SYSTEM = `You write short, human B2B outreach for agencies and freelancers on behalf of Rover users.
 
 Rules:
 - Reference one specific opportunity from the supplied report. Never generic.

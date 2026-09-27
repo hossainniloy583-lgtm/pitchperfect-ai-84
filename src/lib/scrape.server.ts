@@ -53,7 +53,7 @@ export async function fetchSiteSnapshot(rawUrl: string): Promise<SiteSnapshot> {
       redirect: "follow",
       signal: controller.signal,
       headers: {
-        "User-Agent": "ProspectIQ-AI/1.0 (+https://prospectiq.ai; prospect research bot)",
+        "User-Agent": "Rover-AI/1.0 (+https://prospectiq.ai; prospect research bot)",
         Accept: "text/html,application/xhtml+xml",
       },
     });

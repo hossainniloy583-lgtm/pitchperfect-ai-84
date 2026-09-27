@@ -16,13 +16,13 @@ import { PricingCards } from "@/components/pricing-cards";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ProspectIQ AI — Know what to pitch before you reach out" },
+      { title: "Rover — Know what to pitch before you reach out" },
       {
         name: "description",
         content:
           "Turn any business into a personalized sales opportunity in seconds. AI prospect audits, opportunity scoring, service recommendations and human outreach.",
       },
-      { property: "og:title", content: "ProspectIQ AI — Know what to pitch before you reach out" },
+      { property: "og:title", content: "Rover — Know what to pitch before you reach out" },
       {
         property: "og:description",
         content:
@@ -42,7 +42,7 @@ const steps = [
   {
     n: "02",
     title: "AI finds opportunities",
-    body: "ProspectIQ analyzes their digital presence and identifies potential business problems.",
+    body: "Rover analyzes their digital presence and identifies potential business problems.",
   },
   {
     n: "03",
@@ -92,7 +92,7 @@ function Landing() {
                 Know what to pitch before you reach out.
               </h1>
               <p className="mx-auto mt-5 max-w-2xl text-base text-muted-foreground sm:text-lg">
-                ProspectIQ analyzes a prospect's digital presence, identifies opportunities and
+                Rover analyzes a prospect's digital presence, identifies opportunities and
                 creates personalized outreach—so you can approach every lead with a reason to talk.
               </p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -139,7 +139,7 @@ function Landing() {
           <div className="mx-auto max-w-6xl px-5 py-20">
             <h2 className="text-3xl font-bold sm:text-4xl">Built for people who sell services</h2>
             <p className="mt-3 max-w-xl text-muted-foreground">
-              Agencies, freelancers and small sales teams use ProspectIQ to replace guesswork with
+              Agencies, freelancers and small sales teams use Rover to replace guesswork with
               a specific, defensible reason to reach out.
             </p>
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
