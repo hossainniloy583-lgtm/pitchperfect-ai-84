@@ -264,3 +264,71 @@ html {
     break-inside: avoid;
   }
 }
+
+/* ================= Ethereal layer ================= */
+html.lenis-on { scroll-behavior: auto; }
+html.lenis-on body { overscroll-behavior: none; }
+
+.landing-page {
+  --card: oklch(1 0 0 / 0.62);
+  --ether-a: oklch(0.86 0.07 260);
+  --ether-b: oklch(0.9 0.06 230);
+  --ether-c: oklch(0.88 0.07 290);
+  --ether-d: oklch(0.93 0.04 200);
+  --ether-mote: oklch(0.55 0.14 262);
+  background: linear-gradient(180deg, oklch(0.985 0.008 250), oklch(0.965 0.014 262) 45%, oklch(0.98 0.01 240));
+}
+.dark .landing-page {
+  --card: oklch(0.21 0.024 265 / 0.6);
+  --ether-a: oklch(0.38 0.12 262);
+  --ether-b: oklch(0.34 0.09 230);
+  --ether-c: oklch(0.33 0.11 290);
+  --ether-d: oklch(0.3 0.06 200);
+  --ether-mote: oklch(0.88 0.06 250);
+  background: oklch(0.14 0.02 265);
+}
+.landing-page .bg-card, .landing-page .bg-background, .landing-page .bg-secondary { backdrop-filter: blur(18px) saturate(1.2); }
+.landing-page .bg-background { background-color: color-mix(in oklab, var(--background) 70%, transparent); }
+
+.ethereal { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.ethereal-orb { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: 0.75; will-change: transform; translate: var(--mx, 0) var(--my, 0); transition: translate 1.2s cubic-bezier(.2,.7,.2,1); }
+.ethereal-orb-a { width: 46vw; height: 46vw; left: -10vw; top: -12vw; background: var(--ether-a); animation: drift-a 26s ease-in-out infinite; }
+.ethereal-orb-b { width: 38vw; height: 38vw; right: -8vw; top: 12vh; background: var(--ether-b); animation: drift-b 32s ease-in-out infinite; }
+.ethereal-orb-c { width: 34vw; height: 34vw; left: 30vw; bottom: -14vw; background: var(--ether-c); animation: drift-c 38s ease-in-out infinite; opacity: .55; }
+.ethereal-orb-d { width: 24vw; height: 24vw; left: 8vw; bottom: 18vh; background: var(--ether-d); animation: drift-b 44s ease-in-out infinite reverse; }
+.ethereal-rays { position: absolute; inset: -20%; background: conic-gradient(from 200deg at 50% -10%, transparent 0deg, color-mix(in oklab, var(--ether-a) 35%, transparent) 20deg, transparent 45deg, color-mix(in oklab, var(--ether-b) 30%, transparent) 70deg, transparent 100deg); opacity: .5; animation: rays 30s ease-in-out infinite alternate; mask-image: linear-gradient(to bottom, black, transparent 70%); }
+.ethereal-mote { position: absolute; border-radius: 9999px; background: var(--ether-mote); box-shadow: 0 0 10px 2px color-mix(in oklab, var(--ether-mote) 50%, transparent); opacity: 0; animation: mote 12s ease-in-out infinite; }
+.ethereal-grain { position: absolute; inset: 0; opacity: .05; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.landing-page > header, .landing-page > main, .landing-page > footer { position: relative; z-index: 1; }
+
+.text-shimmer { background: linear-gradient(100deg, var(--primary) 20%, oklch(0.62 0.15 250) 40%, oklch(0.7 0.12 290) 50%, var(--primary) 70%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 7s ease-in-out infinite; }
+.glow-frame { position: relative; }
+.glow-frame::before { content: ""; position: absolute; inset: -24px; z-index: -1; border-radius: 32px; background: radial-gradient(60% 60% at 50% 40%, color-mix(in oklab, var(--ether-a) 80%, transparent), transparent 70%); filter: blur(30px); }
+
+@keyframes drift-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(8vw,6vh) scale(1.12); } }
+@keyframes drift-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-6vw,8vh) scale(.9); } }
+@keyframes drift-c { 0%,100% { transform: translate(0,0) rotate(0); } 50% { transform: translate(-10vw,-6vh) rotate(40deg); } }
+@keyframes rays { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes mote { 0% { opacity: 0; transform: translateY(20px) scale(.6); } 30%,70% { opacity: .7; } 100% { opacity: 0; transform: translateY(-60px) scale(1); } }
+@keyframes shimmer { 0%,100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+@keyframes float-slow { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes hero-in { from { opacity: 0; transform: translateY(24px); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes page-enter { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
+
+/* App pages: soft aura + entry motion */
+.app-main { isolation: isolate; }
+.app-aura { position: absolute; inset: 0 0 auto 0; height: 420px; z-index: -1; pointer-events: none; background: radial-gradient(40% 70% at 15% 0%, color-mix(in oklab, var(--primary) 9%, transparent), transparent 70%), radial-gradient(35% 60% at 85% 0%, color-mix(in oklab, var(--primary) 6%, transparent), transparent 70%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] { filter: blur(6px); transition: opacity 900ms cubic-bezier(.2,.7,.2,1), transform 900ms cubic-bezier(.2,.7,.2,1), filter 900ms ease; }
+  [data-reveal].is-visible { filter: blur(0); }
+  .hero-in { animation: hero-in 1s cubic-bezier(.2,.7,.2,1) both; }
+  .hero-d1 { animation-delay: .12s; } .hero-d2 { animation-delay: .24s; } .hero-d3 { animation-delay: .36s; }
+  .float-slow.is-visible > * { animation: float-slow 8s ease-in-out 1s infinite; }
+  .page-enter { animation: page-enter 500ms cubic-bezier(.2,.7,.2,1) both; }
+  .page-enter .surface:hover { transform: translateY(-2px); }
+  .page-enter a, .page-enter button { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ethereal-orb, .ethereal-rays, .ethereal-mote, .text-shimmer { animation: none !important; }
+}
