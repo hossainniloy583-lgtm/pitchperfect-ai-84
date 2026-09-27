@@ -1,10 +1,10 @@
-import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, Check, ChevronRight, Compass, Eye, MessageSquareText, ScanSearch, Send, ShieldCheck, Target, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarketingNav, MarketingFooter } from "@/components/marketing";
 import { PricingCards } from "@/components/pricing-cards";
 import { LandingDemo } from "@/components/landing-demo";
+import { EtherealBackdrop } from "@/components/ethereal-backdrop";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -28,39 +28,25 @@ const steps = [
 ];
 
 function Landing() {
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const elements = document.querySelectorAll<HTMLElement>("[data-reveal]");
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1, rootMargin: "0px 0px -24px 0px" });
-    elements.forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
-  }, []);
-
   return (
-    <div className="landing-page min-h-screen bg-background">
+    <div className="landing-page relative min-h-screen">
+      <EtherealBackdrop />
       <MarketingNav />
-      <main>
-        <section className="relative overflow-hidden border-b border-border bg-card">
+      <main className="relative">
+        <section className="hero-ethereal relative overflow-hidden border-b border-border">
           <div className="absolute inset-x-0 top-0 h-px bg-primary/20" aria-hidden />
           <div className="mx-auto max-w-6xl px-5 pt-14 pb-16 sm:pt-20 sm:pb-20">
             <div className="mx-auto max-w-4xl text-center">
-              <span className="inline-flex items-center gap-2 border border-primary/15 bg-accent px-3 py-1.5 text-[11px] font-bold uppercase text-primary sm:text-xs"><span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" /> Meet a better way to prospect</span>
-              <h1 className="mx-auto mt-7 max-w-4xl font-display text-[clamp(3rem,7vw,6.5rem)] leading-[0.98] font-bold text-foreground">Your next client starts with a <span className="text-primary">conversation.</span></h1>
-              <p className="mx-auto mt-7 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">Tell Rover who you want to reach. Find matching leads, understand their business and start every conversation with something worth saying.</p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <span className="hero-in inline-flex items-center gap-2 border border-primary/15 bg-accent/70 backdrop-blur px-3 py-1.5 text-[11px] font-bold uppercase text-primary sm:text-xs"><span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" /> Meet a better way to prospect</span>
+              <h1 className="hero-in hero-d1 mx-auto mt-7 max-w-4xl font-display text-[clamp(3rem,7vw,6.5rem)] leading-[0.98] font-bold text-foreground">Your next client starts with a <span className="text-shimmer">conversation.</span></h1>
+              <p className="hero-in hero-d2 mx-auto mt-7 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">Tell Rover who you want to reach. Find matching leads, understand their business and start every conversation with something worth saying.</p>
+              <div className="hero-in hero-d3 mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Button asChild size="lg" className="h-12 px-6"><Link to="/signup">Start finding leads <ArrowRight className="size-4" /></Link></Button>
                 <Button asChild size="lg" variant="outline" className="h-12 px-6"><a href="#how-it-works">See how it works <ChevronRight className="size-4" /></a></Button>
               </div>
               <p className="mt-4 text-xs text-muted-foreground">Start free · 3 prospect analyses · No credit card required</p>
             </div>
-            <div className="mt-12 sm:mt-16" data-reveal><LandingDemo /></div>
+            <div className="float-slow mt-12 sm:mt-16" data-reveal><div className="glow-frame"><LandingDemo /></div></div>
           </div>
         </section>
 

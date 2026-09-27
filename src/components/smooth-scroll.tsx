@@ -1,0 +1,70 @@
+import { useEffect } from "react";
+import { useRouterState } from "@tanstack/react-router";
+
+/** Site-wide inertial smooth scrolling + scroll-reveal observer. */
+export function SmoothScroll() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let lenis: { raf: (t: number) => void; destroy: () => void; scrollTo: (t: Element | number, o?: object) => void } | null = null;
+    let frame = 0;
+    let cancelled = false;
+
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement).closest?.("a[href^='#']") as HTMLAnchorElement | null;
+      if (!a || !lenis) return;
+      const el = document.querySelector(a.getAttribute("href") || "");
+      if (!el) return;
+      e.preventDefault();
+      lenis.scrollTo(el, { offset: -72 });
+    };
+
+    import("lenis").then(({ default: Lenis }) => {
+      if (cancelled) return;
+      document.documentElement.classList.add("lenis-on");
+      lenis = new Lenis({ duration: 1.15, easing: (t: number) => 1 - Math.pow(1 - t, 4), smoothWheel: true }) as never;
+      const loop = (t: number) => {
+        lenis?.raf(t);
+        frame = requestAnimationFrame(loop);
+      };
+      frame = requestAnimationFrame(loop);
+      document.addEventListener("click", onClick);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      document.removeEventListener("click", onClick);
+      document.documentElement.classList.remove("lenis-on");
+      lenis?.destroy();
+    };
+  }, []);
+
+  // Reveal-on-scroll for any page using data-reveal
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setTimeout(() => {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-visible");
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.1, rootMargin: "0px 0px -24px 0px" },
+      );
+      document.querySelectorAll("[data-reveal]:not(.is-visible)").forEach((el) => observer.observe(el));
+      cleanup = () => observer.disconnect();
+    }, 50);
+    let cleanup = () => {};
+    return () => {
+      window.clearTimeout(id);
+      cleanup();
+    };
+  }, [pathname]);
+
+  return null;
+}

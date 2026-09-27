@@ -143,8 +143,9 @@ export function AppShell({
           {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <main className="app-main relative flex-1 px-4 py-6 sm:px-6 sm:py-8">
+          <div className="app-aura" aria-hidden />
+          <div className="page-enter relative mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </div>
     </div>
