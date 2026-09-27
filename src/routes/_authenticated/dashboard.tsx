@@ -1,11 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Plus, Sparkles, Target, TrendingUp, Users } from "lucide-react";
+import { Activity, ArrowUp, Plus, Radar, Sparkles, Target, TrendingUp, Users } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AppShell, useMyContext } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, Stat, StatusBadge } from "@/components/data-bits";
 import { listProspects } from "@/lib/prospects.functions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -60,7 +62,9 @@ function Dashboard() {
         </Button>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <FindLeadsBar />
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Total Prospects"
           value={rows.length}
