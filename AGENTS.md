@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Lead finder: AI (openai/gpt-6-astra via Responses, streamed server-side) turns chat into Apollo search filters in src/lib/leads.server.ts; lead rows and reveal credits are written only via service role so users cannot fake contact data or credits.

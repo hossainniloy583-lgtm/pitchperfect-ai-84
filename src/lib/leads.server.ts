@@ -35,7 +35,7 @@ async function apolloFail(res: Response): Promise<never> {
   console.error("Apollo error", res.status, body);
   if (res.status === 429) throw new LeadError("rate_limit", "The lead database is busy. Try again in a minute.");
   if (res.status === 401 || res.status === 403)
-    throw new LeadError("apollo_access", "The lead database connection doesn't allow this request.");
+    throw new LeadError("apollo_access", "Lead search is not available on the connected Apollo plan yet. The account owner needs to upgrade Apollo to a paid plan.");
   throw new LeadError("apollo", `Lead search failed (${res.status}).`);
 }
 
