@@ -60,7 +60,7 @@ const SUGGESTIONS = [
 ];
 
 function LeadsPage() {
-  const { chat } = Route.useSearch();
+  const { chat, q } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [input, setInput] = useState("");
@@ -68,6 +68,7 @@ function LeadsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const sentQuery = useRef<string | null>(null);
 
   const chats = useQuery({ queryKey: ["lead-chats"], queryFn: () => listLeadChats() });
   const usage = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
