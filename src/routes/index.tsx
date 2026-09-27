@@ -5,6 +5,7 @@ import { MarketingNav, MarketingFooter } from "@/components/marketing";
 import { PricingCards } from "@/components/pricing-cards";
 import { LandingDemo } from "@/components/landing-demo";
 import { EtherealBackdrop } from "@/components/ethereal-backdrop";
+import homLogo from "@/assets/hom-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -45,6 +46,10 @@ function Landing() {
                 <Button asChild size="lg" variant="outline" className="h-12 px-6"><a href="#how-it-works">See how it works <ChevronRight className="size-4" /></a></Button>
               </div>
               <p className="mt-4 text-xs text-muted-foreground">Start free · 3 prospect analyses · No credit card required</p>
+              <div className="hero-in hero-d4 mt-6 flex items-center justify-center gap-2.5">
+                <img src={homLogo.url} alt="House Of Misfits logo" className="size-5 shrink-0 object-contain" loading="eager" />
+                <span className="text-xs text-muted-foreground">A product of <span className="font-semibold text-foreground/80">House Of Misfits</span></span>
+              </div>
             </div>
             <div className="float-slow mt-12 sm:mt-16" data-reveal><div className="glow-frame"><LandingDemo /></div></div>
           </div>
