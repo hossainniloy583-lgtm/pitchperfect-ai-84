@@ -5,7 +5,7 @@ import roverLogo from "@/assets/rover-logo.png";
 export function Logo({ className }: { className?: string }) {
   return (
     <img
-      src={roverLogo.url}
+      src={roverLogo}
       alt="Rover"
       className={cn("h-10 w-auto shrink-0 object-contain", className)}
     />
