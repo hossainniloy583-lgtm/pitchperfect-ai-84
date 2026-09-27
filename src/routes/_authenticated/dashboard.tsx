@@ -247,7 +247,7 @@ function FindLeadsBar() {
           <ArrowUp className="size-4" />
         </Button>
       </form>
-et    </div>
+    </div>
   );
 }
 
