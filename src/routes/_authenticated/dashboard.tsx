@@ -1,11 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Plus, Sparkles, Target, TrendingUp, Users } from "lucide-react";
+import { Activity, ArrowUp, Plus, Radar, Sparkles, Target, TrendingUp, Users } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AppShell, useMyContext } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, Stat, StatusBadge } from "@/components/data-bits";
 import { listProspects } from "@/lib/prospects.functions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -60,7 +62,9 @@ function Dashboard() {
         </Button>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <FindLeadsBar />
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Total Prospects"
           value={rows.length}
@@ -201,6 +205,49 @@ function Dashboard() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+function FindLeadsBar() {
+  const [value, setValue] = useState("");
+  const navigate = useNavigate();
+
+  function go() {
+    const q = value.trim();
+    if (!q) return;
+    navigate({ to: "/leads", search: { q } });
+  }
+
+  return (
+    <div className="surface overflow-hidden p-5 md:p-6">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-8 items-center justify-center rounded-full bg-accent">
+          <Radar className="size-4 text-primary" aria-hidden />
+        </span>
+        <h2 className="text-base font-semibold">Find leads</h2>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Tell Rover who you're after — industry, company size, location and roles.
+      </p>
+      <form
+        className="mt-4 flex items-center gap-2 rounded-xl border bg-background p-2 transition-shadow focus-within:ring-2 focus-within:ring-ring"
+        onSubmit={(e) => {
+          e.preventDefault();
+          go();
+        }}
+      >
+        <Input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="e.g. Gym owners in Manchester with under 50 staff"
+          className="h-9 border-0 shadow-none focus-visible:ring-0"
+          aria-label="Describe your ideal leads"
+        />
+        <Button type="submit" size="icon" disabled={!value.trim()} aria-label="Find leads">
+          <ArrowUp className="size-4" />
+        </Button>
+      </form>
+    </div>
   );
 }
 

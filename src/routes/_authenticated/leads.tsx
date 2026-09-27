@@ -36,7 +36,7 @@ import { analyzeProspect } from "@/lib/analysis.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/leads")({
-  validateSearch: z.object({ chat: z.string().optional() }),
+  validateSearch: z.object({ chat: z.string().optional(), q: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Find Leads — Rover" },
@@ -60,7 +60,7 @@ const SUGGESTIONS = [
 ];
 
 function LeadsPage() {
-  const { chat } = Route.useSearch();
+  const { chat, q } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [input, setInput] = useState("");
@@ -68,6 +68,7 @@ function LeadsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const sentQuery = useRef<string | null>(null);
 
   const chats = useQuery({ queryKey: ["lead-chats"], queryFn: () => listLeadChats() });
   const usage = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
@@ -78,6 +79,15 @@ function LeadsPage() {
   });
 
   useEffect(() => setSelected(new Set()), [chat]);
+  // A query handed over from the dashboard chat bar is sent once, then cleared
+  // from the URL so refreshing doesn't resend it.
+  useEffect(() => {
+    if (!q || sentQuery.current === q) return;
+    sentQuery.current = q;
+    navigate({ to: "/leads", search: { chat }, replace: true }).catch(() => {});
+    send(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [thread.data?.messages.length, pending]);
