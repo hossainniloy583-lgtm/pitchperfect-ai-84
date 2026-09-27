@@ -8,6 +8,13 @@
       "when": 1789759019864,
       "tag": "0000_lockdown_billing_usage_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790505652724,
+      "tag": "0001_lead_finder",
+      "breakpoints": true
     }
   ]
 }

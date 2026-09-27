@@ -1,0 +1,429 @@
+import { useEffect, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import ReactMarkdown from "react-markdown";
+import { toast } from "sonner";
+import { z } from "zod";
+import {
+  ArrowUp,
+  Loader2,
+  Plus,
+  Trash2,
+  Mail,
+  Linkedin,
+  Globe,
+  Eye,
+  Sparkles,
+  UserPlus,
+  Radar,
+  MessageSquare,
+} from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import {
+  listLeadChats,
+  getLeadChat,
+  deleteLeadChat,
+  sendLeadMessage,
+  revealLead,
+  leadsToProspects,
+  getLeadUsage,
+} from "@/lib/leads.functions";
+import { analyzeProspect } from "@/lib/analysis.functions";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/leads")({
+  validateSearch: z.object({ chat: z.string().optional() }),
+  head: () => ({
+    meta: [
+      { title: "Find Leads — Rover" },
+      { name: "description", content: "Chat with Rover's AI to find targeted B2B leads with verified contact details." },
+      { property: "og:title", content: "Find Leads — Rover" },
+      { property: "og:description", content: "Describe your ideal client and Rover finds matching decision-makers." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: LeadsPage,
+});
+
+type Lead = Awaited<ReturnType<typeof getLeadChat>>["leads"][number];
+
+const SUGGESTIONS = [
+  "Dental clinic owners in London with 1–50 employees",
+  "Marketing managers at e-commerce brands in the US, 11–200 staff",
+  "Restaurant owners in Dhaka",
+  "Founders of real estate agencies in Dubai",
+];
+
+function LeadsPage() {
+  const { chat } = Route.useSearch();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [input, setInput] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const chats = useQuery({ queryKey: ["lead-chats"], queryFn: () => listLeadChats() });
+  const usage = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
+  const thread = useQuery({
+    queryKey: ["lead-chat", chat],
+    queryFn: () => getLeadChat({ data: { id: chat! } }),
+    enabled: !!chat,
+  });
+
+  useEffect(() => setSelected(new Set()), [chat]);
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [thread.data?.messages.length, pending]);
+
+  async function send(text?: string) {
+    const message = (text ?? input).trim();
+    if (!message || pending) return;
+    setInput("");
+    setPending(message);
+    try {
+      const res = await sendLeadMessage({ data: { chatId: chat ?? null, message } });
+      if (res.chatId !== chat) navigate({ to: "/leads", search: { chat: res.chatId } });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["lead-chat", res.chatId] }),
+        qc.invalidateQueries({ queryKey: ["lead-chats"] }),
+      ]);
+    } catch {
+      toast.error("Couldn't send your message. Please try again.");
+      setInput(message);
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function reveal(lead: Lead) {
+    setBusy(lead.id);
+    try {
+      const r = await revealLead({ data: { leadId: lead.id } });
+      if (!r.ok) {
+        toast.error(r.error === "NO_LEAD_CREDITS" ? "You're out of lead credits this month." : r.error);
+      } else toast.success("Contact revealed");
+      qc.invalidateQueries({ queryKey: ["lead-chat", chat] });
+      qc.invalidateQueries({ queryKey: ["lead-usage"] });
+    } catch {
+      toast.error("Reveal failed. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toProspects(ids: string[], analyze: boolean) {
+    if (!ids.length) return;
+    setBusy(analyze ? "analyze" : "save");
+    try {
+      const { prospectIds } = await leadsToProspects({ data: { leadIds: ids } });
+      qc.invalidateQueries({ queryKey: ["lead-chat", chat] });
+      if (!analyze) {
+        toast.success(`${prospectIds.length} saved to Prospects`);
+        return;
+      }
+      if (prospectIds.length === 1) {
+        navigate({ to: "/prospects/$id", params: { id: prospectIds[0]! } });
+        return;
+      }
+      let ok = 0;
+      for (const [i, id] of prospectIds.entries()) {
+        toast.loading(`Analyzing ${i + 1} of ${prospectIds.length}…`, { id: "bulk" });
+        try {
+          await analyzeProspect({ data: { prospect_id: id } });
+          ok++;
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : "";
+          if (msg.includes("NO_CREDITS")) {
+            toast.error("Out of analysis credits — remaining prospects were saved.", { id: "bulk" });
+            break;
+          }
+        }
+      }
+      toast.success(`Analyzed ${ok} of ${prospectIds.length} prospects`, { id: "bulk" });
+      qc.invalidateQueries({ queryKey: ["me"] });
+      navigate({ to: "/prospects" });
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setBusy(null);
+      setSelected(new Set());
+    }
+  }
+
+  async function removeChat(id: string) {
+    await deleteLeadChat({ data: { id } });
+    qc.invalidateQueries({ queryKey: ["lead-chats"] });
+    if (id === chat) navigate({ to: "/leads", search: {} });
+  }
+
+  const messages = thread.data?.messages ?? [];
+  const leadsByMsg = new Map<string, Lead[]>();
+  for (const l of thread.data?.leads ?? []) {
+    if (!l.message_id) continue;
+    leadsByMsg.set(l.message_id, [...(leadsByMsg.get(l.message_id) ?? []), l]);
+  }
+  const empty = !chat && !pending;
+
+  return (
+    <AppShell title="Find Leads" subtitle="Describe your ideal client — Rover finds the decision-makers.">
+      <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
+        {/* Saved chats */}
+        <aside className="hidden rounded-xl border bg-card p-3 lg:block">
+          <Button className="mb-3 w-full" onClick={() => navigate({ to: "/leads", search: {} })}>
+            <Plus className="mr-1 h-4 w-4" /> New search
+          </Button>
+          <div className="mb-3 rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground">
+            Lead credits: <b>{usage.data ? usage.data.limit - usage.data.used : "–"}</b> of {usage.data?.limit ?? "–"} left
+          </div>
+          <div className="space-y-1">
+            {(chats.data ?? []).map((c) => (
+              <div
+                key={c.id}
+                className={cn(
+                  "group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted",
+                  c.id === chat && "bg-muted font-medium",
+                )}
+              >
+                <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <button className="flex-1 truncate text-left" onClick={() => navigate({ to: "/leads", search: { chat: c.id } })}>
+                  {c.title}
+                </button>
+                <button
+                  aria-label="Delete chat"
+                  className="opacity-0 transition group-hover:opacity-100"
+                  onClick={() => removeChat(c.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                </button>
+              </div>
+            ))}
+            {chats.data?.length === 0 && <p className="px-2 text-xs text-muted-foreground">No saved searches yet.</p>}
+          </div>
+        </aside>
+
+        {/* Chat */}
+        <section className="flex min-h-[70vh] flex-col rounded-xl border bg-card">
+          <div className="flex-1 space-y-6 overflow-y-auto p-4 md:p-6">
+            {empty && (
+              <div className="mx-auto max-w-xl py-10 text-center">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent">
+                  <Radar className="h-6 w-6 text-primary" />
+                </div>
+                <h2 className="text-xl font-semibold">Who do you want to reach?</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Tell Rover the industry, company size, location and roles. Searching is free — revealing a contact uses 1 lead credit.
+                </p>
+                <div className="mt-6 grid gap-2 sm:grid-cols-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => send(s)}
+                      className="rounded-lg border p-3 text-left text-sm hover:border-primary hover:bg-accent"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {messages.map((m) =>
+              m.role === "user" ? (
+                <div key={m.id} className="flex justify-end">
+                  <div className="max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm text-primary-foreground">{m.content}</div>
+                </div>
+              ) : (
+                <div key={m.id} className="space-y-3">
+                  <div className="flex gap-3">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent">
+                      <Radar className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="prose prose-sm max-w-none text-sm text-foreground [&_p]:my-1">
+                      <ReactMarkdown>{m.content}</ReactMarkdown>
+                    </div>
+                  </div>
+                  {leadsByMsg.get(m.id)?.length ? (
+                    <LeadTable
+                      leads={leadsByMsg.get(m.id)!}
+                      selected={selected}
+                      setSelected={setSelected}
+                      busy={busy}
+                      onReveal={reveal}
+                      onAnalyze={(id) => toProspects([id], true)}
+                    />
+                  ) : null}
+                </div>
+              ),
+            )}
+
+            {pending && (
+              <>
+                <div className="flex justify-end">
+                  <div className="max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm text-primary-foreground">{pending}</div>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Searching for leads…
+                </div>
+              </>
+            )}
+            <div ref={bottomRef} />
+          </div>
+
+          {selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-t bg-accent/50 px-4 py-2 text-sm">
+              <span className="font-medium">{selected.size} selected</span>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => toProspects([...selected], false)}>
+                <UserPlus className="mr-1 h-4 w-4" /> Save to Prospects
+              </Button>
+              <Button size="sm" disabled={!!busy} onClick={() => toProspects([...selected], true)}>
+                {busy === "analyze" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4" />}
+                Analyze all ({selected.size} credits)
+              </Button>
+            </div>
+          )}
+
+          <form
+            className="border-t p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <div className="flex items-end gap-2 rounded-xl border bg-background p-2 focus-within:ring-2 focus-within:ring-ring">
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+                placeholder="e.g. Gym owners in Manchester with under 50 staff"
+                className="min-h-[44px] resize-none border-0 shadow-none focus-visible:ring-0"
+                rows={1}
+              />
+              <Button type="submit" size="icon" disabled={!input.trim() || !!pending} aria-label="Send">
+                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+              </Button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </AppShell>
+  );
+}
+
+function LeadTable({
+  leads,
+  selected,
+  setSelected,
+  busy,
+  onReveal,
+  onAnalyze,
+}: {
+  leads: Lead[];
+  selected: Set<string>;
+  setSelected: (s: Set<string>) => void;
+  busy: string | null;
+  onReveal: (l: Lead) => void;
+  onAnalyze: (id: string) => void;
+}) {
+  const allOn = leads.every((l) => selected.has(l.id));
+  const toggle = (id: string) => {
+    const n = new Set(selected);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    setSelected(n);
+  };
+  return (
+    <div className="overflow-x-auto rounded-lg border md:ml-10">
+      <table className="w-full text-sm">
+        <thead className="bg-muted/50 text-xs text-muted-foreground">
+          <tr>
+            <th className="w-8 p-2">
+              <Checkbox
+                checked={allOn}
+                onCheckedChange={() => {
+                  const n = new Set(selected);
+                  leads.forEach((l) => (allOn ? n.delete(l.id) : n.add(l.id)));
+                  setSelected(n);
+                }}
+                aria-label="Select all"
+              />
+            </th>
+            <th className="p-2 text-left font-medium">Person</th>
+            <th className="p-2 text-left font-medium">Company</th>
+            <th className="p-2 text-left font-medium">Contact</th>
+            <th className="p-2 text-right font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {leads.map((l) => (
+            <tr key={l.id} className="border-t align-top">
+              <td className="p-2">
+                <Checkbox checked={selected.has(l.id)} onCheckedChange={() => toggle(l.id)} aria-label="Select lead" />
+              </td>
+              <td className="p-2">
+                <div className="font-medium">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</div>
+                <div className="text-xs text-muted-foreground">{l.title}</div>
+              </td>
+              <td className="p-2">
+                <div>{l.company_name ?? "—"}</div>
+                <div className="text-xs text-muted-foreground">
+                  {[l.industry, l.employee_count ? `${l.employee_count} staff` : null, l.city, l.country].filter(Boolean).join(" · ")}
+                </div>
+              </td>
+              <td className="p-2">
+                {l.revealed ? (
+                  <div className="space-y-1 text-xs">
+                    {l.email ? (
+                      <a href={`mailto:${l.email}`} className="flex items-center gap-1 text-primary hover:underline">
+                        <Mail className="h-3 w-3" /> {l.email}
+                        {l.email_status === "verified" && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">verified</Badge>}
+                      </a>
+                    ) : (
+                      <span className="text-muted-foreground">No public email found</span>
+                    )}
+                    <div className="flex gap-2">
+                      {l.linkedin_url && (
+                        <a href={l.linkedin_url} target="_blank" rel="noreferrer" aria-label="LinkedIn">
+                          <Linkedin className="h-3.5 w-3.5 text-muted-foreground hover:text-primary" />
+                        </a>
+                      )}
+                      {(l.company_website || l.company_domain) && (
+                        <a href={l.company_website || `https://${l.company_domain}`} target="_blank" rel="noreferrer" aria-label="Website">
+                          <Globe className="h-3.5 w-3.5 text-muted-foreground hover:text-primary" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Hidden</span>
+                )}
+              </td>
+              <td className="whitespace-nowrap p-2 text-right">
+                {!l.revealed && (
+                  <Button size="sm" variant="outline" disabled={busy === l.id} onClick={() => onReveal(l)}>
+                    {busy === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="mr-1 h-3.5 w-3.5" />}
+                    Reveal
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" className="ml-1" disabled={!!busy} onClick={() => onAnalyze(l.id)}>
+                  <Sparkles className="mr-1 h-3.5 w-3.5" /> {l.prospect_id ? "Open" : "Analyze"}
+                </Button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

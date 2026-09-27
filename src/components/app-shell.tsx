@@ -11,6 +11,7 @@ import {
   Menu,
   LogOut,
   CreditCard,
+  Radar,
   UserRound,
   ChevronsLeft,
   ChevronsRight,
@@ -36,6 +37,7 @@ export function useMyContext() {
 
 const mainNav = [
   { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { to: "/leads", label: "Find Leads", icon: Radar },
   { to: "/prospects", label: "Prospects", icon: Users },
   { to: "/prospects/new", label: "Analyze Prospect", icon: Sparkles },
   { to: "/outreach", label: "Outreach", icon: MessageSquareQuote },

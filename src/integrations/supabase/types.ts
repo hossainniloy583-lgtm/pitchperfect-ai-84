@@ -58,6 +58,168 @@ export type Database = {
           },
         ]
       }
+      lead_chat_messages: {
+        Row: {
+          chat_id: string
+          content: string
+          created_at: string
+          filters: Json | null
+          id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          chat_id: string
+          content: string
+          created_at?: string
+          filters?: Json | null
+          id?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          chat_id?: string
+          content?: string
+          created_at?: string
+          filters?: Json | null
+          id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_chat_messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "lead_chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_chats: {
+        Row: {
+          created_at: string
+          id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      leads: {
+        Row: {
+          apollo_person_id: string
+          chat_id: string | null
+          city: string | null
+          company_domain: string | null
+          company_name: string | null
+          company_website: string | null
+          country: string | null
+          created_at: string
+          email: string | null
+          email_status: string | null
+          employee_count: number | null
+          first_name: string | null
+          id: string
+          industry: string | null
+          last_name: string | null
+          linkedin_url: string | null
+          message_id: string | null
+          phone: string | null
+          prospect_id: string | null
+          revealed: boolean
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          apollo_person_id: string
+          chat_id?: string | null
+          city?: string | null
+          company_domain?: string | null
+          company_name?: string | null
+          company_website?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          email_status?: string | null
+          employee_count?: number | null
+          first_name?: string | null
+          id?: string
+          industry?: string | null
+          last_name?: string | null
+          linkedin_url?: string | null
+          message_id?: string | null
+          phone?: string | null
+          prospect_id?: string | null
+          revealed?: boolean
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          apollo_person_id?: string
+          chat_id?: string | null
+          city?: string | null
+          company_domain?: string | null
+          company_name?: string | null
+          company_website?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          email_status?: string | null
+          employee_count?: number | null
+          first_name?: string | null
+          id?: string
+          industry?: string | null
+          last_name?: string | null
+          linkedin_url?: string | null
+          message_id?: string | null
+          phone?: string | null
+          prospect_id?: string | null
+          revealed?: boolean
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "lead_chats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "lead_chat_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outreach_messages: {
         Row: {
           channel: string
@@ -303,6 +465,8 @@ export type Database = {
           billing_period: string
           created_at: string
           id: string
+          lead_reveal_limit: number
+          lead_reveals_used: number
           updated_at: string
           user_id: string
         }
@@ -312,6 +476,8 @@ export type Database = {
           billing_period: string
           created_at?: string
           id?: string
+          lead_reveal_limit?: number
+          lead_reveals_used?: number
           updated_at?: string
           user_id: string
         }
@@ -321,6 +487,8 @@ export type Database = {
           billing_period?: string
           created_at?: string
           id?: string
+          lead_reveal_limit?: number
+          lead_reveals_used?: number
           updated_at?: string
           user_id?: string
         }
