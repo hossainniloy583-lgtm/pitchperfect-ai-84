@@ -17,6 +17,7 @@ import {
   UserPlus,
   Radar,
   MessageSquare,
+  Check,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -182,7 +183,7 @@ function LeadsPage() {
   const empty = !chat && !pending;
 
   return (
-    <AppShell title="Find Leads" subtitle="Describe your ideal client — Rover finds the decision-makers.">
+    <AppShell title="Discover" subtitle="Describe your ideal client and review matching businesses.">
       <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
         {/* Saved chats */}
         <aside className="hidden rounded-xl border bg-card p-3 lg:block">
@@ -279,7 +280,7 @@ function LeadsPage() {
                   <div className="max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm text-primary-foreground">{pending}</div>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Searching for leads…
+                   <Loader2 className="h-4 w-4 animate-spin" /> Finding companies and checking decision makers…
                 </div>
               </>
             )}
@@ -294,7 +295,7 @@ function LeadsPage() {
               </Button>
               <Button size="sm" disabled={!!busy} onClick={() => toProspects([...selected], true)}>
                 {busy === "analyze" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4" />}
-                Analyze all ({selected.size} credits)
+                 Analyze selected · up to {selected.size} analysis credits
               </Button>
             </div>
           )}
@@ -372,6 +373,7 @@ function LeadTable({
             <th className="p-2 text-left font-medium">Person</th>
             <th className="p-2 text-left font-medium">Company</th>
             <th className="p-2 text-left font-medium">Contact</th>
+             <th className="p-2 text-left font-medium">Why this matches</th>
             <th className="p-2 text-right font-medium">Actions</th>
           </tr>
         </thead>
@@ -397,7 +399,7 @@ function LeadTable({
                     {l.email ? (
                       <a href={`mailto:${l.email}`} className="flex items-center gap-1 text-primary hover:underline">
                         <Mail className="h-3 w-3" /> {l.email}
-                        {l.email_status === "verified" && <Badge variant="secondary" className="ml-1 h-4 px-1 text-[10px]">verified</Badge>}
+                         <Badge variant="secondary" className="ml-1 px-1 text-[10px]">{l.email_status === "verified" && !/^(info|hello|contact|sales|support)@/i.test(l.email) ? "Verified direct" : /^(info|hello|contact|sales|support)@/i.test(l.email) ? "Generic company" : "Public · unverified"}</Badge>
                       </a>
                     ) : (
                       <span className="text-muted-foreground">No public email found</span>
@@ -416,14 +418,15 @@ function LeadTable({
                     </div>
                   </div>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Hidden</span>
+                   <span className="text-xs text-muted-foreground">Not revealed</span>
                 )}
               </td>
+               <td className="p-2 text-xs"><details><summary className="cursor-pointer text-primary">Why this matches</summary><ul className="mt-1 space-y-1 text-muted-foreground">{[l.industry, [l.city, l.country].filter(Boolean).join(", "), l.employee_count ? `${l.employee_count} employees` : null, l.title ? `${l.title} found` : null].filter(Boolean).map((fact) => <li key={fact}><Check className="mr-1 inline size-3 text-success" />{fact}</li>)}<li className="text-muted-foreground">{l.source === "web" ? "Public web research" : "Apollo"} · Verify details before outreach</li></ul></details></td>
               <td className="whitespace-nowrap p-2 text-right">
                 {!l.revealed && (
                   <Button size="sm" variant="outline" disabled={busy === l.id} onClick={() => onReveal(l)}>
                     {busy === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="mr-1 h-3.5 w-3.5" />}
-                    Reveal
+                     Reveal · 1 lead credit
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" className="ml-1" disabled={!!busy} onClick={() => onAnalyze(l.id)}>
