@@ -60,7 +60,10 @@ function ProspectsPage() {
     });
 
   async function star(id: string, starred: boolean) {
-    if (!can("star_prospects")) return upsell("Starring prospects", "Starter");
+    if (!can("star_prospects")) {
+      upsell("Starring prospects", "Starter");
+      return;
+    }
     await toggleStar({ data: { id, starred } });
     await queryClient.invalidateQueries({ queryKey: ["prospects"] });
   }

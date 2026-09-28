@@ -308,7 +308,7 @@ function TaskBoard() {
                             <span className="size-2 rounded-full" style={{ background: w.color }} /> {w.name}
                           </span>
                         )}
-                        {t.prospect_id && prospectById[t.prospect_id] && <span>{prospectById[t.prospect_id].business_name}</span>}
+                        {t.prospect_id && prospectById[t.prospect_id] && <span>{prospectById[t.prospect_id]?.business_name}</span>}
                         {t.due_date && (
                           <span className={cn("inline-flex items-center gap-1", overdue && "text-destructive")}>
                             <CalendarDays className="size-3" /> {t.due_date}

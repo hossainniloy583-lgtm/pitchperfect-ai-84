@@ -102,17 +102,17 @@ export const saveTask = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await agencyGuard(context.supabase as never, context.userId);
     const patch: Record<string, unknown> = {};
-    if (data.title !== undefined) patch.title = data.title.trim().slice(0, 300);
-    if (data.status !== undefined) patch.status = TASK_STATUSES.includes(data.status) ? data.status : "todo";
-    if (data.due_date !== undefined) patch.due_date = data.due_date || null;
-    if (data.assignee !== undefined) patch.assignee = data.assignee?.slice(0, 80) || null;
-    if (data.workspace_id !== undefined) patch.workspace_id = data.workspace_id || null;
-    if (data.prospect_id !== undefined) patch.prospect_id = data.prospect_id || null;
+    if (data.title !== undefined) patch["title"] = data.title.trim().slice(0, 300);
+    if (data.status !== undefined) patch["status"] = TASK_STATUSES.includes(data.status) ? data.status : "todo";
+    if (data.due_date !== undefined) patch["due_date"] = data.due_date || null;
+    if (data.assignee !== undefined) patch["assignee"] = data.assignee?.slice(0, 80) || null;
+    if (data.workspace_id !== undefined) patch["workspace_id"] = data.workspace_id || null;
+    if (data.prospect_id !== undefined) patch["prospect_id"] = data.prospect_id || null;
     if (data.id) {
       const { error } = await admin.from("agency_tasks").update(patch as never).eq("id", data.id).eq("user_id", context.userId);
       if (error) throw new Error("Could not update this task.");
     } else {
-      if (!patch.title) throw new Error("Give the task a title.");
+      if (!patch["title"]) throw new Error("Give the task a title.");
       const { error } = await admin.from("agency_tasks").insert({ ...(patch as { title: string }), user_id: context.userId });
       if (error) throw new Error("Could not add this task.");
     }
