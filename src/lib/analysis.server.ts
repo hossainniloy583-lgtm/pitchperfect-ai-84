@@ -74,7 +74,7 @@ export function buildAnalysisPrompt(
 export const OUTREACH_SYSTEM = `You write short, human B2B outreach for agencies and freelancers on behalf of Rover users.
 
 Rules:
-- Reference one specific opportunity from the supplied report. Never generic.
+- Reference one specific opportunity from the supplied report. Never generic. Only state observations as fact when they have explicit observed evidence; frame inferences as possibilities. Never present unknowns as facts.
 - Structure: observation -> potential impact -> simple solution -> low-friction CTA.
 - Banned: "Dear Sir/Madam", "I hope this message finds you well", "leading digital agency", "I noticed your amazing business", empty compliments, emoji spam.
 - Match the requested channel conventions: Email can have a subject line, Instagram/WhatsApp DMs are short and casual, LinkedIn is concise and professional, Follow-Up references a prior unanswered message.
@@ -113,12 +113,15 @@ export function summarizeReport(report: Record<string, unknown>) {
   const o = report as Record<string, any>;
   const opps = Array.isArray(o["top_opportunities"]) ? o["top_opportunities"] : [];
   const svcs = Array.isArray(o["recommended_services"]) ? o["recommended_services"] : [];
+  const observations = Array.isArray(o["observations"]) ? o["observations"] : [];
   return [
-    `Executive summary: ${o["executive_summary"] ?? ""}`,
+    "Evidence labels must be respected: observed = supported by supplied evidence; inferred = possibility; unknown = never assert.",
+    "Research observations:",
+    ...observations.map((x: any) => `- [${x?.type ?? "unknown"}] ${x?.text ?? ""} Evidence: ${x?.evidence ?? "none"}`),
     `Opportunity score: ${o["opportunity_score"] ?? ""} (confidence ${o["confidence_score"] ?? ""})`,
     "Top opportunities:",
     ...opps.map(
-      (x: any) => `- ${x?.title}: ${x?.description} (suggest: ${x?.suggested_service})`,
+      (x: any) => `- [${x?.evidence ? "evidence supplied" : "inferred"}] ${x?.title}: ${x?.description} (suggest: ${x?.suggested_service}; evidence: ${x?.evidence ?? "none"})`,
     ),
     "Recommended services:",
     ...svcs.map((x: any) => `- ${x?.service}: ${x?.pitch_angle}`),
