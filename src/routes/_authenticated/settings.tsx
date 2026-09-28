@@ -96,7 +96,7 @@ function SettingsPage() {
   const used = me?.usage?.analyses_used ?? 0;
   const limit = me?.usage?.analysis_limit ?? 3;
   const plan = me?.subscription?.plan ?? "Free";
-  const fields = [
+  const fields: { heading: string; items: [string, string][] }[] = [
     { heading: "Ideal customer profile", items: [["industries", "Industries"], ["company_sizes", "Company sizes"], ["locations", "Locations"], ["business_types", "Business types"], ["target_roles", "Roles to target"], ["revenue_range", "Revenue range"], ["technology_signals", "Technology signals"], ["excluded_industries", "Excluded industries"]] },
     { heading: "Positioning & proof", items: [["differentiators", "Differentiators"], ["value_proposition", "Value proposition"], ["offers", "Offers"], ["guarantees", "Guarantees"], ["case_studies", "Case studies"], ["proof_points", "Proof points"], ["client_results", "Client results"]] },
     { heading: "Outreach preferences", items: [["preferred_cta", "Preferred call to action"], ["formality", "Formality"], ["aggressiveness", "Directness"], ["personalization", "Personalization level"], ["words_to_avoid", "Words to avoid"], ["phrases_to_avoid", "Phrases to avoid"], ["example_messages", "Example messages you like"]] },
