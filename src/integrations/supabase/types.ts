@@ -441,6 +441,47 @@ export type Database = {
         }
         Relationships: []
       }
+      prospect_activities: {
+        Row: {
+          channel: string | null
+          created_at: string
+          detail: string | null
+          due_at: string | null
+          id: string
+          kind: string
+          prospect_id: string
+          user_id: string
+        }
+        Insert: {
+          channel?: string | null
+          created_at?: string
+          detail?: string | null
+          due_at?: string | null
+          id?: string
+          kind: string
+          prospect_id: string
+          user_id: string
+        }
+        Update: {
+          channel?: string | null
+          created_at?: string
+          detail?: string | null
+          due_at?: string | null
+          id?: string
+          kind?: string
+          prospect_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_activities_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prospect_notes: {
         Row: {
           content: string
