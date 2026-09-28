@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PLANS, SERVICES } from "@/lib/prospectiq";
-import { updateProfile, updateServices } from "@/lib/profile.functions";
+import { updateProfile, updateServices, saveAgencyContext } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -47,6 +47,8 @@ function SettingsPage() {
     agency_description: "",
   });
   const [services, setServices] = useState<string[]>([]);
+  const [context, setContext] = useState<Record<string, string>>({});
+  const [serviceCards, setServiceCards] = useState<{ service_name: string; description: string; ideal_customer: string; problems_solved: string; typical_pricing: string; proof: string }[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -61,6 +63,8 @@ function SettingsPage() {
       agency_description: me.profile?.agency_description ?? "",
     });
     setServices(me.services ?? []);
+    setContext((me.profile?.ai_context as Record<string, string> | null) ?? {});
+    setServiceCards((me.serviceCards ?? []).map((s) => ({ service_name: s.service_name, description: s.description ?? "", ideal_customer: s.ideal_customer ?? "", problems_solved: s.problems_solved ?? "", typical_pricing: s.typical_pricing ?? "", proof: s.proof ?? "" })));
   }, [me]);
 
   async function saveProfile() {
@@ -92,6 +96,17 @@ function SettingsPage() {
   const used = me?.usage?.analyses_used ?? 0;
   const limit = me?.usage?.analysis_limit ?? 3;
   const plan = me?.subscription?.plan ?? "Free";
+  const fields = [
+    { heading: "Ideal customer profile", items: [["industries", "Industries"], ["company_sizes", "Company sizes"], ["locations", "Locations"], ["business_types", "Business types"], ["target_roles", "Roles to target"], ["revenue_range", "Revenue range"], ["technology_signals", "Technology signals"], ["excluded_industries", "Excluded industries"]] },
+    { heading: "Positioning & proof", items: [["differentiators", "Differentiators"], ["value_proposition", "Value proposition"], ["offers", "Offers"], ["guarantees", "Guarantees"], ["case_studies", "Case studies"], ["proof_points", "Proof points"], ["client_results", "Client results"]] },
+    { heading: "Outreach preferences", items: [["preferred_cta", "Preferred call to action"], ["formality", "Formality"], ["aggressiveness", "Directness"], ["personalization", "Personalization level"], ["words_to_avoid", "Words to avoid"], ["phrases_to_avoid", "Phrases to avoid"], ["example_messages", "Example messages you like"]] },
+  ];
+  async function saveContext() {
+    setSaving(true);
+    try { await saveAgencyContext({ data: { context, services: serviceCards } }); await queryClient.invalidateQueries({ queryKey: ["me"] }); toast.success("Agency context saved"); }
+    catch { toast.error("Could not save agency context"); }
+    finally { setSaving(false); }
+  }
 
   return (
     <AppShell title="Settings" subtitle="Your account, services and billing">
@@ -100,6 +115,7 @@ function SettingsPage() {
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="services">My Services</TabsTrigger>
           <TabsTrigger value="ai">AI Preferences</TabsTrigger>
+          <TabsTrigger value="context">Agency AI context</TabsTrigger>
           <TabsTrigger value="billing">Billing</TabsTrigger>
         </TabsList>
 
@@ -140,6 +156,13 @@ function SettingsPage() {
               Save changes
             </Button>
           </div>
+        </TabsContent>
+
+        <TabsContent value="context" className="max-w-3xl space-y-7">
+          <p className="text-sm text-muted-foreground">Rover uses this information to tailor fit, recommendations and messages. Add only claims you can substantiate.</p>
+          <section className="border-b border-border pb-6"><h2 className="font-semibold">Your services</h2><div className="mt-4 space-y-4">{serviceCards.map((card, i) => <div key={`${card.service_name}-${i}`} className="border border-border p-4"><div className="flex items-center justify-between gap-2"><Input aria-label="Service name" value={card.service_name} onChange={(e) => setServiceCards((old) => old.map((x, n) => n === i ? { ...x, service_name: e.target.value } : x))} /><Button variant="ghost" size="sm" onClick={() => setServiceCards((old) => old.filter((_, n) => n !== i))}>Remove</Button></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{([ ["description", "Description"], ["ideal_customer", "Ideal customer"], ["problems_solved", "Problems solved"], ["typical_pricing", "Typical pricing"], ["proof", "Proof / case studies"] ] as const).map(([key, label]) => <div key={key}><Label htmlFor={`${key}-${i}`}>{label}</Label><Textarea id={`${key}-${i}`} className="mt-1 min-h-16" value={card[key]} onChange={(e) => setServiceCards((old) => old.map((x, n) => n === i ? { ...x, [key]: e.target.value } : x))} /></div>)}</div></div>)}</div><Button variant="outline" size="sm" className="mt-3" onClick={() => setServiceCards((old) => [...old, { service_name: "", description: "", ideal_customer: "", problems_solved: "", typical_pricing: "", proof: "" }])}>Add service</Button></section>
+          {fields.map((group) => <section key={group.heading} className="border-b border-border pb-6"><h2 className="font-semibold">{group.heading}</h2><div className="mt-4 grid gap-4 sm:grid-cols-2">{group.items.map(([key, label]) => <div key={key}><Label htmlFor={`context-${key}`}>{label}</Label><Textarea id={`context-${key}`} className="mt-1 min-h-16" value={context[key] ?? ""} onChange={(e) => setContext((old) => ({ ...old, [key]: e.target.value }))} /></div>)}</div></section>)}
+          <Button disabled={saving} onClick={saveContext}>Save agency context</Button>
         </TabsContent>
 
         <TabsContent value="services">
