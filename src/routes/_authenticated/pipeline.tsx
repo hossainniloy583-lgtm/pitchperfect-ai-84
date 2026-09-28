@@ -35,7 +35,7 @@ function PipelinePage() {
       {loading ? (
         <Skeleton className="h-96 w-full" />
       ) : can("pipeline") ? (
-        <Board workspace={workspace} />
+        <Board {...(workspace ? { workspace } : {})} />
       ) : (
         <LockedPage
           feature="pipeline"
