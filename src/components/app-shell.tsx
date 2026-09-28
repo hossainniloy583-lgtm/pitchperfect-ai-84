@@ -18,6 +18,7 @@ import {
   KanbanSquare,
   Briefcase,
   Lock,
+  ChevronDown,
 } from "lucide-react";
 import { hasFeature, type Feature } from "@/lib/plans";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,17 +41,13 @@ export function useMyContext() {
 }
 
 const mainNav = [
-  { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { to: "/leads", label: "Find Leads", icon: Radar },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/leads", label: "Discover", icon: Radar },
   { to: "/prospects", label: "Prospects", icon: Users },
-  { to: "/prospects/new", label: "Analyze Prospect", icon: Sparkles },
-  { to: "/outreach", label: "Outreach", icon: MessageSquareQuote },
-  { to: "/pipeline", label: "Pipeline", icon: KanbanSquare, feature: "pipeline" },
-  { to: "/agency", label: "Agency", icon: Briefcase, feature: "agency_workflow" },
+  { to: "/pipeline", label: "Clients / Pipeline", icon: KanbanSquare, feature: "pipeline" },
 ] as const;
 
 const secondaryNav = [
-  { to: "/usage", label: "Usage", icon: Gauge },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -205,6 +202,7 @@ function SidebarContent({
         {secondaryNav.map((item) => (
           <NavItem key={item.to} {...item} collapsed={collapsed} pathname={pathname} />
         ))}
+        {!collapsed && <details className="group"><summary className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent"><ChevronDown className="size-4" /> More</summary><div className="ml-3 space-y-1 border-l border-sidebar-border pl-2"><NavItem to="/outreach" label="Outreach drafts" icon={MessageSquareQuote} collapsed={false} pathname={pathname} /><NavItem to="/agency" label="Agency" icon={Briefcase} collapsed={false} pathname={pathname} locked={!hasFeature(plan, "agency_workflow")} /><NavItem to="/usage" label="Usage" icon={Gauge} collapsed={false} pathname={pathname} /></div></details>}
       </nav>
 
       {!collapsed && (
@@ -223,7 +221,7 @@ function SidebarContent({
       <div className="border-t border-sidebar-border p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
+             <Button variant="ghost"
               className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent"
               aria-label="Account menu"
             >
@@ -236,7 +234,7 @@ function SidebarContent({
                   <span className="block truncate text-xs text-muted-foreground">{email}</span>
                 </span>
               )}
-            </button>
+             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-52">
             <DropdownMenuItem asChild>
