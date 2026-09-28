@@ -11,3 +11,5 @@
 
 - Lead finder: AI (openai/gpt-6-astra via Responses, streamed server-side) turns chat into Apollo search filters in src/lib/leads.server.ts; lead rows and reveal credits are written only via service role so users cannot fake contact data or credits.
 - Marketing previews are explicitly illustrative local examples, separate from live lead search, so the public page remains honest while the connected Apollo plan cannot run API searches.
+
+- Plan features live in src/lib/plans.ts (client-safe) and are enforced server-side via src/lib/entitlements.server.ts; admins (user_roles) resolve to Agency — so locks can't be bypassed from the browser and admins can test everything.

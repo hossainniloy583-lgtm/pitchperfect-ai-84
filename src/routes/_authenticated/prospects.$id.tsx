@@ -10,8 +10,13 @@ import {
   Lightbulb,
   RefreshCw,
   Sparkles,
+  Star,
+  Lock,
   Trash2,
 } from "lucide-react";
+import { Locked, usePlan } from "@/components/plan-gate";
+import { toggleStar } from "@/lib/agency.functions";
+import { channelAllowed, OUTREACH_LIMITS } from "@/lib/plans";
 import { toast } from "sonner";
 import { format, formatDistanceToNow } from "date-fns";
 import { AppShell, useMyContext } from "@/components/app-shell";
@@ -79,6 +84,7 @@ function ProspectDetail() {
   const prospect = data?.prospect;
   const analysis = data?.analyses?.[0];
   const report = analysis?.analysis_json as AnalysisReport | undefined;
+  const { can, plan } = usePlan();
   const remaining = Math.max((me?.usage?.analysis_limit ?? 3) - (me?.usage?.analyses_used ?? 0), 0);
 
   async function refresh() {
@@ -127,8 +133,39 @@ function ProspectDetail() {
       subtitle={[prospect.industry, prospect.city, prospect.country].filter(Boolean).join(" · ")}
       actions={
         <>
-          <Button variant="outline" size="sm" onClick={() => window.print()} className="print:hidden">
-            <Download className="size-4" /> Export
+          <Button
+            variant="outline"
+            size="icon"
+            className="print:hidden"
+            aria-label={prospect.starred ? "Unstar prospect" : "Star prospect"}
+            onClick={async () => {
+              if (!can("star_prospects")) {
+                toast("Starring prospects is a Starter feature", {
+                  action: { label: "Upgrade", onClick: () => navigate({ to: "/pricing" }) },
+                });
+                return;
+              }
+              await toggleStar({ data: { id, starred: !prospect.starred } });
+              await refresh();
+            }}
+          >
+            <Star className={prospect.starred ? "size-4 fill-warning text-warning" : "size-4"} />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (!can("pdf_export")) {
+                toast("PDF export is a Starter feature", {
+                  action: { label: "Upgrade", onClick: () => navigate({ to: "/pricing" }) },
+                });
+                return;
+              }
+              window.print();
+            }}
+            className="print:hidden"
+          >
+            {can("pdf_export") ? <Download className="size-4" /> : <Lock className="size-4" />} Export PDF
           </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -184,6 +221,22 @@ function ProspectDetail() {
       }
     >
       {analyzing && <AnalyzingOverlay businessName={prospect.business_name} />}
+
+      {can("agency_workflow") && (me?.profile?.brand_logo_url || me?.profile?.agency_name) && (
+        <div
+          className="mb-6 hidden items-center justify-between border-b-4 pb-4 print:flex"
+          style={{ borderColor: me?.profile?.brand_color ?? undefined }}
+        >
+          {me?.profile?.brand_logo_url ? (
+            <img src={me.profile.brand_logo_url} alt="" className="h-10 object-contain" />
+          ) : (
+            <span />
+          )}
+          <span className="text-sm font-semibold" style={{ color: me?.profile?.brand_color ?? undefined }}>
+            {me?.profile?.agency_name}
+          </span>
+        </div>
+      )}
 
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2 print:hidden">
         <Link to="/prospects">
@@ -276,6 +329,8 @@ function ProspectDetail() {
           prospectId={id}
           messages={data?.outreach ?? []}
           onChanged={refresh}
+          plan={plan}
+          outreachUsed={(me?.usage as { outreach_used?: number } | undefined)?.outreach_used ?? 0}
         />
       )}
 
@@ -329,8 +384,10 @@ function ProspectDetail() {
 
       {analysis && (
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Report generated {format(new Date(analysis.created_at), "d MMM yyyy, HH:mm")} · Powered by
-          Rover
+          Report generated {format(new Date(analysis.created_at), "d MMM yyyy, HH:mm")}
+          {can("agency_workflow") && me?.profile?.agency_name
+            ? ` · Prepared by ${me.profile.agency_name}`
+            : " · Powered by Rover"}
         </p>
       )}
     </AppShell>
@@ -344,6 +401,8 @@ function ReportBody({
   report: AnalysisReport;
   websiteFetched: boolean;
 }) {
+  const { can } = usePlan();
+  const showEvidence = can("advanced_report");
   const sections = [
     { key: "website", label: "Website", data: report.website_analysis },
     { key: "social", label: "Social", data: report.social_analysis },
@@ -359,10 +418,12 @@ function ReportBody({
           {report.executive_summary}
         </p>
         {report.score_explanation && (
-          <p className="mt-3 rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">Why this score: </span>
-            {report.score_explanation}
-          </p>
+          <Locked feature="advanced_report" className="mt-3">
+            <p className="mt-3 rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">Why this score: </span>
+              {report.score_explanation}
+            </p>
+          </Locked>
         )}
         {!websiteFetched && (
           <p className="mt-3 text-xs text-warning">
@@ -388,7 +449,7 @@ function ReportBody({
                   <dt className="inline font-medium text-foreground">Service: </dt>
                   <dd className="inline">{o.suggested_service}</dd>
                 </div>
-                {o.evidence && (
+                {o.evidence && showEvidence && (
                   <div>
                     <dt className="inline font-medium text-foreground">Evidence: </dt>
                     <dd className="inline">{o.evidence}</dd>
@@ -400,6 +461,7 @@ function ReportBody({
         </div>
       </section>
 
+      <Locked feature="full_report" className="mt-5">
       <section className="surface mt-5 p-6">
         <h2 className="text-base font-semibold">Digital presence</h2>
         <Tabs defaultValue="website" className="mt-4">
@@ -423,7 +485,7 @@ function ReportBody({
                 <List title="Issues" items={s.data?.issues ?? []} tone="text-destructive" />
                 <List title="Opportunities" items={s.data?.opportunities ?? []} tone="text-primary" />
               </div>
-              {s.data?.evidence && (
+              {s.data?.evidence && showEvidence && (
                 <p className="mt-4 text-xs text-muted-foreground">Basis: {s.data.evidence}</p>
               )}
             </TabsContent>
@@ -463,7 +525,9 @@ function ReportBody({
           ))}
         </div>
       </section>
+      </Locked>
 
+      <Locked feature="advanced_report" className="mt-5">
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <section className="surface p-6">
           <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -500,7 +564,10 @@ function ReportBody({
         </section>
       </div>
 
+      </Locked>
+
       {report.observations?.length > 0 && (
+        <Locked feature="full_report" className="mt-5">
         <section className="surface mt-5 p-6">
           <h2 className="text-base font-semibold">What we observed</h2>
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -514,6 +581,7 @@ function ReportBody({
             ))}
           </ul>
         </section>
+        </Locked>
       )}
     </>
   );
@@ -539,11 +607,16 @@ function OutreachPanel({
   prospectId,
   messages,
   onChanged,
+  plan,
+  outreachUsed,
 }: {
   prospectId: string;
   messages: { id: string; channel: string; content: string }[];
   onChanged: () => Promise<void>;
+  plan: string;
+  outreachUsed: number;
 }) {
+  const outreachLimit = OUTREACH_LIMITS[plan];
   const [busy, setBusy] = useState<string | null>(null);
 
   async function regen(channel: string, adjustment?: string) {
@@ -556,8 +629,17 @@ function OutreachPanel({
       });
       await onChanged();
       toast.success("Message updated");
-    } catch {
-      toast.error("We couldn't rewrite that message", { description: "Please try again." });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("OUTREACH_LIMIT")) {
+        toast.error("You've used this month's outreach rewrites", {
+          description: "Upgrade to Pro for unlimited outreach generation.",
+        });
+      } else if (msg.includes("UPGRADE_REQUIRED")) {
+        toast.error("This channel is available on Starter and above");
+      } else {
+        toast.error("We couldn't rewrite that message", { description: "Please try again." });
+      }
     } finally {
       setBusy(null);
     }
@@ -568,17 +650,39 @@ function OutreachPanel({
       <h2 className="text-base font-semibold">Ready-to-send outreach</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Written from this report. Review before sending.
+        {outreachLimit != null && (
+          <span className="ml-1">
+            · {Math.max(outreachLimit - outreachUsed, 0)} of {outreachLimit} rewrites left this month
+          </span>
+        )}
       </p>
       <Tabs defaultValue="email" className="mt-4">
         <TabsList className="flex-wrap">
           {CHANNELS.map((c) => (
-            <TabsTrigger key={c.key} value={c.key}>
+            <TabsTrigger key={c.key} value={c.key} className="gap-1.5">
+              {!channelAllowed(plan, c.key) && <Lock className="size-3" aria-hidden />}
               {c.label}
             </TabsTrigger>
           ))}
         </TabsList>
         {CHANNELS.map((c) => {
           const message = messages.find((m) => m.channel === c.key);
+          if (!channelAllowed(plan, c.key)) {
+            return (
+              <TabsContent key={c.key} value={c.key} className="pt-5">
+                <Locked
+                  feature="all_channels"
+                  teaser={
+                    <pre className="rounded-lg border border-border bg-secondary/50 p-4 font-sans text-sm whitespace-pre-wrap">
+                      {`Hi there,\n\nI came across your business and noticed a few quick wins that could bring in more customers this month. Would you be open to a short chat?\n\nBest,`}
+                    </pre>
+                  }
+                >
+                  <span />
+                </Locked>
+              </TabsContent>
+            );
+          }
           return (
             <TabsContent key={c.key} value={c.key} className="pt-5">
               <pre className="rounded-lg border border-border bg-secondary/50 p-4 font-sans text-sm whitespace-pre-wrap">

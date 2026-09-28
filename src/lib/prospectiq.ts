@@ -113,7 +113,7 @@ export const PLANS = [
     period: "",
     limit: 10,
     cta: "Start Free",
-    features: ["10 prospect analyses", "50 lead contact reveals", "Basic AI audit", "Outreach generator", "Save prospects"],
+    features: ["10 prospect analyses", "50 lead contact reveals", "Basic AI audit", "Email & LinkedIn outreach", "Save prospects"],
   },
   {
     id: "starter",
@@ -125,10 +125,11 @@ export const PLANS = [
     features: [
       "100 analyses/month",
       "200 lead contact reveals",
+      "Everything in Free",
       "Full opportunity reports",
       "All outreach channels",
-      "Saved prospects",
-      "PDF reports",
+      "Star & save prospects",
+      "PDF report export",
     ],
   },
   {
@@ -142,11 +143,11 @@ export const PLANS = [
     features: [
       "250 analyses/month",
       "400 lead contact reveals",
-      "Advanced prospect reports",
+      "Everything in Starter",
+      "Advanced prospect analysis & reports",
       "Unlimited outreach generation",
-      "Lead pipeline",
-      "PDF exports",
-      "Priority support",
+      "Lead pipeline board",
+      "PDF, Excel & Google Sheets export",
     ],
   },
   {
@@ -160,8 +161,9 @@ export const PLANS = [
       "2,000 analyses/month",
       "5,000 lead contact reveals",
       "Everything in Pro",
-      "Agency workflows",
-      "Future team features",
+      "Client workspaces",
+      "Agency task board",
+      "Branded reports",
     ],
   },
 ] as const;

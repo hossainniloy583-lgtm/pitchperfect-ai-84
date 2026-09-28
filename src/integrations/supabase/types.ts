@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      agency_tasks: {
+        Row: {
+          assignee: string | null
+          created_at: string
+          due_date: string | null
+          id: string
+          prospect_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+          workspace_id: string | null
+        }
+        Insert: {
+          assignee?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          prospect_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          assignee?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          prospect_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_tasks_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agency_tasks_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analyses: {
         Row: {
           analysis_json: Json
@@ -57,6 +111,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      client_workspaces: {
+        Row: {
+          color: string
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       lead_chat_messages: {
         Row: {
@@ -266,6 +350,8 @@ export type Database = {
           account_type: string | null
           agency_description: string | null
           agency_name: string | null
+          brand_color: string | null
+          brand_logo_url: string | null
           client_size: string | null
           country: string | null
           created_at: string
@@ -284,6 +370,8 @@ export type Database = {
           account_type?: string | null
           agency_description?: string | null
           agency_name?: string | null
+          brand_color?: string | null
+          brand_logo_url?: string | null
           client_size?: string | null
           country?: string | null
           created_at?: string
@@ -302,6 +390,8 @@ export type Database = {
           account_type?: string | null
           agency_description?: string | null
           agency_name?: string | null
+          brand_color?: string | null
+          brand_logo_url?: string | null
           client_size?: string | null
           country?: string | null
           created_at?: string
@@ -369,11 +459,13 @@ export type Database = {
           opportunity_score: number | null
           priority: string | null
           recommended_service: string | null
+          starred: boolean
           status: string
           top_opportunity: string | null
           updated_at: string
           user_id: string
           website: string | null
+          workspace_id: string | null
         }
         Insert: {
           business_name: string
@@ -390,11 +482,13 @@ export type Database = {
           opportunity_score?: number | null
           priority?: string | null
           recommended_service?: string | null
+          starred?: boolean
           status?: string
           top_opportunity?: string | null
           updated_at?: string
           user_id: string
           website?: string | null
+          workspace_id?: string | null
         }
         Update: {
           business_name?: string
@@ -411,13 +505,23 @@ export type Database = {
           opportunity_score?: number | null
           priority?: string | null
           recommended_service?: string | null
+          starred?: boolean
           status?: string
           top_opportunity?: string | null
           updated_at?: string
           user_id?: string
           website?: string | null
+          workspace_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "prospects_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subscriptions: {
         Row: {
@@ -467,6 +571,7 @@ export type Database = {
           id: string
           lead_reveal_limit: number
           lead_reveals_used: number
+          outreach_used: number
           updated_at: string
           user_id: string
         }
@@ -478,6 +583,7 @@ export type Database = {
           id?: string
           lead_reveal_limit?: number
           lead_reveals_used?: number
+          outreach_used?: number
           updated_at?: string
           user_id: string
         }
@@ -489,7 +595,26 @@ export type Database = {
           id?: string
           lead_reveal_limit?: number
           lead_reveals_used?: number
+          outreach_used?: number
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
         }
         Relationships: []
@@ -520,10 +645,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -650,6 +781,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+    },
   },
 } as const

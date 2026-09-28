@@ -43,6 +43,7 @@ export async function ensureUsage(userId: string) {
       analysis_limit: limit,
       lead_reveals_used: 0,
       lead_reveal_limit: leadLimit,
+      outreach_used: 0,
       billing_period: period,
     }
   );
@@ -61,4 +62,16 @@ export async function consumeCredit(userId: string, period: string) {
     .from("usage_periods")
     .update({ analyses_used: row.analyses_used + 1 })
     .eq("id", row.id);
+}
+
+export async function consumeOutreach(userId: string, period: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row } = await supabaseAdmin
+    .from("usage_periods")
+    .select("id, outreach_used")
+    .eq("user_id", userId)
+    .eq("billing_period", period)
+    .maybeSingle();
+  if (!row) return;
+  await supabaseAdmin.from("usage_periods").update({ outreach_used: row.outreach_used + 1 }).eq("id", row.id);
 }

@@ -96,8 +96,11 @@ export const analyzeProspect = createServerFn({ method: "POST" })
       .eq("id", prospect.id)
       .eq("user_id", userId);
 
+    const { getEntitlement } = await import("./entitlements.server");
+    const { channelAllowed } = await import("./plans");
+    const ent = await getEntitlement(supabase, userId);
     for (const [channel, content] of Object.entries(report.outreach)) {
-      if (!content) continue;
+      if (!content || !channelAllowed(ent.plan, channel)) continue;
       await supabase.from("outreach_messages").upsert(
         {
           user_id: userId,
@@ -132,6 +135,17 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
+
+    const { getEntitlement } = await import("./entitlements.server");
+    const { channelAllowed, hasFeature, OUTREACH_LIMITS } = await import("./plans");
+    const { ensureUsage, consumeOutreach } = await import("./usage.server");
+    const ent = await getEntitlement(supabase, userId);
+    if (!channelAllowed(ent.plan, data.channel)) throw new Error("UPGRADE_REQUIRED:all_channels");
+    const usage = await ensureUsage(userId);
+    const unlimited = hasFeature(ent.plan, "unlimited_outreach");
+    if (!unlimited && (usage.outreach_used ?? 0) >= (OUTREACH_LIMITS[ent.plan] ?? 20)) {
+      throw new Error("OUTREACH_LIMIT");
+    }
 
     const [analysisRes, profileRes, servicesRes, currentRes] = await Promise.all([
       supabase
@@ -191,6 +205,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
+    if (!unlimited) await consumeOutreach(userId, usage.billing_period);
     return { content };
   });
 
@@ -198,6 +213,10 @@ export const saveOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { prospect_id: string; channel: string; content: string }) => input)
   .handler(async ({ data, context }) => {
+    const { getEntitlement } = await import("./entitlements.server");
+    const { channelAllowed } = await import("./plans");
+    const ent = await getEntitlement(context.supabase, context.userId);
+    if (!channelAllowed(ent.plan, data.channel)) throw new Error("UPGRADE_REQUIRED:all_channels");
     const { error } = await context.supabase.from("outreach_messages").upsert(
       {
         user_id: context.userId,
