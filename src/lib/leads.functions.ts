@@ -83,12 +83,33 @@ export const sendLeadMessage = createServerFn({ method: "POST" })
       reply = plan.reply;
       filters = plan.search;
       if (filters) {
-        const { people, total } = await apolloSearch(filters);
-        found = people.length;
-        if (!people.length) {
+        // Source chain: Apollo first, then AI web research over public data.
+        let source: "apollo" | "web" = "apollo";
+        let people: Awaited<ReturnType<typeof apolloSearch>>["people"] = [];
+        let webLeads: Awaited<ReturnType<typeof webSearchLeads>> = [];
+        let total = 0;
+        try {
+          const r = await apolloSearch(filters);
+          people = r.people;
+          total = r.total;
+        } catch (e) {
+          if (e instanceof LeadError && (e.code === "apollo_access" || e.code === "rate_limit" || e.code === "apollo")) {
+            console.warn("Apollo unavailable, falling back to web research:", e.code);
+            source = "web";
+            const { webSearchLeads } = await import("./leads.server");
+            webLeads = await webSearchLeads(filters);
+            total = webLeads.length;
+          } else {
+            throw e;
+          }
+        }
+        found = source === "apollo" ? people.length : webLeads.length;
+        if (!found) {
           reply += "\n\nNo matching leads came back. Try a broader location, more roles, or different industry keywords.";
-        } else {
+        } else if (source === "apollo") {
           reply += `\n\nFound **${total.toLocaleString()}** matching people — showing the top ${people.length}. Click **Reveal** on a lead to get verified contact details.`;
+        } else {
+          reply += `\n\nFound **${webLeads.length}** businesses from public web sources. Click **Reveal** on a lead to look up its public contact details.`;
         }
         // Save the message first to attach leads.
         const { data: msg } = await supabase
@@ -96,21 +117,62 @@ export const sendLeadMessage = createServerFn({ method: "POST" })
           .insert({ chat_id: chatId, user_id: userId, role: "assistant", content: reply, filters })
           .select("id")
           .single();
-        if (people.length) {
-          const rows = people.map((p) => ({
-            user_id: userId,
-            chat_id: chatId,
-            message_id: msg?.id ?? null,
-            apollo_person_id: p.id,
-            first_name: p.first_name ?? null,
-            last_name: p.last_name ?? p.last_name_obfuscated ?? null,
-            title: p.title ?? null,
-            company_name: p.organization?.name ?? null,
-            company_domain: p.organization?.primary_domain ?? null,
-            company_website: p.organization?.website_url ?? null,
-            industry: p.organization?.industry ?? null,
-          }));
-          // Keep revealed data if the person was already revealed before.
+        type LeadRow = {
+          user_id: string;
+          chat_id: string;
+          message_id: string | null;
+          apollo_person_id: string;
+          source: string;
+          first_name: string | null;
+          last_name: string | null;
+          title: string | null;
+          company_name: string | null;
+          company_domain: string | null;
+          company_website: string | null;
+          industry: string | null;
+          city?: string | null;
+          country?: string | null;
+          email?: string | null;
+          linkedin_url?: string | null;
+          revealed?: boolean;
+        };
+        const rows: LeadRow[] =
+          source === "apollo"
+            ? people.map((p) => ({
+                user_id: userId,
+                chat_id: chatId,
+                message_id: msg?.id ?? null,
+                apollo_person_id: p.id,
+                source: "apollo",
+                first_name: p.first_name ?? null,
+                last_name: p.last_name ?? p.last_name_obfuscated ?? null,
+                title: p.title ?? null,
+                company_name: p.organization?.name ?? null,
+                company_domain: p.organization?.primary_domain ?? null,
+                company_website: p.organization?.website_url ?? null,
+                industry: p.organization?.industry ?? null,
+              }))
+            : webLeads.map((w) => ({
+                user_id: userId,
+                chat_id: chatId,
+                message_id: msg?.id ?? null,
+                apollo_person_id: `web:${(w.company_domain || w.company_name).toLowerCase().replace(/[^a-z0-9.-]+/g, "-")}`,
+                source: "web",
+                first_name: w.first_name ?? null,
+                last_name: w.last_name ?? null,
+                title: w.title ?? null,
+                company_name: w.company_name,
+                company_domain: w.company_domain ?? (w.company_website ? new URL(w.company_website).hostname.replace(/^www\./, "") : null),
+                company_website: w.company_website ?? null,
+                industry: w.industry ?? null,
+                city: w.city ?? null,
+                country: w.country ?? null,
+                email: w.email ?? null,
+                linkedin_url: w.linkedin_url ?? null,
+                revealed: Boolean(w.email),
+              }));
+        if (rows.length) {
+          // Keep revealed data if the lead was already saved before.
           const { data: existing } = await supabaseAdmin
             .from("leads")
             .select("apollo_person_id")
