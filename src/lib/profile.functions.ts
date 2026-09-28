@@ -126,12 +126,20 @@ export const saveAgencyContext = createServerFn({ method: "POST" })
     const clean = Object.fromEntries(allowed.map((key) => [key, String(data.context[key] ?? "").slice(0, 2000)]));
     const { error: profileError } = await context.supabase.from("profiles").update({ ai_context: clean }).eq("id", context.userId);
     if (profileError) throw new Error("Could not save AI context.");
-    const { error: deleteError } = await context.supabase.from("user_services").delete().eq("user_id", context.userId);
-    if (deleteError) throw new Error("Could not update services.");
     const rows = data.services.slice(0, 20).filter((s) => s.service_name.trim()).map((s) => ({ user_id: context.userId, service_name: s.service_name.trim().slice(0, 120), description: s.description.slice(0, 1000), ideal_customer: s.ideal_customer.slice(0, 500), problems_solved: s.problems_solved.slice(0, 1000), typical_pricing: s.typical_pricing.slice(0, 200), proof: s.proof.slice(0, 1000) }));
-    if (rows.length) {
-      const { error } = await context.supabase.from("user_services").insert(rows);
-      if (error) throw new Error("Could not save services.");
+    const { data: current, error: readError } = await context.supabase.from("user_services").select("id,service_name").eq("user_id", context.userId);
+    if (readError) throw new Error("Could not load services.");
+    for (const row of rows) {
+      const existing = current?.find((item) => item.service_name === row.service_name);
+      const result = existing
+        ? await context.supabase.from("user_services").update(row).eq("id", existing.id).eq("user_id", context.userId)
+        : await context.supabase.from("user_services").insert(row);
+      if (result.error) throw new Error("Could not save services.");
+    }
+    const removedIds = (current ?? []).filter((item) => !rows.some((row) => row.service_name === item.service_name)).map((item) => item.id);
+    if (removedIds.length) {
+      const { error } = await context.supabase.from("user_services").delete().eq("user_id", context.userId).in("id", removedIds);
+      if (error) throw new Error("Could not remove services.");
     }
     return { ok: true };
   });
