@@ -214,7 +214,46 @@ export const revealLead = createServerFn({ method: "POST" })
     if ((usage.lead_reveals_used ?? 0) >= (usage.lead_reveal_limit ?? 50))
       return { ok: false as const, error: "NO_LEAD_CREDITS" };
 
-    const { apolloEnrich, LeadError } = await import("./leads.server");
+    const { apolloEnrich, webRevealLead, LeadError } = await import("./leads.server");
+    const isWeb = lead.source === "web" || lead.apollo_person_id.startsWith("web:");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    if (isWeb) {
+      let w;
+      try {
+        w = await webRevealLead(lead);
+      } catch (e) {
+        return { ok: false as const, error: e instanceof LeadError ? e.message : "Reveal failed." };
+      }
+      if (!w || (!w.email && !w.first_name && !w.linkedin_url))
+        return { ok: false as const, error: "No public contact details were found for this business." };
+      const { data: updated } = await supabaseAdmin
+        .from("leads")
+        .update({
+          revealed: true,
+          first_name: w.first_name ?? lead.first_name,
+          last_name: w.last_name ?? lead.last_name,
+          title: w.title ?? lead.title,
+          email: w.email ?? lead.email,
+          email_status: w.email ? "public_web" : lead.email_status,
+          linkedin_url: w.linkedin_url ?? lead.linkedin_url,
+          city: w.city ?? lead.city,
+          country: w.country ?? lead.country,
+          industry: w.industry ?? lead.industry,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", lead.id)
+        .select()
+        .single();
+      // Credit is consumed only after a successful reveal.
+      await supabaseAdmin
+        .from("usage_periods")
+        .update({ lead_reveals_used: (usage.lead_reveals_used ?? 0) + 1 })
+        .eq("user_id", userId)
+        .eq("billing_period", usage.billing_period);
+      return { ok: true as const, lead: updated };
+    }
+
     let m;
     try {
       m = await apolloEnrich(lead.apollo_person_id);
@@ -223,7 +262,6 @@ export const revealLead = createServerFn({ method: "POST" })
     }
     if (!m) return { ok: false as const, error: "No contact details are available for this person." };
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const org = m.organization ?? {};
     const { data: updated } = await supabaseAdmin
       .from("leads")
@@ -278,7 +316,7 @@ export const leadsToProspects = createServerFn({ method: "POST" })
       const notes = [
         contact && `Contact: ${contact}${l.title ? ` (${l.title})` : ""}`,
         l.email && `Email: ${l.email}${l.email_status ? ` [${l.email_status}]` : ""}`,
-        "Source: Rover lead finder (Apollo)",
+        l.source === "web" ? "Source: Rover lead finder (public web)" : "Source: Rover lead finder (Apollo)",
       ]
         .filter(Boolean)
         .join("\n");
