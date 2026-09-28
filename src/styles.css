@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "lenis/dist/lenis.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -215,7 +216,7 @@ html {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .reveal-ready [data-reveal]:not([data-shown]) { opacity: 0; transform: translateY(14px); }
+  [data-reveal-pending] { opacity: 0; transform: translateY(14px); }
   [data-reveal] { transition: opacity 500ms ease, transform 500ms ease; }
   .animate-demo-enter { animation: demo-enter 450ms ease both; }
   .landing-page a, .landing-page button { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }

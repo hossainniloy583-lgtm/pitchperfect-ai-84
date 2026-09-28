@@ -14,3 +14,4 @@
 
 - Plan features live in src/lib/plans.ts (client-safe) and are enforced server-side via src/lib/entitlements.server.ts; admins (user_roles) resolve to Agency — so locks can't be bypassed from the browser and admins can test everything.
 - Lead finder source chain: Apollo first, then AI web research (gpt-6-astra + web_search tool) over public data; web leads use synthetic `web:<domain>` ids in apollo_person_id and `source` column on leads; web reveal uses webRevealLead, never fabricated contacts.
+- Site scrolling uses Lenis with its bundled CSS and autoRaf; reveal targets are hidden only after hydration and observer registration, so server-rendered content remains visible and reduced-motion users are unaffected.
