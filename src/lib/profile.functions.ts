@@ -97,7 +97,7 @@ export const updateProfile = createServerFn({ method: "POST" })
       "target_markets",
       "agency_description",
     ] as const;
-    const patch: Record<string, string> = {};
+    const patch: Partial<Record<(typeof allowed)[number], string>> = {};
     const raw = data as Record<string, unknown>;
     for (const k of allowed) {
       const v = raw[k];
