@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { createFileRoute, useServerFn } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Mail, MessageSquare, Clock, CheckCircle2 } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/marketing";
@@ -43,7 +44,9 @@ const TOPICS = [
   { value: "partnership", label: "Partnership" },
 ] as const;
 
-function FieldError({ message }: { message?: string }) {
+type FieldName = "name" | "email" | "message";
+
+function FieldError({ message }: { message?: string | undefined }) {
   if (!message) return null;
   return <p className="mt-1 text-xs text-destructive">{message}</p>;
 }
