@@ -8,3 +8,9 @@
 - [x] Redesign public landing page around conversational lead finding, prospect evidence, outreach and editorial motion
 - [x] Tier features: Starter (full reports, all channels, stars, PDF), Pro (advanced reports, unlimited outreach, pipeline, Excel/Sheets), Agency (client workspaces, task board, branded reports); admins get everything
 - [ ] Paid checkout — deferred by user; tiers stay locked until payments are added
+
+- [x] Prospect workspace: company/contact, score and explanation, evidence-aware research, editable outreach, follow-ups and activity timeline
+- [x] Connected workflow: Discover matching context and single-lead fast-track, prospect bulk analysis/stage changes, client-filtered pipeline, dashboard action center and agency AI context
+- [x] Usage clarity: separate analysis and lead-reveal balances; credits charged for successful operations only
+- [ ] Live Apollo search remains dependent on an Apollo plan with search API access; public-web research fallback is available. LinkedIn scraping and Clay are not connected.
+- [ ] Paid plan checkout remains deferred; locked tiers cannot be purchased in Rover yet.
