@@ -26,26 +26,11 @@ const enquirySchema = z.object({
 
 export type EnquiryInput = z.infer<typeof enquirySchema>;
 
-function createPublishableClient() {
+function backendConfig() {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   if (!url || !key) throw new Error("Missing backend configuration");
-  return createClient(url, key, {
-    global: {
-      fetch: (input, init) => {
-        const headers = new Headers(
-          typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
-        );
-        // Opaque publishable keys are not bearer JWTs.
-        if (key.startsWith("sb_publishable_") && headers.get("Authorization") === `Bearer ${key}`) {
-          headers.delete("Authorization");
-        }
-        headers.set("apikey", key);
-        return fetch(input, { ...init, headers });
-      },
-    },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  return { url, key };
 }
 
 export const submitEnquiry = createServerFn({ method: "POST" })
@@ -54,16 +39,24 @@ export const submitEnquiry = createServerFn({ method: "POST" })
     // Honeypot filled — silently drop without erroring to the sender.
     if (data.website) return { ok: true };
 
-    const supabase = createPublishableClient();
-    const { error } = await supabase.from("contact_messages").insert({
-      name: data.name,
-      email: data.email,
-      company: data.company || null,
-      topic: data.topic,
-      message: data.message,
+    const { url, key } = backendConfig();
+    const res = await fetch(`${url}/rest/v1/contact_messages`, {
+      method: "POST",
+      headers: {
+        apikey: key,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        name: data.name,
+        email: data.email,
+        company: data.company || null,
+        topic: data.topic,
+        message: data.message,
+      }),
     });
-    if (error) {
-      console.error("[contact] insert failed:", error.message);
+    if (!res.ok) {
+      console.error("[contact] insert failed:", res.status, await res.text().catch(() => ""));
       throw new Error("Could not send your message right now. Please try again in a moment.");
     }
     return { ok: true };
