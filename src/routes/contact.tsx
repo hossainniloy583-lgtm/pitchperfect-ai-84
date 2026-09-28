@@ -61,7 +61,7 @@ function ContactPage() {
     message: "",
     website: "",
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
 
