@@ -17,6 +17,9 @@ export const getProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
+    const previous = typeof data.patch.status === "string"
+      ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).maybeSingle()
+      : null;
     const { supabase, userId } = context;
     const { data: prospect, error } = await supabase
       .from("prospects")
@@ -121,6 +124,9 @@ export const updateProspect = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error("Could not update this prospect.");
+    if (typeof patch.status === "string" && previous?.data?.status !== patch.status) {
+      await context.supabase.from("prospect_activities").insert({ user_id: context.userId, prospect_id: data.id, kind: "stage", detail: `Moved to ${patch.status}` });
+    }
     return { ok: true };
   });
 
