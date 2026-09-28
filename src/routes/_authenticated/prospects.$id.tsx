@@ -16,7 +16,6 @@ import {
   Mail,
   Linkedin,
   Clock3,
-  ShieldCheck,
   CheckCircle2,
 } from "lucide-react";
 import { Locked, usePlan } from "@/components/plan-gate";
@@ -195,7 +194,7 @@ function ProspectDetail() {
               <AlertDialogHeader>
                 <AlertDialogTitle>Run a fresh analysis?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This uses 1 of your {remaining} remaining analyses and replaces the current report.
+                   This uses 1 of your {remaining} remaining analyses and adds a new report to the history.
                   Nothing is charged if it fails.
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -326,11 +325,11 @@ function ProspectDetail() {
            <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="research">Research</TabsTrigger><TabsTrigger value="outreach">Outreach</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger>
          </TabsList>
          <TabsContent value="overview" className="mt-0">
-           {report && <section className="mt-5 border-b border-border pb-5">
+             {report && <section className="mt-5 border-b border-border pb-5">
              <h2 className="text-base font-semibold">Why this prospect matters</h2>
              <p className="mt-2 text-sm text-muted-foreground">{report.business_summary}</p>
              <ul className="mt-4 grid gap-2 md:grid-cols-2">
-               {report.observations.slice(0, 5).map((o, i) => <li key={i} className="flex items-start gap-2 border-l-2 border-border py-1 pl-3 text-sm"><EvidenceBadge type={o.type} /><span>{o.text}{o.evidence && <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence} · {o.confidence || "Confidence unavailable"} · Checked {analysis ? format(new Date(analysis.created_at), "d MMM yyyy") : "unknown"}{prospect.website && analysis?.website_fetched && <a href={prospect.website} target="_blank" rel="noreferrer" className="ml-1 underline">Source</a>}</details>}</span></li>)}
+               {report.observations.slice(0, 5).map((o, i) => <li key={i} className="flex items-start gap-2 border-l-2 border-border py-1 pl-3 text-sm"><EvidenceBadge type={o.type === "observed" && !analysis?.website_fetched ? "unknown" : o.type} /><span>{o.text}{o.evidence && <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence} · {o.confidence || "Confidence unavailable"} · Checked {analysis ? format(new Date(analysis.created_at), "d MMM yyyy") : "unknown"}{prospect.website && analysis?.website_fetched && <a href={prospect.website} target="_blank" rel="noreferrer" className="ml-1 underline">Source</a>}</details>}</span></li>)}
              </ul>
            </section>}
            {!report && <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
@@ -747,7 +746,7 @@ function OutreachPanel({
             <TabsContent key={c.key} value={c.key} className="pt-5">
                <div className="mb-3 text-xs text-muted-foreground">Recipient: {contactEmail ?? "No email on record — verify in Discover"}</div>
                <Textarea aria-label={`${c.label} message`} className="min-h-48 font-sans text-sm" value={drafts[c.key] ?? message?.content ?? ""} onChange={(e) => setDrafts((old) => ({ ...old, [c.key]: e.target.value }))} placeholder="Generate a message for this channel" />
-               {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the latest prospect report. Review observed and inferred findings in the Research tab before sending.</details>}
+               {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the prospect report available when this draft was generated. Review observed and inferred findings in the Research tab before sending.</details>}
               <div className="mt-4 flex flex-wrap gap-2 print:hidden">
                  <Button size="sm" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] ?? message?.content ?? "" } }); await onChanged(); toast.success("Draft saved"); } catch { toast.error("Could not save draft"); } }}>Save draft</Button>
                 <Button
@@ -761,7 +760,7 @@ function OutreachPanel({
                 >
                   <Copy className="size-3.5" /> Copy
                 </Button>
-                 <Button size="sm" variant="outline" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={() => onSent(c.key)}><CheckCircle2 className="size-3.5" /> Mark as sent</Button>
+                 <Button size="sm" variant="outline" disabled={!message || !((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { if (drafts[c.key] !== undefined && drafts[c.key] !== message?.content) { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] } }); await onChanged(); } catch { toast.error("Save the draft before marking it sent"); return; } } await onSent(c.key); }}><CheckCircle2 className="size-3.5" /> Mark as sent</Button>
                 <Button size="sm" variant="outline" disabled={busy === c.key} onClick={() => regen(c.key)}>
                   <RefreshCw className="size-3.5" /> {busy === c.key ? "Writing…" : "Regenerate"}
                 </Button>
