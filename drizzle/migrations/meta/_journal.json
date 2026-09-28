@@ -22,6 +22,20 @@
       "when": 1790572090397,
       "tag": "0002_plan_features",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1790579524584,
+      "tag": "0003_prospect_workspace_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790579690521,
+      "tag": "0004_agency_ai_context",
+      "breakpoints": true
     }
   ]
 }

@@ -18,10 +18,12 @@ import {
   KanbanSquare,
   Briefcase,
   Lock,
+  ChevronDown,
 } from "lucide-react";
 import { hasFeature, type Feature } from "@/lib/plans";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyContext } from "@/lib/profile.functions";
+import { getLeadUsage } from "@/lib/leads.functions";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -40,17 +42,13 @@ export function useMyContext() {
 }
 
 const mainNav = [
-  { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { to: "/leads", label: "Find Leads", icon: Radar },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/leads", label: "Discover", icon: Radar },
   { to: "/prospects", label: "Prospects", icon: Users },
-  { to: "/prospects/new", label: "Analyze Prospect", icon: Sparkles },
-  { to: "/outreach", label: "Outreach", icon: MessageSquareQuote },
-  { to: "/pipeline", label: "Pipeline", icon: KanbanSquare, feature: "pipeline" },
-  { to: "/agency", label: "Agency", icon: Briefcase, feature: "agency_workflow" },
+  { to: "/pipeline", label: "Clients / Pipeline", icon: KanbanSquare, feature: "pipeline" },
 ] as const;
 
 const secondaryNav = [
-  { to: "/usage", label: "Usage", icon: Gauge },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -70,6 +68,7 @@ export function AppShell({
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data } = useMyContext();
+  const { data: leadUsage } = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
 
   useEffect(() => {
     if (data?.profile && data.profile.onboarded === false && pathname !== "/onboarding") {
@@ -86,6 +85,7 @@ export function AppShell({
       collapsed={collapsed}
       pathname={pathname}
       usage={data?.usage}
+      leadUsage={leadUsage}
       plan={data?.plan ?? "Free"}
       name={data?.profile?.full_name || data?.profile?.email || "Account"}
       email={data?.profile?.email ?? ""}
@@ -118,6 +118,7 @@ export function AppShell({
                   collapsed={false}
                   pathname={pathname}
                   usage={data?.usage}
+                  leadUsage={leadUsage}
                   plan={data?.plan ?? "Free"}
                   name={data?.profile?.full_name || data?.profile?.email || "Account"}
                   email={data?.profile?.email ?? ""}
@@ -164,6 +165,7 @@ function SidebarContent({
   collapsed,
   pathname,
   usage,
+  leadUsage,
   plan,
   name,
   email,
@@ -171,6 +173,7 @@ function SidebarContent({
   collapsed: boolean;
   pathname: string;
   usage?: { analyses_used: number; analysis_limit: number } | undefined;
+  leadUsage?: { used: number; limit: number } | undefined;
   plan: string;
   name: string;
   email: string;
@@ -183,7 +186,7 @@ function SidebarContent({
   }
 
   const used = usage?.analyses_used ?? 0;
-  const limit = usage?.analysis_limit ?? 3;
+  const limit = usage?.analysis_limit ?? 10;
 
   return (
     <>
@@ -205,6 +208,7 @@ function SidebarContent({
         {secondaryNav.map((item) => (
           <NavItem key={item.to} {...item} collapsed={collapsed} pathname={pathname} />
         ))}
+        {!collapsed && <details className="group"><summary className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent"><ChevronDown className="size-4" /> More</summary><div className="ml-3 space-y-1 border-l border-sidebar-border pl-2"><NavItem to="/outreach" label="Outreach drafts" icon={MessageSquareQuote} collapsed={false} pathname={pathname} /><NavItem to="/agency" label="Agency" icon={Briefcase} collapsed={false} pathname={pathname} locked={!hasFeature(plan, "agency_workflow")} /><NavItem to="/usage" label="Usage" icon={Gauge} collapsed={false} pathname={pathname} /></div></details>}
       </nav>
 
       {!collapsed && (
@@ -216,14 +220,15 @@ function SidebarContent({
             </span>
           </div>
           <Progress value={limit ? (used / limit) * 100 : 0} className="mt-2 h-1.5" />
-          <p className="mt-2 text-xs text-muted-foreground">analyses this month</p>
+           <p className="mt-2 text-xs text-muted-foreground">analyses this month · {Math.max(limit - used, 0)} left</p>
+           <p className="mt-1 text-xs text-muted-foreground">Lead reveals: {leadUsage ? `${Math.max(leadUsage.limit - leadUsage.used, 0)} / ${leadUsage.limit} left` : "loading…"}</p>
         </div>
       )}
 
       <div className="border-t border-sidebar-border p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
+             <Button variant="ghost"
               className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent"
               aria-label="Account menu"
             >
@@ -236,7 +241,7 @@ function SidebarContent({
                   <span className="block truncate text-xs text-muted-foreground">{email}</span>
                 </span>
               )}
-            </button>
+             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-52">
             <DropdownMenuItem asChild>

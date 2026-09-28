@@ -114,6 +114,9 @@ export const updateProspect = createServerFn({ method: "POST" })
     ];
     const patch: Record<string, string | null> = {};
     for (const [k, v] of Object.entries(data.patch)) if (allowed.includes(k)) patch[k] = v;
+    const previous = typeof patch["status"] === "string"
+      ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).maybeSingle()
+      : null;
 
     const { error } = await context.supabase
       .from("prospects")
@@ -121,6 +124,9 @@ export const updateProspect = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("user_id", context.userId);
     if (error) throw new Error("Could not update this prospect.");
+    if (typeof patch["status"] === "string" && previous?.data?.status !== patch["status"]) {
+      await context.supabase.from("prospect_activities").insert({ user_id: context.userId, prospect_id: data.id, kind: "stage", detail: `Moved to ${patch["status"]}` });
+    }
     return { ok: true };
   });
 

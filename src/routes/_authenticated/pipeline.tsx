@@ -8,10 +8,13 @@ import { ScoreBadge } from "@/components/data-bits";
 import { LockedPage, usePlan } from "@/components/plan-gate";
 import { listProspects, updateProspect } from "@/lib/prospects.functions";
 import { STATUSES } from "@/lib/prospectiq";
+import { nextAction } from "@/lib/next-action";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { z } from "zod";
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
+  validateSearch: z.object({ workspace: z.string().uuid().optional() }),
   head: () => ({
     meta: [
       { title: "Lead Pipeline — Rover" },
@@ -26,12 +29,13 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
 
 function PipelinePage() {
   const { can, loading } = usePlan();
+  const { workspace } = Route.useSearch();
   return (
-    <AppShell title="Lead pipeline" subtitle="Drag prospects between stages as deals move forward">
+    <AppShell title="Clients / Pipeline" subtitle={workspace ? "Client workspace pipeline" : "Move prospects through your sales process"}>
       {loading ? (
         <Skeleton className="h-96 w-full" />
       ) : can("pipeline") ? (
-        <Board />
+        <Board {...(workspace ? { workspace } : {})} />
       ) : (
         <LockedPage
           feature="pipeline"
@@ -42,7 +46,7 @@ function PipelinePage() {
   );
 }
 
-function Board() {
+function Board({ workspace }: { workspace?: string }) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["prospects"], queryFn: () => listProspects() });
   const [dragId, setDragId] = useState<string | null>(null);
@@ -61,12 +65,13 @@ function Board() {
   }
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
+  const boardData = workspace ? (data ?? []).filter((p) => p.workspace_id === workspace) : (data ?? []);
 
   return (
     <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
       <div className="flex min-w-max gap-3">
         {STATUSES.map((stage) => {
-          const items = (data ?? []).filter((p) => p.status === stage);
+          const items = boardData.filter((p) => p.status === stage);
           return (
             <div
               key={stage}
@@ -81,7 +86,7 @@ function Board() {
                 setOver(null);
               }}
               className={cn(
-                "flex w-64 shrink-0 flex-col rounded-xl border border-border bg-secondary/40 p-2 transition-colors",
+                   "flex w-60 shrink-0 flex-col rounded-lg border border-border bg-secondary/40 p-2 transition-colors",
                 over === stage && "border-primary bg-accent/60",
               )}
             >
@@ -108,20 +113,11 @@ function Board() {
                       {p.starred && <Star className="size-3.5 shrink-0 fill-warning text-warning" />}
                     </div>
                     <p className="mt-1 truncate text-xs text-muted-foreground">
-                      {p.top_opportunity ?? p.industry}
+                       {p.recommended_service ?? p.top_opportunity ?? p.industry}
                     </p>
-                    <div className="mt-2 flex items-center justify-between">
+                     <p className="mt-2 text-xs text-primary">Next: {nextAction(p)}</p>
+                     <div className="mt-2 flex items-center justify-between">
                       <ScoreBadge score={p.opportunity_score} />
-                      <select
-                        aria-label="Move to stage"
-                        value={p.status}
-                        onChange={(e) => move(p.id, e.target.value)}
-                        className="rounded border border-border bg-background px-1 py-0.5 text-xs"
-                      >
-                        {STATUSES.map((s) => (
-                          <option key={s}>{s}</option>
-                        ))}
-                      </select>
                     </div>
                   </article>
                 ))}

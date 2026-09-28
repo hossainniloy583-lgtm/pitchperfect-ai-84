@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { PLANS } from "@/lib/prospectiq";
 import { listProspects } from "@/lib/prospects.functions";
+import { getLeadUsage } from "@/lib/leads.functions";
 
 export const Route = createFileRoute("/_authenticated/usage")({
   head: () => ({
@@ -24,16 +25,18 @@ export const Route = createFileRoute("/_authenticated/usage")({
 function UsagePage() {
   const { data: me } = useMyContext();
   const { data: prospects } = useQuery({ queryKey: ["prospects"], queryFn: () => listProspects() });
+  const { data: leadUsage } = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
 
   const used = me?.usage?.analyses_used ?? 0;
-  const limit = me?.usage?.analysis_limit ?? 3;
-  const plan = me?.subscription?.plan ?? "Free";
+  const limit = me?.usage?.analysis_limit ?? 10;
+  const plan = me?.plan ?? "Free";
   const analyzed = (prospects ?? []).filter((p) => p.opportunity_score != null).length;
 
   return (
-    <AppShell title="Usage" subtitle="Your analyses this billing period">
+    <AppShell title="Usage" subtitle="Your plan and monthly credit balances">
       <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Analyses used" value={`${used} / ${limit}`} hint={`${plan} plan`} icon={<Gauge className="size-4" />} />
+        <Stat label="AI analyses remaining" value={`${Math.max(limit - used, 0)} / ${limit}`} hint={`${plan} plan · 1 per successful analysis`} icon={<Gauge className="size-4" />} />
+        <Stat label="Lead reveals remaining" value={leadUsage ? `${Math.max(leadUsage.limit - leadUsage.used, 0)} / ${leadUsage.limit}` : "—"} hint="1 per successful contact reveal" icon={<Users className="size-4" />} />
         <Stat label="Reports generated" value={analyzed} hint="all time" icon={<Sparkles className="size-4" />} />
         <Stat label="Prospects saved" value={prospects?.length ?? 0} hint="all time" icon={<Users className="size-4" />} />
       </div>
@@ -48,7 +51,7 @@ function UsagePage() {
         <Progress value={limit ? (used / limit) * 100 : 0} className="mt-4 h-2" />
         <p className="mt-3 text-sm text-muted-foreground">
           One credit is used per successful analysis. Failed or cancelled analyses never cost a
-          credit. Regenerating outreach is always free.
+           credit. Revealing a contact uses one lead credit only when successful. Outreach rewrites have separate monthly limits on Free and Starter plans.
         </p>
       </div>
 

@@ -148,6 +148,7 @@ function Clients() {
                       <p className="text-xs text-muted-foreground">
                         {items.length} prospects · {openTasks} open tasks
                       </p>
+                      <Link to="/pipeline" search={{ workspace: w.id }} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">View pipeline →</Link>
                     </div>
                     <Button
                       variant="ghost"

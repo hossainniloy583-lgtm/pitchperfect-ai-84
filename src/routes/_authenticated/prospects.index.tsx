@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, Lock, Plus, Search, Star, Users } from "lucide-react";
+import { Download, FileSpreadsheet, Lock, Plus, Search, Star, Users, ArrowUpRight, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan-gate";
 import { toggleStar } from "@/lib/agency.functions";
@@ -16,7 +16,10 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, StatusBadge } from "@/components/data-bits";
-import { listProspects } from "@/lib/prospects.functions";
+import { listProspects, updateProspect } from "@/lib/prospects.functions";
+import { analyzeProspect } from "@/lib/analysis.functions";
+import { useMyContext } from "@/components/app-shell";
+import { nextAction } from "@/lib/next-action";
 import { INDUSTRIES, STATUSES } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +55,9 @@ function ProspectsPage() {
   const [priority, setPriority] = useState("all");
   const [sort, setSort] = useState<SortKey>("created");
   const [starredOnly, setStarredOnly] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const { data: me } = useMyContext();
   const { can } = usePlan();
   const queryClient = useQueryClient();
   const upsell = (what: string, tier: string) =>
@@ -66,6 +72,34 @@ function ProspectsPage() {
     }
     await toggleStar({ data: { id, starred } });
     await queryClient.invalidateQueries({ queryKey: ["prospects"] });
+  }
+
+  async function analyzeSelected() {
+    const ids = [...selected];
+    const remaining = Math.max((me?.usage?.analysis_limit ?? 10) - (me?.usage?.analyses_used ?? 0), 0);
+    if (remaining < ids.length) { toast.error(`Need ${ids.length} analysis credits; ${remaining} remaining.`); return; }
+    setBusy(true);
+    let success = 0;
+    for (const id of ids) {
+      try { await analyzeProspect({ data: { prospect_id: id } }); success++; }
+      catch (error) {
+        if (error instanceof Error && error.message.includes("NO_CREDITS")) break;
+      }
+    }
+    await Promise.all([queryClient.invalidateQueries({ queryKey: ["prospects"] }), queryClient.invalidateQueries({ queryKey: ["me"] })]);
+    toast(success === ids.length ? "Analysis complete" : `Analyzed ${success} of ${ids.length}. Failed analyses were not charged.`);
+    setBusy(false); setSelected(new Set());
+  }
+
+  async function moveSelected(status: string) {
+    setBusy(true);
+    let success = 0;
+    for (const id of selected) {
+      try { await updateProspect({ data: { id, patch: { status } } }); success++; } catch { /* report partial success */ }
+    }
+    await queryClient.invalidateQueries({ queryKey: ["prospects"] });
+    toast(success === selected.size ? `${success} prospects moved to ${status}` : `Moved ${success} of ${selected.size} prospects`);
+    setBusy(false); setSelected(new Set());
   }
 
   const rows = useMemo(() => {
@@ -162,6 +196,8 @@ function ProspectsPage() {
         </div>
       </div>
 
+      {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button><Select onValueChange={moveSelected} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select><Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
+
       {isLoading ? (
         <div className="surface space-y-3 p-5">
           {[0, 1, 2, 3].map((i) => (
@@ -188,19 +224,22 @@ function ProspectsPage() {
           <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                <th className="w-8 pl-3"><input type="checkbox" aria-label="Select visible prospects" checked={rows.length > 0 && rows.every((p) => selected.has(p.id))} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...rows.map((p) => p.id)]) : new Set([...selected].filter((id) => !rows.some((p) => p.id === id))))} /></th>
                 <th className="w-10 py-3 pl-4"><span className="sr-only">Starred</span></th>
                 <th className="px-5 py-3 font-medium">Business</th>
                 <th className="px-5 py-3 font-medium">Industry</th>
                 <th className="px-5 py-3 font-medium">Location</th>
                 <th className="px-5 py-3 font-medium">Score</th>
-                <th className="px-5 py-3 font-medium">Top opportunity</th>
+                 <th className="px-5 py-3 font-medium">Opportunity</th>
                 <th className="px-5 py-3 font-medium">Status</th>
+                 <th className="px-5 py-3 font-medium">Next action</th>
                 <th className="px-5 py-3 font-medium">Added</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id} className="border-b border-border last:border-0 hover:bg-secondary/60">
+                  <td className="pl-3"><input type="checkbox" aria-label={`Select ${p.business_name}`} checked={selected.has(p.id)} onChange={(e) => setSelected((current) => { const next = new Set(current); if (e.target.checked) next.add(p.id); else next.delete(p.id); return next; })} /></td>
                   <td className="py-3 pl-4">
                     <button
                       aria-label={p.starred ? "Unstar" : "Star"}
@@ -228,6 +267,7 @@ function ProspectsPage() {
                   <td className="px-5 py-3">
                     <StatusBadge status={p.status} />
                   </td>
+                   <td className="px-5 py-3 whitespace-nowrap"><Link to="/prospects/$id" params={{ id: p.id }} className="inline-flex items-center gap-1 text-primary hover:underline">{nextAction(p)} <ArrowUpRight className="size-3" /></Link></td>
                   <td className="px-5 py-3 whitespace-nowrap text-muted-foreground">
                     {formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
                   </td>
