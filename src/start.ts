@@ -13,7 +13,9 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
     // Client disconnected (navigation/reload) — not a real failure.
     if (
       (error instanceof Error || error instanceof DOMException) &&
-      error.name === "AbortError"
+      (error.name === "AbortError" ||
+        error.message === "aborted" ||
+        (error as { code?: string }).code === "ECONNRESET")
     ) {
       return new Response(null, { status: 499 });
     }
