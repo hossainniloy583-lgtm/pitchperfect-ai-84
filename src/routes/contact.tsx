@@ -66,7 +66,7 @@ function ContactPage() {
   const [sent, setSent] = useState(false);
 
   function validate(): boolean {
-    const next: Record<string, string> = {};
+    const next: Partial<Record<FieldName, string>> = {};
     if (form.name.trim().length < 2) next.name = "Please tell us your name";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       next.email = "Please enter a valid email address";
