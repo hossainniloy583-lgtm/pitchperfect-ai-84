@@ -51,9 +51,10 @@ export function SmoothScroll() {
       }),
       { threshold: 0.05, rootMargin: "0px 0px -24px 0px" },
     );
+    let retry = 0;
     const scan = () => document.querySelectorAll("[data-reveal]:not([data-shown])").forEach((el) => {
       // Only touch nodes React has already hydrated, otherwise it reports a mismatch
-      if (!Object.keys(el).some((k) => k.startsWith("__reactFiber"))) { window.setTimeout(scan, 150); return; }
+      if (!Object.keys(el).some((k) => k.startsWith("__reactFiber"))) { if (!retry) retry = window.setTimeout(() => { retry = 0; scan(); }, 150); return; }
       if (el.getBoundingClientRect().top < vh) el.setAttribute("data-shown", "");
       else observer.observe(el);
     });
