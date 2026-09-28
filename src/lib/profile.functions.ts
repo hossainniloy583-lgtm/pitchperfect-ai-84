@@ -87,9 +87,25 @@ export const updateProfile = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data, context }) => {
+    const allowed = [
+      "full_name",
+      "agency_name",
+      "website",
+      "country",
+      "outreach_tone",
+      "outreach_length",
+      "target_markets",
+      "agency_description",
+    ] as const;
+    const patch: Partial<Record<(typeof allowed)[number], string>> = {};
+    const raw = data as Record<string, unknown>;
+    for (const k of allowed) {
+      const v = raw[k];
+      if (typeof v === "string") patch[k] = v.slice(0, 2000);
+    }
     const { error } = await context.supabase
       .from("profiles")
-      .update(data)
+      .update(patch)
       .eq("id", context.userId);
     if (error) throw new Error("Could not save your profile.");
     return { ok: true };

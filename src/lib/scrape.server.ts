@@ -35,6 +35,28 @@ function matchAll(html: string, re: RegExp, group = 1) {
   return Array.from(new Set(out));
 }
 
+/** Blocks non-web protocols, odd ports, localhost, and private/internal network addresses. */
+export function isPublicWebUrl(url: URL): boolean {
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (url.username || url.password) return false;
+  if (url.port && url.port !== "80" && url.port !== "443") return false;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || !host.includes(".") && !host.includes(":")) return false;
+  if (host === "localhost" || /\.(localhost|local|internal|lan|home|corp)$/.test(host)) return false;
+  if (host.includes(":")) return false; // raw IPv6 literals
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+  }
+  if (/^\d+$/.test(host) || /^0x/i.test(host)) return false;
+  return true;
+}
+
 export async function fetchSiteSnapshot(rawUrl: string): Promise<SiteSnapshot> {
   let url: URL;
   try {
@@ -42,22 +64,37 @@ export async function fetchSiteSnapshot(rawUrl: string): Promise<SiteSnapshot> {
   } catch {
     return { ok: false, reason: "The website address could not be read." };
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
+  if (!isPublicWebUrl(url)) {
     return { ok: false, reason: "Unsupported website address." };
   }
 
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(url.toString(), {
-      redirect: "follow",
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "Rover-AI/1.0 (+https://prospectiq.ai; prospect research bot)",
-        Accept: "text/html,application/xhtml+xml",
-      },
-    });
+    let res: Response | null = null;
+    let current = url;
+    for (let hop = 0; hop < 4; hop++) {
+      res = await fetch(current.toString(), {
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "Rover-AI/1.0 (prospect research bot)",
+          Accept: "text/html,application/xhtml+xml",
+        },
+      });
+      if (res.status < 300 || res.status >= 400) break;
+      const loc = res.headers.get("location");
+      if (!loc) break;
+      const next = new URL(loc, current);
+      if (!isPublicWebUrl(next)) {
+        clearTimeout(timer);
+        return { ok: false, reason: "The site redirected to an unsupported address." };
+      }
+      current = next;
+      res = null;
+    }
     clearTimeout(timer);
+    if (!res) return { ok: false, reason: "The site redirected too many times." };
 
     if (!res.ok) return { ok: false, reason: `The site responded with status ${res.status}.` };
     const type = res.headers.get("content-type") ?? "";
