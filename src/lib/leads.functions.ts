@@ -39,7 +39,7 @@ export const getLeadUsage = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { ensureUsage } = await import("./usage.server");
     const u = await ensureUsage(context.userId);
-    return { used: u.lead_reveals_used ?? 0, limit: u.lead_reveal_limit ?? 10 };
+    return { used: u.lead_reveals_used ?? 0, limit: u.lead_reveal_limit ?? 50 };
   });
 
 export const sendLeadMessage = createServerFn({ method: "POST" })
@@ -150,7 +150,7 @@ export const revealLead = createServerFn({ method: "POST" })
 
     const { ensureUsage } = await import("./usage.server");
     const usage = await ensureUsage(userId);
-    if ((usage.lead_reveals_used ?? 0) >= (usage.lead_reveal_limit ?? 10))
+    if ((usage.lead_reveals_used ?? 0) >= (usage.lead_reveal_limit ?? 50))
       return { ok: false as const, error: "NO_LEAD_CREDITS" };
 
     const { apolloEnrich, LeadError } = await import("./leads.server");

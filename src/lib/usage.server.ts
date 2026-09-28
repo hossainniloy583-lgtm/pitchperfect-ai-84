@@ -11,7 +11,7 @@ export async function ensureUsage(userId: string) {
     .eq("user_id", userId)
     .maybeSingle();
   const limit = PLAN_LIMITS[sub?.plan ?? "Free"] ?? 3;
-  const leadLimit = LEAD_LIMITS[sub?.plan ?? "Free"] ?? 10;
+  const leadLimit = LEAD_LIMITS[sub?.plan ?? "Free"] ?? 50;
 
   const { data: existing } = await supabaseAdmin
     .from("usage_periods")
