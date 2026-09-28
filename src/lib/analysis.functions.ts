@@ -27,7 +27,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
 
     const [profileRes, servicesRes] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      supabase.from("user_services").select("service_name").eq("user_id", userId),
+       supabase.from("user_services").select("service_name,description,ideal_customer,problems_solved,typical_pricing,proof").eq("user_id", userId),
     ]);
     const profile = profileRes.data;
 
@@ -53,6 +53,8 @@ export const analyzeProspect = createServerFn({ method: "POST" })
         agency_description: profile?.agency_description ?? null,
         outreach_tone: profile?.outreach_tone ?? "Professional",
         outreach_length: profile?.outreach_length ?? "Medium",
+         ai_context: profile?.ai_context ?? {},
+         service_details: servicesRes.data ?? [],
       },
       snapshot,
     );
@@ -157,7 +159,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
         .limit(1)
         .maybeSingle(),
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      supabase.from("user_services").select("service_name").eq("user_id", userId),
+       supabase.from("user_services").select("service_name,description,ideal_customer,problems_solved,typical_pricing,proof").eq("user_id", userId),
       supabase
         .from("outreach_messages")
         .select("content")
@@ -182,6 +184,8 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       length: profile?.outreach_length ?? "Medium",
       current: currentRes.data?.content ?? null,
       adjustment: data.adjustment ?? null,
+       aiContext: profile?.ai_context ?? {},
+       serviceDetails: servicesRes.data ?? [],
     });
 
     let content: string;
