@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { getEntitlement } from "@/lib/entitlements.server";
+import { hasFeature } from "@/lib/plans";
 
 export const listProspects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -46,9 +48,29 @@ export const getProspect = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false }),
     ]);
 
+    // Full report bodies are a paid feature: without the entitlement, return
+    // only report metadata (dates, model, fetch status) — never the content.
+    const ent = await getEntitlement(supabase, userId);
+    const canReadFullReport = hasFeature(ent.plan, "full_report");
+    const analyses = (analysesRes.data ?? []).map((a) =>
+      canReadFullReport
+        ? a
+        : {
+            id: a.id,
+            prospect_id: a.prospect_id,
+            user_id: a.user_id,
+            business_summary: null,
+            executive_summary: null,
+            analysis_json: null,
+            website_fetched: a.website_fetched,
+            model: a.model,
+            created_at: a.created_at,
+          },
+    );
+
     return {
       prospect,
-      analyses: analysesRes.data ?? [],
+      analyses,
       outreach: outreachRes.data ?? [],
       notes: notesRes.data ?? [],
     };
