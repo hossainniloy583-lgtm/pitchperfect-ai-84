@@ -11,8 +11,10 @@ import { STATUSES } from "@/lib/prospectiq";
 import { nextAction } from "@/lib/next-action";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { z } from "zod";
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
+  validateSearch: z.object({ workspace: z.string().uuid().optional() }),
   head: () => ({
     meta: [
       { title: "Lead Pipeline — Rover" },
@@ -27,12 +29,13 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
 
 function PipelinePage() {
   const { can, loading } = usePlan();
+  const { workspace } = Route.useSearch();
   return (
-    <AppShell title="Clients / Pipeline" subtitle="Move prospects through your sales process">
+    <AppShell title="Clients / Pipeline" subtitle={workspace ? "Client workspace pipeline" : "Move prospects through your sales process"}>
       {loading ? (
         <Skeleton className="h-96 w-full" />
       ) : can("pipeline") ? (
-        <Board />
+        <Board workspace={workspace} />
       ) : (
         <LockedPage
           feature="pipeline"
@@ -43,7 +46,7 @@ function PipelinePage() {
   );
 }
 
-function Board() {
+function Board({ workspace }: { workspace?: string }) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["prospects"], queryFn: () => listProspects() });
   const [dragId, setDragId] = useState<string | null>(null);
@@ -62,12 +65,13 @@ function Board() {
   }
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
+  const boardData = workspace ? (data ?? []).filter((p) => p.workspace_id === workspace) : (data ?? []);
 
   return (
     <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
       <div className="flex min-w-max gap-3">
         {STATUSES.map((stage) => {
-          const items = (data ?? []).filter((p) => p.status === stage);
+          const items = boardData.filter((p) => p.status === stage);
           return (
             <div
               key={stage}
