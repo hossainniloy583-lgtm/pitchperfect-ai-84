@@ -15,7 +15,11 @@ import {
   UserRound,
   ChevronsLeft,
   ChevronsRight,
+  KanbanSquare,
+  Briefcase,
+  Lock,
 } from "lucide-react";
+import { hasFeature, type Feature } from "@/lib/plans";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyContext } from "@/lib/profile.functions";
 import { Button } from "@/components/ui/button";
@@ -41,6 +45,8 @@ const mainNav = [
   { to: "/prospects", label: "Prospects", icon: Users },
   { to: "/prospects/new", label: "Analyze Prospect", icon: Sparkles },
   { to: "/outreach", label: "Outreach", icon: MessageSquareQuote },
+  { to: "/pipeline", label: "Pipeline", icon: KanbanSquare, feature: "pipeline" },
+  { to: "/agency", label: "Agency", icon: Briefcase, feature: "agency_workflow" },
 ] as const;
 
 const secondaryNav = [
@@ -80,7 +86,7 @@ export function AppShell({
       collapsed={collapsed}
       pathname={pathname}
       usage={data?.usage}
-      plan={data?.subscription?.plan ?? "Free"}
+      plan={data?.plan ?? "Free"}
       name={data?.profile?.full_name || data?.profile?.email || "Account"}
       email={data?.profile?.email ?? ""}
     />
@@ -112,7 +118,7 @@ export function AppShell({
                   collapsed={false}
                   pathname={pathname}
                   usage={data?.usage}
-                  plan={data?.subscription?.plan ?? "Free"}
+                  plan={data?.plan ?? "Free"}
                   name={data?.profile?.full_name || data?.profile?.email || "Account"}
                   email={data?.profile?.email ?? ""}
                 />
@@ -187,7 +193,13 @@ function SidebarContent({
 
       <nav className="flex-1 space-y-1 px-3" aria-label="Sidebar">
         {mainNav.map((item) => (
-          <NavItem key={item.to} {...item} collapsed={collapsed} pathname={pathname} />
+          <NavItem
+            key={item.to}
+            {...item}
+            locked={"feature" in item ? !hasFeature(plan, item.feature as Feature) : false}
+            collapsed={collapsed}
+            pathname={pathname}
+          />
         ))}
         <div className="my-3 h-px bg-sidebar-border" />
         {secondaryNav.map((item) => (
@@ -254,9 +266,11 @@ function NavItem({
   icon: Icon,
   collapsed,
   pathname,
+  locked,
 }: {
   to: string;
   label: string;
+  locked?: boolean;
   icon: typeof Users;
   collapsed: boolean;
   pathname: string;
@@ -275,7 +289,8 @@ function NavItem({
       )}
     >
       <Icon className="size-4 shrink-0" aria-hidden />
-      {!collapsed && <span className="truncate">{label}</span>}
+      {!collapsed && <span className="flex-1 truncate">{label}</span>}
+      {!collapsed && locked && <Lock className="size-3 shrink-0 opacity-60" aria-label="Upgrade required" />}
     </Link>
   );
 }
