@@ -43,6 +43,7 @@ export async function ensureUsage(userId: string) {
       analysis_limit: limit,
       lead_reveals_used: 0,
       lead_reveal_limit: leadLimit,
+      outreach_used: 0,
       billing_period: period,
     }
   );
