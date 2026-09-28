@@ -9,7 +9,7 @@ export const getMyContext = createServerFn({ method: "GET" })
 
     const [profileRes, servicesRes, usageRes, subRes] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      supabase.from("user_services").select("service_name").eq("user_id", userId),
+       supabase.from("user_services").select("service_name,description,ideal_customer,problems_solved,typical_pricing,proof").eq("user_id", userId),
       supabase
         .from("usage_periods")
         .select("*")
@@ -26,6 +26,7 @@ export const getMyContext = createServerFn({ method: "GET" })
     return {
       profile: profileRes.data,
       services: (servicesRes.data ?? []).map((s) => s.service_name),
+       serviceCards: servicesRes.data ?? [],
       usage: usageRes.data ?? { analyses_used: 0, analysis_limit: limits[ent.billedPlan] ?? 10, outreach_used: 0, billing_period: period },
       subscription: subRes.data ?? { plan: "Free", status: "active" },
       plan: ent.plan,
@@ -113,6 +114,24 @@ export const updateServices = createServerFn({ method: "POST" })
         .from("user_services")
         .insert(data.services.slice(0, 20).map((s) => ({ user_id: userId, service_name: s })));
       if (error) throw new Error("Could not save your services.");
+    }
+    return { ok: true };
+  });
+
+export const saveAgencyContext = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { context: Record<string, string>; services: { service_name: string; description: string; ideal_customer: string; problems_solved: string; typical_pricing: string; proof: string }[] }) => input)
+  .handler(async ({ data, context }) => {
+    const allowed = ["industries", "company_sizes", "locations", "business_types", "target_roles", "revenue_range", "technology_signals", "excluded_industries", "differentiators", "value_proposition", "offers", "guarantees", "case_studies", "proof_points", "client_results", "preferred_cta", "formality", "aggressiveness", "personalization", "words_to_avoid", "phrases_to_avoid", "example_messages"];
+    const clean = Object.fromEntries(allowed.map((key) => [key, String(data.context[key] ?? "").slice(0, 2000)]));
+    const { error: profileError } = await context.supabase.from("profiles").update({ ai_context: clean }).eq("id", context.userId);
+    if (profileError) throw new Error("Could not save AI context.");
+    const { error: deleteError } = await context.supabase.from("user_services").delete().eq("user_id", context.userId);
+    if (deleteError) throw new Error("Could not update services.");
+    const rows = data.services.slice(0, 20).filter((s) => s.service_name.trim()).map((s) => ({ user_id: context.userId, service_name: s.service_name.trim().slice(0, 120), description: s.description.slice(0, 1000), ideal_customer: s.ideal_customer.slice(0, 500), problems_solved: s.problems_solved.slice(0, 1000), typical_pricing: s.typical_pricing.slice(0, 200), proof: s.proof.slice(0, 1000) }));
+    if (rows.length) {
+      const { error } = await context.supabase.from("user_services").insert(rows);
+      if (error) throw new Error("Could not save services.");
     }
     return { ok: true };
   });
