@@ -15,6 +15,13 @@
       "when": 1790505652724,
       "tag": "0001_lead_finder",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790572090397,
+      "tag": "0002_plan_features",
+      "breakpoints": true
     }
   ]
 }
