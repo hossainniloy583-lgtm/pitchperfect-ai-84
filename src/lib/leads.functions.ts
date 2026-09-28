@@ -49,7 +49,7 @@ export const sendLeadMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { planSearch, apolloSearch, LeadError } = await import("./leads.server");
+    const { planSearch, apolloSearch, webSearchLeads, LeadError } = await import("./leads.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let chatId = data.chatId ?? null;
@@ -96,7 +96,6 @@ export const sendLeadMessage = createServerFn({ method: "POST" })
           if (e instanceof LeadError && (e.code === "apollo_access" || e.code === "rate_limit" || e.code === "apollo")) {
             console.warn("Apollo unavailable, falling back to web research:", e.code);
             source = "web";
-            const { webSearchLeads } = await import("./leads.server");
             webLeads = await webSearchLeads(filters);
             total = webLeads.length;
           } else {
