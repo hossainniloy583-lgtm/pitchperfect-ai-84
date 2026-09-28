@@ -17,9 +17,6 @@ export const getProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
-    const previous = typeof data.patch.status === "string"
-      ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).maybeSingle()
-      : null;
     const { supabase, userId } = context;
     const { data: prospect, error } = await supabase
       .from("prospects")
@@ -117,6 +114,9 @@ export const updateProspect = createServerFn({ method: "POST" })
     ];
     const patch: Record<string, string | null> = {};
     for (const [k, v] of Object.entries(data.patch)) if (allowed.includes(k)) patch[k] = v;
+    const previous = typeof patch.status === "string"
+      ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).maybeSingle()
+      : null;
 
     const { error } = await context.supabase
       .from("prospects")
