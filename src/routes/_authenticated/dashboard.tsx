@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, ArrowUp, Plus, Radar, Sparkles, Target, TrendingUp, Users } from "lucide-react";
+import { Activity, ArrowUp, Plus, Radar, Sparkles, Target, TrendingUp, Users, ArrowRight, Clock3 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AppShell, useMyContext } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, Stat, StatusBadge } from "@/components/data-bits";
 import { listProspects } from "@/lib/prospects.functions";
+import { listActionCenter } from "@/lib/workflow.functions";
+import { nextAction } from "@/lib/next-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,6 +38,7 @@ function Dashboard() {
     queryKey: ["prospects"],
     queryFn: () => listProspects(),
   });
+  const { data: followUps } = useQuery({ queryKey: ["action-center"], queryFn: () => listActionCenter() });
 
   const rows = prospects ?? [];
   const analyzed = rows.filter((p) => p.opportunity_score != null);
@@ -45,8 +48,12 @@ function Dashboard() {
   ).length;
   const low = analyzed.length - high - medium;
   const outreachReady = rows.filter(
-    (p) => p.opportunity_score != null && p.status !== "Won" && p.status !== "Lost",
+    (p) => p.opportunity_score != null && ["New", "Reviewed", "Ready to Contact"].includes(p.status),
   ).length;
+  const due = (followUps ?? []).filter((a) => a.due_at && new Date(a.due_at).getTime() <= Date.now() && !["Won", "Lost"].includes(a.prospects?.status ?? ""));
+  const needsReview = rows.filter((p) => p.opportunity_score == null).length;
+  const contacted = rows.filter((p) => ["Contacted", "Replied", "Meeting Booked", "Qualified", "Won"].includes(p.status)).length;
+  const replies = rows.filter((p) => ["Replied", "Meeting Booked", "Qualified", "Won"].includes(p.status)).length;
 
   const firstName = (me?.profile?.full_name ?? "").split(" ")[0];
 
@@ -56,13 +63,18 @@ function Dashboard() {
       subtitle="Here's what's happening with your prospecting."
       actions={
         <Button asChild size="sm">
-          <Link to="/prospects/new">
-            <Plus className="size-4" /> Analyze Prospect
+           <Link to="/prospects/new">
+             <Plus className="size-4" /> Add prospect
           </Link>
         </Button>
       }
     >
       <FindLeadsBar />
+
+       <section className="mt-5 border-b border-border pb-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-primary">Action center</p><h2 className="mt-1 text-xl font-semibold">What should I do next?</h2><p className="mt-1 text-sm text-muted-foreground">{due.length ? `${due.length} follow-up${due.length === 1 ? " is" : "s are"} due.` : outreachReady ? `${outreachReady} prospects are ready for outreach.` : needsReview ? `${needsReview} prospects need research.` : "You're all caught up. Find your next prospect."}</p></div><Button asChild size="sm"><Link to={due.length || outreachReady || needsReview ? "/prospects" : "/leads"} search={due.length || outreachReady || needsReview ? undefined : {}}>{due.length || outreachReady || needsReview ? "Review prospects" : "Discover leads"}<ArrowRight className="size-4" /></Link></Button></div>
+         <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="border-l-2 border-warning bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Follow-ups due</span><strong className="ml-2 tabular-nums">{due.length}</strong></div><div className="border-l-2 border-primary bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Need research</span><strong className="ml-2 tabular-nums">{needsReview}</strong></div><div className="border-l-2 border-success bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Ready to contact</span><strong className="ml-2 tabular-nums">{outreachReady}</strong></div></div>
+         {due.slice(0, 3).map((a) => <Link key={a.id} to="/prospects/$id" params={{ id: a.prospect_id }} className="mt-2 flex items-center gap-2 text-sm text-primary hover:underline"><Clock3 className="size-4" /> {a.prospects?.business_name ?? "Prospect"} · Follow up {a.due_at ? formatDistanceToNow(new Date(a.due_at), { addSuffix: true }) : "now"}</Link>)}
+       </section>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
@@ -84,16 +96,16 @@ function Dashboard() {
           icon={<Sparkles className="size-4" />}
         />
         <Stat
-          label="Outreach Ready"
-          value={outreachReady}
-          hint="messages waiting to send"
+           label="Prospects contacted"
+           value={contacted}
+           hint={`${replies} with replies or progressed`}
           icon={<Target className="size-4" />}
         />
       </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         <div className="surface p-6 lg:col-span-2">
-          <h2 className="text-base font-semibold">Opportunity overview</h2>
+           <h2 className="text-base font-semibold">Opportunity overview</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             How your analyzed prospects are distributed.
           </p>
@@ -121,7 +133,7 @@ function Dashboard() {
                     {p.business_name}
                   </Link>
                   <span className="block text-xs text-muted-foreground">
-                    {p.opportunity_score != null ? "Analyzed" : "Added"} ·{" "}
+                     {nextAction(p)} ·{" "}
                     {formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
                   </span>
                 </span>

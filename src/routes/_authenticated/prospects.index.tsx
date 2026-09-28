@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, Lock, Plus, Search, Star, Users } from "lucide-react";
+import { Download, FileSpreadsheet, Lock, Plus, Search, Star, Users, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan-gate";
 import { toggleStar } from "@/lib/agency.functions";
@@ -17,6 +17,7 @@ import { formatDistanceToNow } from "date-fns";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, StatusBadge } from "@/components/data-bits";
 import { listProspects } from "@/lib/prospects.functions";
+import { nextAction } from "@/lib/next-action";
 import { INDUSTRIES, STATUSES } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -193,8 +194,9 @@ function ProspectsPage() {
                 <th className="px-5 py-3 font-medium">Industry</th>
                 <th className="px-5 py-3 font-medium">Location</th>
                 <th className="px-5 py-3 font-medium">Score</th>
-                <th className="px-5 py-3 font-medium">Top opportunity</th>
+                 <th className="px-5 py-3 font-medium">Opportunity</th>
                 <th className="px-5 py-3 font-medium">Status</th>
+                 <th className="px-5 py-3 font-medium">Next action</th>
                 <th className="px-5 py-3 font-medium">Added</th>
               </tr>
             </thead>
@@ -228,6 +230,7 @@ function ProspectsPage() {
                   <td className="px-5 py-3">
                     <StatusBadge status={p.status} />
                   </td>
+                   <td className="px-5 py-3 whitespace-nowrap"><Link to="/prospects/$id" params={{ id: p.id }} className="inline-flex items-center gap-1 text-primary hover:underline">{nextAction(p)} <ArrowUpRight className="size-3" /></Link></td>
                   <td className="px-5 py-3 whitespace-nowrap text-muted-foreground">
                     {formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
                   </td>
