@@ -93,6 +93,141 @@ export async function apolloEnrich(personId: string): Promise<ApolloMatch | null
   return data.matches?.[0] ?? null;
 }
 
+// ============= Fallback source: AI web research over public data =============
+// Used when Apollo is unavailable (plan limits, rate limits). Finds real
+// businesses from public web sources — never fabricates leads.
+
+export type WebLead = {
+  first_name?: string | null;
+  last_name?: string | null;
+  title?: string | null;
+  company_name: string;
+  company_website?: string | null;
+  company_domain?: string | null;
+  industry?: string | null;
+  city?: string | null;
+  country?: string | null;
+  email?: string | null;
+  linkedin_url?: string | null;
+  evidence_url?: string | null;
+};
+
+const WEB_SYSTEM = `You are Rover's lead researcher. Using web search, find REAL businesses matching the user's criteria (industry, location, size, roles). Only include businesses you actually found in search results — never invent names, websites, emails or people. If you cannot find enough real results, return fewer leads rather than making any up.
+
+Return ONLY valid JSON:
+{
+  "leads": [
+    {
+      "company_name": string,          // real business name from search results
+      "company_website": string|null,  // official website URL
+      "industry": string|null,
+      "city": string|null,
+      "country": string|null,
+      "first_name": string|null,       // owner/decision-maker only if publicly listed
+      "last_name": string|null,
+      "title": string|null,
+      "email": string|null,            // only a publicly listed business email
+      "linkedin_url": string|null,
+      "evidence_url": string|null      // the page where you found this business
+    }
+  ]
+}
+Aim for up to 12 leads. Prefer businesses with an official website.`;
+
+async function callAI(body: Record<string, unknown>): Promise<string> {
+  const key = process.env["LOVABLE_API_KEY"];
+  if (!key) throw new LeadError("config", "AI is not configured.");
+  const res = await fetch(AI_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
+    body: JSON.stringify({ model: LEAD_MODEL, stream: true, store: false, ...body }),
+  });
+  if (res.status === 429) throw new LeadError("rate_limit", "The AI is busy. Try again in a moment.");
+  if (res.status === 402) throw new LeadError("ai_credits", "AI credits are exhausted for this workspace.");
+  if (!res.ok || !res.body) {
+    console.error("AI error", res.status, await res.text().catch(() => ""));
+    throw new LeadError("ai", "The AI assistant is unavailable right now.");
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const ev = JSON.parse(payload) as { type?: string; delta?: string };
+        if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return text;
+}
+
+function parseJson<T>(text: string): T | null {
+  const cleaned = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  try {
+    const s = cleaned.indexOf("{");
+    const e = cleaned.lastIndexOf("}");
+    if (s < 0 || e < 0) return null;
+    return JSON.parse(cleaned.slice(s, e + 1)) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function webSearchLeads(filters: LeadFilters): Promise<WebLead[]> {
+  const criteria = [
+    filters.q_organization_keyword_tags?.length && `Industry/keywords: ${filters.q_organization_keyword_tags.join(", ")}`,
+    filters.organization_locations?.length && `Location: ${filters.organization_locations.join(", ")}`,
+    filters.organization_num_employees_ranges?.length && `Company size (employees): ${filters.organization_num_employees_ranges.join(", ")}`,
+    filters.person_titles?.length && `Roles to look for: ${filters.person_titles.join(", ")}`,
+    filters.q_keywords && `Extra keywords: ${filters.q_keywords}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const text = await callAI({
+    instructions: WEB_SYSTEM,
+    tools: [{ type: "web_search" }],
+    input: [{ role: "user", content: `Find businesses matching:\n${criteria || "General B2B prospects"}` }],
+  });
+  const parsed = parseJson<{ leads?: WebLead[] }>(text);
+  const leads = (parsed?.leads ?? []).filter((l) => l.company_name && l.company_name.trim());
+  return leads.slice(0, 12);
+}
+
+// Reveal contact details for a web-sourced lead from its public website.
+export async function webRevealLead(lead: {
+  company_name: string | null;
+  company_website: string | null;
+  company_domain: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+}): Promise<Partial<WebLead> | null> {
+  const target = lead.company_website || (lead.company_domain ? `https://${lead.company_domain}` : null);
+  if (!target && !lead.company_name) return null;
+  const text = await callAI({
+    instructions: `You are Rover's contact researcher. Using web search, find publicly listed contact details for the given business. Only return details you actually found on public pages (the business website, public directories). Never guess or construct email addresses. Return ONLY valid JSON: {"email": string|null, "first_name": string|null, "last_name": string|null, "title": string|null, "linkedin_url": string|null, "city": string|null, "country": string|null, "industry": string|null}`,
+    tools: [{ type: "web_search" }],
+    input: [
+      {
+        role: "user",
+        content: `Business: ${lead.company_name ?? "unknown"}\nWebsite: ${target ?? "unknown"}\nKnown contact: ${[lead.first_name, lead.last_name].filter(Boolean).join(" ") || "unknown"}`,
+      },
+    ],
+  });
+  return parseJson<Partial<WebLead>>(text);
+}
+
 const SYSTEM = `You are Rover's lead-finding assistant for agencies and freelancers. You talk with the user like a helpful sales researcher and turn their needs into a B2B people search in the Apollo database.
 
 Understand: target industry/keywords, company size, geography, and the decision-maker roles to contact. Ask at most one short clarifying question when something essential is missing (usually industry OR geography). If the user gives enough to search, search immediately. Sensible defaults: owners, founders, CEOs, marketing heads for small businesses.
