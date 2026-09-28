@@ -226,6 +226,7 @@ export type Database = {
           phone: string | null
           prospect_id: string | null
           revealed: boolean
+          source: string
           title: string | null
           updated_at: string
           user_id: string
@@ -251,6 +252,7 @@ export type Database = {
           phone?: string | null
           prospect_id?: string | null
           revealed?: boolean
+          source?: string
           title?: string | null
           updated_at?: string
           user_id: string
@@ -276,6 +278,7 @@ export type Database = {
           phone?: string | null
           prospect_id?: string | null
           revealed?: boolean
+          source?: string
           title?: string | null
           updated_at?: string
           user_id?: string
