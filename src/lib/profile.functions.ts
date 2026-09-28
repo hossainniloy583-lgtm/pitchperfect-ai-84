@@ -5,29 +5,21 @@ export const getMyContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const period = new Date().toISOString().slice(0, 7);
-
-    const [profileRes, servicesRes, usageRes, subRes] = await Promise.all([
+    const { ensureUsage } = await import("./usage.server");
+    const [profileRes, servicesRes, usage, subRes] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
        supabase.from("user_services").select("service_name,description,ideal_customer,problems_solved,typical_pricing,proof").eq("user_id", userId),
-      supabase
-        .from("usage_periods")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("billing_period", period)
-        .maybeSingle(),
+      ensureUsage(userId),
       supabase.from("subscriptions").select("*").eq("user_id", userId).maybeSingle(),
     ]);
 
     const { getEntitlement } = await import("./entitlements.server");
     const ent = await getEntitlement(supabase, userId);
-    const limits: Record<string, number> = { Free: 10, Starter: 100, Pro: 250, Agency: 2000 };
-
     return {
       profile: profileRes.data,
       services: (servicesRes.data ?? []).map((s) => s.service_name),
        serviceCards: servicesRes.data ?? [],
-      usage: usageRes.data ?? { analyses_used: 0, analysis_limit: limits[ent.billedPlan] ?? 10, outreach_used: 0, billing_period: period },
+      usage,
       subscription: subRes.data ?? { plan: "Free", status: "active" },
       plan: ent.plan,
       isAdmin: ent.isAdmin,
