@@ -8,6 +8,7 @@ const links = [
   { href: "/#product", label: "Lead finder" },
   { href: "/#how-it-works", label: "How It Works" },
   { href: "/pricing", label: "Pricing" },
+  { href: "/contact", label: "Contact" },
 ];
 
 export function MarketingNav() {
