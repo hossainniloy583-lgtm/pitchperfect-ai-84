@@ -7,14 +7,13 @@ export function SmoothScroll() {
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let lenis: { raf: (t: number) => void; destroy: () => void; scrollTo: (t: Element | number, o?: object) => void } | null = null;
-    let frame = 0;
+    let lenis: { destroy: () => void; scrollTo: (t: Element | number, o?: object) => void } | null = null;
     let cancelled = false;
 
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest?.("a[href^='#']") as HTMLAnchorElement | null;
       if (!a || !lenis) return;
-      const el = document.querySelector(a.getAttribute("href") || "");
+      const el = document.getElementById(a.hash.slice(1));
       if (!el) return;
       e.preventDefault();
       lenis.scrollTo(el, { offset: -72 });
@@ -22,50 +21,73 @@ export function SmoothScroll() {
 
     import("lenis").then(({ default: Lenis }) => {
       if (cancelled) return;
+      lenis = new Lenis({ duration: 1.15, easing: (t: number) => 1 - Math.pow(1 - t, 4), smoothWheel: true, autoRaf: true });
       document.documentElement.classList.add("lenis-on");
-      lenis = new Lenis({ duration: 1.15, easing: (t: number) => 1 - Math.pow(1 - t, 4), smoothWheel: true }) as never;
-      const loop = (t: number) => {
-        lenis?.raf(t);
-        frame = requestAnimationFrame(loop);
-      };
-      frame = requestAnimationFrame(loop);
       document.addEventListener("click", onClick);
     });
 
     return () => {
       cancelled = true;
-      cancelAnimationFrame(frame);
       document.removeEventListener("click", onClick);
       document.documentElement.classList.remove("lenis-on");
       lenis?.destroy();
     };
   }, []);
 
-  // Reveal-on-scroll: content stays visible until JS is ready (no blank SSR paint)
+  // Keep server-rendered content visible until the observer has attached after hydration.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const vh = window.innerHeight;
+    const tracked = new WeakSet<Element>();
+    let retry = 0;
+    let scanFrame = 0;
+    let revealFrame = 0;
     const observer = new IntersectionObserver(
       (entries) => entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.setAttribute("data-shown", ""); observer.unobserve(e.target); }
+        if (e.isIntersecting) {
+          observer.unobserve(e.target);
+          // Give the hidden state a paint before revealing it.
+          revealFrame = requestAnimationFrame(() => {
+            e.target.setAttribute("data-shown", "");
+            e.target.removeAttribute("data-reveal-pending");
+          });
+        }
       }),
-      { threshold: 0.05, rootMargin: "0px 0px -24px 0px" },
+      { threshold: 0.01, rootMargin: "0px 0px -40px 0px" },
     );
-    let retry = 0;
-    const scan = () => document.querySelectorAll("[data-reveal]:not([data-shown])").forEach((el) => {
-      // Only touch nodes React has already hydrated, otherwise it reports a mismatch
-      if (!Object.keys(el).some((k) => k.startsWith("__reactFiber"))) { if (!retry) retry = window.setTimeout(() => { retry = 0; scan(); }, 150); return; }
-      if (el.getBoundingClientRect().top < vh) el.setAttribute("data-shown", "");
-      else observer.observe(el);
+    const scan = () => {
+      document.querySelectorAll("[data-reveal]").forEach((el) => {
+        if (tracked.has(el)) return;
+        // A public page may still be hydrating while its parent effect runs.
+        if (!Object.keys(el).some((k) => k.startsWith("__reactFiber"))) {
+          if (!retry) retry = window.setTimeout(() => { retry = 0; scan(); }, 150);
+          return;
+        }
+        tracked.add(el);
+        if (el.getBoundingClientRect().top < window.innerHeight - 40) {
+          el.setAttribute("data-shown", "");
+        } else {
+          el.setAttribute("data-reveal-pending", "");
+          observer.observe(el);
+        }
+      });
+    };
+    const mo = new MutationObserver(() => {
+      cancelAnimationFrame(scanFrame);
+      scanFrame = requestAnimationFrame(scan);
     });
-    const mo = new MutationObserver(scan);
-    // Wait until hydration has settled so React never sees our attributes as a mismatch
     const t = window.setTimeout(() => {
       scan();
-      document.documentElement.classList.add("reveal-ready");
       mo.observe(document.body, { childList: true, subtree: true });
     }, 120);
-    return () => { window.clearTimeout(t); observer.disconnect(); mo.disconnect(); };
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(retry);
+      cancelAnimationFrame(scanFrame);
+      cancelAnimationFrame(revealFrame);
+      observer.disconnect();
+      mo.disconnect();
+      document.querySelectorAll("[data-reveal-pending]").forEach((el) => el.removeAttribute("data-reveal-pending"));
+    };
   }, [pathname]);
 
   return null;
