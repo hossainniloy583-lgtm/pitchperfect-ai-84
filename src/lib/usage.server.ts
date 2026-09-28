@@ -62,3 +62,15 @@ export async function consumeCredit(userId: string, period: string) {
     .update({ analyses_used: row.analyses_used + 1 })
     .eq("id", row.id);
 }
+
+export async function consumeOutreach(userId: string, period: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row } = await supabaseAdmin
+    .from("usage_periods")
+    .select("id, outreach_used")
+    .eq("user_id", userId)
+    .eq("billing_period", period)
+    .maybeSingle();
+  if (!row) return;
+  await supabaseAdmin.from("usage_periods").update({ outreach_used: row.outreach_used + 1 }).eq("id", row.id);
+}

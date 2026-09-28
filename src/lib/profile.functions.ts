@@ -19,14 +19,17 @@ export const getMyContext = createServerFn({ method: "GET" })
       supabase.from("subscriptions").select("*").eq("user_id", userId).maybeSingle(),
     ]);
 
-    const plan = subRes.data?.plan ?? "Free";
-    const limits: Record<string, number> = { Free: 3, Starter: 30, Pro: 150, Agency: 500 };
+    const { getEntitlement } = await import("./entitlements.server");
+    const ent = await getEntitlement(supabase, userId);
+    const limits: Record<string, number> = { Free: 10, Starter: 100, Pro: 250, Agency: 2000 };
 
     return {
       profile: profileRes.data,
       services: (servicesRes.data ?? []).map((s) => s.service_name),
-      usage: usageRes.data ?? { analyses_used: 0, analysis_limit: limits[plan] ?? 3, billing_period: period },
+      usage: usageRes.data ?? { analyses_used: 0, analysis_limit: limits[ent.billedPlan] ?? 10, outreach_used: 0, billing_period: period },
       subscription: subRes.data ?? { plan: "Free", status: "active" },
+      plan: ent.plan,
+      isAdmin: ent.isAdmin,
     };
   });
 
