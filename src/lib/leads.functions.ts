@@ -315,7 +315,7 @@ export const leadsToProspects = createServerFn({ method: "POST" })
       const contact = [l.first_name, l.last_name].filter(Boolean).join(" ");
       const notes = [
         contact && `Contact: ${contact}${l.title ? ` (${l.title})` : ""}`,
-        l.email && `Email: ${l.email}${l.email_status ? ` [${l.email_status}]` : ""}`,
+        l.revealed && l.email && `Email: ${l.email}${l.email_status ? ` [${l.email_status}]` : ""}`,
         l.source === "web" ? "Source: Rover lead finder (public web)" : "Source: Rover lead finder (Apollo)",
       ]
         .filter(Boolean)

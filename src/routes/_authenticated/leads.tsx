@@ -121,6 +121,7 @@ function LeadsPage() {
         toast.error(r.error === "NO_LEAD_CREDITS" ? "You're out of lead credits this month." : r.error);
       } else toast.success("Contact revealed");
       qc.invalidateQueries({ queryKey: ["lead-chat", chat] });
+      qc.invalidateQueries({ queryKey: ["prospects"] });
       qc.invalidateQueries({ queryKey: ["lead-usage"] });
     } catch {
       toast.error("Reveal failed. Please try again.");
@@ -135,12 +136,23 @@ function LeadsPage() {
     try {
       const { prospectIds } = await leadsToProspects({ data: { leadIds: ids } });
       qc.invalidateQueries({ queryKey: ["lead-chat", chat] });
+      qc.invalidateQueries({ queryKey: ["prospects"] });
       if (!analyze) {
         toast.success(`${prospectIds.length} saved to Prospects`);
         return;
       }
       if (prospectIds.length === 1) {
-        navigate({ to: "/prospects/$id", params: { id: prospectIds[0]! } });
+        const id = prospectIds[0]!;
+        if (analyze) {
+          try {
+            await analyzeProspect({ data: { prospect_id: id } });
+            toast.success("Analysis ready — review your outreach draft");
+            await qc.invalidateQueries({ queryKey: ["me"] });
+          } catch (e) {
+            toast.error(e instanceof Error && e.message.includes("NO_CREDITS") ? "Out of analysis credits. Lead saved; analyze later." : "Analysis failed. Lead saved; try again in its workspace.");
+          }
+        }
+        navigate({ to: "/prospects/$id", params: { id } });
         return;
       }
       let ok = 0;
@@ -157,7 +169,7 @@ function LeadsPage() {
           }
         }
       }
-      toast.success(`Analyzed ${ok} of ${prospectIds.length} prospects`, { id: "bulk" });
+      toast.success(`Analyzed ${ok} of ${prospectIds.length} prospects; all saved`, { id: "bulk" });
       qc.invalidateQueries({ queryKey: ["me"] });
       navigate({ to: "/prospects" });
     } catch {
