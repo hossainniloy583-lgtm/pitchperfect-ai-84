@@ -10,10 +10,10 @@ export const listProspectWorkflow = createServerFn({ method: "POST" })
     if (!prospect) throw new Error("Prospect not found.");
     const [activities, lead] = await Promise.all([
       context.supabase.from("prospect_activities").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).order("created_at", { ascending: false }),
-      context.supabase.from("leads").select("first_name,last_name,title,email,email_status,linkedin_url,source,employee_count,created_at,revealed").eq("prospect_id", data.prospectId).eq("user_id", context.userId).limit(1).maybeSingle(),
+       context.supabase.from("leads").select("first_name,last_name,title,email,email_status,linkedin_url,source,employee_count,created_at,revealed").eq("prospect_id", data.prospectId).eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     if (activities.error) throw new Error("Could not load activity.");
-    return { activities: activities.data ?? [], lead: lead.data };
+    return { activities: activities.data ?? [], lead: lead.data ? { ...lead.data, email: lead.data.revealed ? lead.data.email : null } : null };
   });
 
 export const recordProspectActivity = createServerFn({ method: "POST" })
@@ -31,7 +31,10 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
     });
     if (error) throw new Error("Could not save activity.");
     const status = data.kind === "sent" && ["New", "Reviewed", "Ready to Contact"].includes(prospect.status) ? "Contacted" : data.kind === "reply" ? "Replied" : data.kind === "meeting" ? "Meeting Booked" : null;
-    if (status) await context.supabase.from("prospects").update({ status }).eq("id", data.prospectId).eq("user_id", context.userId);
+    if (status) {
+      const { error: statusError } = await context.supabase.from("prospects").update({ status }).eq("id", data.prospectId).eq("user_id", context.userId);
+      if (statusError) throw new Error("Activity saved, but the stage could not be updated.");
+    }
     return { ok: true };
   });
 
