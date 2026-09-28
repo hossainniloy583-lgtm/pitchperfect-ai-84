@@ -1,0 +1,47 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const listProspectWorkflow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { prospectId: string }) => z.object({ prospectId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: prospect } = await context.supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", context.userId).maybeSingle();
+    if (!prospect) throw new Error("Prospect not found.");
+    const [activities, lead] = await Promise.all([
+      context.supabase.from("prospect_activities").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).order("created_at", { ascending: false }),
+      context.supabase.from("leads").select("first_name,last_name,title,email,email_status,linkedin_url,source,employee_count,created_at,revealed").eq("prospect_id", data.prospectId).eq("user_id", context.userId).limit(1).maybeSingle(),
+    ]);
+    if (activities.error) throw new Error("Could not load activity.");
+    return { activities: activities.data ?? [], lead: lead.data };
+  });
+
+export const recordProspectActivity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { prospectId: string; kind: string; channel?: string; detail?: string; dueAt?: string | null }) => z.object({
+    prospectId: z.string().uuid(), kind: z.enum(["sent", "reply", "meeting", "follow_up", "stage"]),
+    channel: z.string().max(40).optional(), detail: z.string().max(1000).optional(), dueAt: z.string().datetime().nullable().optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: prospect } = await context.supabase.from("prospects").select("id,status").eq("id", data.prospectId).eq("user_id", context.userId).maybeSingle();
+    if (!prospect) throw new Error("Prospect not found.");
+    const { error } = await context.supabase.from("prospect_activities").insert({
+      user_id: context.userId, prospect_id: data.prospectId, kind: data.kind,
+      channel: data.channel ?? null, detail: data.detail ?? null, due_at: data.dueAt ?? null,
+    });
+    if (error) throw new Error("Could not save activity.");
+    const status = data.kind === "sent" && ["New", "Reviewed", "Ready to Contact"].includes(prospect.status) ? "Contacted" : data.kind === "reply" ? "Replied" : data.kind === "meeting" ? "Meeting Booked" : null;
+    if (status) await context.supabase.from("prospects").update({ status }).eq("id", data.prospectId).eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+export const listActionCenter = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.from("prospect_activities")
+      .select("id, prospect_id, kind, due_at, detail, prospects(business_name, status)")
+      .eq("user_id", context.userId).eq("kind", "follow_up").not("due_at", "is", null)
+      .order("due_at", { ascending: true }).limit(100);
+    if (error) throw new Error("Could not load follow-ups.");
+    return data ?? [];
+  });
