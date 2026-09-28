@@ -79,6 +79,12 @@ export function MarketingFooter() {
           <Wordmark />
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
+              to="/contact"
+              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Contact
+            </Link>
+            <Link
               to="/pricing"
               className="text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
