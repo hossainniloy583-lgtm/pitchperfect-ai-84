@@ -760,7 +760,7 @@ function OutreachPanel({
                 >
                   <Copy className="size-3.5" /> Copy
                 </Button>
-                 <Button size="sm" variant="outline" disabled={!message || !((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { if (drafts[c.key] !== undefined && drafts[c.key] !== message?.content) { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] } }); await onChanged(); } catch { toast.error("Save the draft before marking it sent"); return; } } await onSent(c.key); }}><CheckCircle2 className="size-3.5" /> Mark as sent</Button>
+                 <Button size="sm" variant="outline" disabled={!message || !((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { const edited = drafts[c.key]; if (edited !== undefined && edited !== message?.content) { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: edited } }); await onChanged(); } catch { toast.error("Save the draft before marking it sent"); return; } } await onSent(c.key); }}><CheckCircle2 className="size-3.5" /> Mark as sent</Button>
                 <Button size="sm" variant="outline" disabled={busy === c.key} onClick={() => regen(c.key)}>
                   <RefreshCw className="size-3.5" /> {busy === c.key ? "Writing…" : "Regenerate"}
                 </Button>
