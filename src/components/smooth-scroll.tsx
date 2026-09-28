@@ -47,19 +47,25 @@ export function SmoothScroll() {
     const vh = window.innerHeight;
     const observer = new IntersectionObserver(
       (entries) => entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add("is-visible"); observer.unobserve(e.target); }
+        if (e.isIntersecting) { e.target.setAttribute("data-shown", ""); observer.unobserve(e.target); }
       }),
       { threshold: 0.05, rootMargin: "0px 0px -24px 0px" },
     );
-    const scan = () => document.querySelectorAll("[data-reveal]:not(.is-visible)").forEach((el) => {
-      if (el.getBoundingClientRect().top < vh) el.classList.add("is-visible");
+    let retry = 0;
+    const scan = () => document.querySelectorAll("[data-reveal]:not([data-shown])").forEach((el) => {
+      // Only touch nodes React has already hydrated, otherwise it reports a mismatch
+      if (!Object.keys(el).some((k) => k.startsWith("__reactFiber"))) { if (!retry) retry = window.setTimeout(() => { retry = 0; scan(); }, 150); return; }
+      if (el.getBoundingClientRect().top < vh) el.setAttribute("data-shown", "");
       else observer.observe(el);
     });
-    scan();
-    document.documentElement.classList.add("reveal-ready");
     const mo = new MutationObserver(scan);
-    mo.observe(document.body, { childList: true, subtree: true });
-    return () => { observer.disconnect(); mo.disconnect(); };
+    // Wait until hydration has settled so React never sees our attributes as a mismatch
+    const t = window.setTimeout(() => {
+      scan();
+      document.documentElement.classList.add("reveal-ready");
+      mo.observe(document.body, { childList: true, subtree: true });
+    }, 120);
+    return () => { window.clearTimeout(t); observer.disconnect(); mo.disconnect(); };
   }, [pathname]);
 
   return null;
