@@ -93,42 +93,54 @@ export async function apolloEnrich(personId: string): Promise<ApolloMatch | null
   return data.matches?.[0] ?? null;
 }
 
-const SYSTEM = `You are Rover's lead-finding assistant for agencies and freelancers. You talk with the user like a helpful sales researcher and turn their needs into a B2B people search in the Apollo database.
+// ============= Fallback source: AI web research over public data =============
+// Used when Apollo is unavailable (plan limits, rate limits). Finds real
+// businesses from public web sources — never fabricates leads.
 
-Understand: target industry/keywords, company size, geography, and the decision-maker roles to contact. Ask at most one short clarifying question when something essential is missing (usually industry OR geography). If the user gives enough to search, search immediately. Sensible defaults: owners, founders, CEOs, marketing heads for small businesses.
+export type WebLead = {
+  first_name?: string | null;
+  last_name?: string | null;
+  title?: string | null;
+  company_name: string;
+  company_website?: string | null;
+  company_domain?: string | null;
+  industry?: string | null;
+  city?: string | null;
+  country?: string | null;
+  email?: string | null;
+  linkedin_url?: string | null;
+  evidence_url?: string | null;
+};
+
+const WEB_SYSTEM = `You are Rover's lead researcher. Using web search, find REAL businesses matching the user's criteria (industry, location, size, roles). Only include businesses you actually found in search results — never invent names, websites, emails or people. If you cannot find enough real results, return fewer leads rather than making any up.
 
 Return ONLY valid JSON:
 {
-  "reply": "short, friendly message to the user in markdown (1-3 sentences). If searching, summarise the criteria you used.",
-  "search": null | {
-    "person_titles": string[],            // e.g. ["owner","founder","marketing manager"]
-    "person_seniorities": string[],       // subset of: owner, founder, c_suite, partner, vp, head, director, manager
-    "organization_locations": string[],   // e.g. ["London, United Kingdom","Texas, US"]
-    "organization_num_employees_ranges": string[], // Apollo format "min,max" e.g. ["1,10","11,50"]
-    "q_organization_keyword_tags": string[], // industry keywords e.g. ["dentist","dental clinic"]
-    "q_keywords": string                    // optional extra keywords, or ""
-  }
+  "leads": [
+    {
+      "company_name": string,          // real business name from search results
+      "company_website": string|null,  // official website URL
+      "industry": string|null,
+      "city": string|null,
+      "country": string|null,
+      "first_name": string|null,       // owner/decision-maker only if publicly listed
+      "last_name": string|null,
+      "title": string|null,
+      "email": string|null,            // only a publicly listed business email
+      "linkedin_url": string|null,
+      "evidence_url": string|null      // the page where you found this business
+    }
+  ]
 }
-When refining ("more", "only in Berlin", "bigger companies"), rebuild the full search from the whole conversation. Never invent leads yourself; the database returns them.`;
+Aim for up to 12 leads. Prefer businesses with an official website.`;
 
-export async function planSearch(
-  history: { role: "user" | "assistant"; content: string }[],
-  userContext: string,
-): Promise<{ reply: string; search: LeadFilters | null }> {
+async function callAI(body: Record<string, unknown>): Promise<string> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new LeadError("config", "AI is not configured.");
   const res = await fetch(AI_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
-    body: JSON.stringify({
-      model: LEAD_MODEL,
-      stream: true,
-      store: false,
-      reasoning: { effort: "low", summary: "auto" },
-      include: ["reasoning.encrypted_content"],
-      instructions: `${SYSTEM}\n\nAbout the user (their agency/services, use to pick sensible roles):\n${userContext}`,
-      input: history.map((m) => ({ role: m.role, content: m.content })),
-    }),
+    body: JSON.stringify({ model: LEAD_MODEL, stream: true, store: false, ...body }),
   });
   if (res.status === 429) throw new LeadError("rate_limit", "The AI is busy. Try again in a moment.");
   if (res.status === 402) throw new LeadError("ai_credits", "AI credits are exhausted for this workspace.");
@@ -136,7 +148,6 @@ export async function planSearch(
     console.error("AI error", res.status, await res.text().catch(() => ""));
     throw new LeadError("ai", "The AI assistant is unavailable right now.");
   }
-  // Consume the SSE stream server-side and collect output text.
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -159,13 +170,93 @@ export async function planSearch(
       }
     }
   }
+  return text;
+}
+
+function parseJson<T>(text: string): T | null {
   const cleaned = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
   try {
     const s = cleaned.indexOf("{");
     const e = cleaned.lastIndexOf("}");
-    const parsed = JSON.parse(cleaned.slice(s, e + 1)) as { reply?: string; search?: LeadFilters | null };
-    return { reply: parsed.reply || "Here's what I found.", search: parsed.search ?? null };
+    if (s < 0 || e < 0) return null;
+    return JSON.parse(cleaned.slice(s, e + 1)) as T;
   } catch {
-    return { reply: cleaned || "Sorry, I couldn't understand that. Could you rephrase?", search: null };
+    return null;
   }
+}
+
+export async function webSearchLeads(filters: LeadFilters): Promise<WebLead[]> {
+  const criteria = [
+    filters.q_organization_keyword_tags?.length && `Industry/keywords: ${filters.q_organization_keyword_tags.join(", ")}`,
+    filters.organization_locations?.length && `Location: ${filters.organization_locations.join(", ")}`,
+    filters.organization_num_employees_ranges?.length && `Company size (employees): ${filters.organization_num_employees_ranges.join(", ")}`,
+    filters.person_titles?.length && `Roles to look for: ${filters.person_titles.join(", ")}`,
+    filters.q_keywords && `Extra keywords: ${filters.q_keywords}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const text = await callAI({
+    instructions: WEB_SYSTEM,
+    tools: [{ type: "web_search" }],
+    input: [{ role: "user", content: `Find businesses matching:\n${criteria || "General B2B prospects"}` }],
+  });
+  const parsed = parseJson<{ leads?: WebLead[] }>(text);
+  const leads = (parsed?.leads ?? []).filter((l) => l.company_name && l.company_name.trim());
+  return leads.slice(0, 12);
+}
+
+// Reveal contact details for a web-sourced lead from its public website.
+export async function webRevealLead(lead: {
+  company_name: string | null;
+  company_website: string | null;
+  company_domain: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+}): Promise<Partial<WebLead> | null> {
+  const target = lead.company_website || (lead.company_domain ? `https://${lead.company_domain}` : null);
+  if (!target && !lead.company_name) return null;
+  const text = await callAI({
+    instructions: `You are Rover's contact researcher. Using web search, find publicly listed contact details for the given business. Only return details you actually found on public pages (the business website, public directories). Never guess or construct email addresses. Return ONLY valid JSON: {"email": string|null, "first_name": string|null, "last_name": string|null, "title": string|null, "linkedin_url": string|null, "city": string|null, "country": string|null, "industry": string|null}`,
+    tools: [{ type: "web_search" }],
+    input: [
+      {
+        role: "user",
+        content: `Business: ${lead.company_name ?? "unknown"}\nWebsite: ${target ?? "unknown"}\nKnown contact: ${[lead.first_name, lead.last_name].filter(Boolean).join(" ") || "unknown"}`,
+      },
+    ],
+  });
+  return parseJson<Partial<WebLead>>(text);
+}
+
+const SYSTEM = `You are Rover's lead-finding assistant for agencies and freelancers. You talk with the user like a helpful sales researcher and turn their needs into a B2B people search in the Apollo database.
+
+Understand: target industry/keywords, company size, geography, and the decision-maker roles to contact. Ask at most one short clarifying question when something essential is missing (usually industry OR geography). If the user gives enough to search, search immediately. Sensible defaults: owners, founders, CEOs, marketing heads for small businesses.
+
+Return ONLY valid JSON:
+{
+  "reply": "short, friendly message to the user in markdown (1-3 sentences). If searching, summarise the criteria you used.",
+  "search": null | {
+    "person_titles": string[],            // e.g. ["owner","founder","marketing manager"]
+    "person_seniorities": string[],       // subset of: owner, founder, c_suite, partner, vp, head, director, manager
+    "organization_locations": string[],   // e.g. ["London, United Kingdom","Texas, US"]
+    "organization_num_employees_ranges": string[], // Apollo format "min,max" e.g. ["1,10","11,50"]
+    "q_organization_keyword_tags": string[], // industry keywords e.g. ["dentist","dental clinic"]
+    "q_keywords": string                    // optional extra keywords, or ""
+  }
+}
+When refining ("more", "only in Berlin", "bigger companies"), rebuild the full search from the whole conversation. Never invent leads yourself; the database returns them.`;
+
+export async function planSearch(
+  history: { role: "user" | "assistant"; content: string }[],
+  userContext: string,
+): Promise<{ reply: string; search: LeadFilters | null }> {
+  const text = await callAI({
+    reasoning: { effort: "low", summary: "auto" },
+    include: ["reasoning.encrypted_content"],
+    instructions: `${SYSTEM}\n\nAbout the user (their agency/services, use to pick sensible roles):\n${userContext}`,
+    input: history.map((m) => ({ role: m.role, content: m.content })),
+  });
+  const parsed = parseJson<{ reply?: string; search?: LeadFilters | null }>(text);
+  if (parsed) return { reply: parsed.reply || "Here's what I found.", search: parsed.search ?? null };
+  return { reply: text.trim() || "Sorry, I couldn't understand that. Could you rephrase?", search: null };
 }
