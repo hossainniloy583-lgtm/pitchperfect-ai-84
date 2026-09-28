@@ -3,7 +3,7 @@ const APOLLO = "https://connector-gateway.lovable.dev/apollo";
 const AI_URL = "https://ai.gateway.lovable.dev/v1/responses";
 export const LEAD_MODEL = "openai/gpt-6-astra";
 
-export const LEAD_LIMITS: Record<string, number> = { Free: 10, Starter: 100, Pro: 400, Agency: 1500 };
+export const LEAD_LIMITS: Record<string, number> = { Free: 50, Starter: 200, Pro: 400, Agency: 5000 };
 
 export class LeadError extends Error {
   code: string;

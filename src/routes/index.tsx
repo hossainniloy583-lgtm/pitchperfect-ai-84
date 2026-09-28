@@ -49,7 +49,7 @@ function Landing() {
                 <Button asChild size="lg" className="h-12 px-6"><Link to="/signup">Start finding leads <ArrowRight className="size-4" /></Link></Button>
                 <Button asChild size="lg" variant="outline" className="h-12 px-6"><a href="#how-it-works">See how it works <ChevronRight className="size-4" /></a></Button>
               </div>
-              <p className="mt-4 text-xs text-muted-foreground">Start free · 3 prospect analyses · No credit card required</p>
+              <p className="mt-4 text-xs text-muted-foreground">Start free · 10 prospect analyses · No credit card required</p>
             </div>
             <div className="float-slow mt-12 sm:mt-16" data-reveal><div className="glow-frame"><LandingDemo /></div></div>
           </div>

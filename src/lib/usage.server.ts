@@ -1,5 +1,5 @@
-const PLAN_LIMITS: Record<string, number> = { Free: 3, Starter: 30, Pro: 150, Agency: 500 };
-const LEAD_LIMITS: Record<string, number> = { Free: 10, Starter: 100, Pro: 400, Agency: 1500 };
+const PLAN_LIMITS: Record<string, number> = { Free: 10, Starter: 100, Pro: 250, Agency: 2000 };
+const LEAD_LIMITS: Record<string, number> = { Free: 50, Starter: 200, Pro: 400, Agency: 5000 };
 
 export async function ensureUsage(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -11,7 +11,7 @@ export async function ensureUsage(userId: string) {
     .eq("user_id", userId)
     .maybeSingle();
   const limit = PLAN_LIMITS[sub?.plan ?? "Free"] ?? 3;
-  const leadLimit = LEAD_LIMITS[sub?.plan ?? "Free"] ?? 10;
+  const leadLimit = LEAD_LIMITS[sub?.plan ?? "Free"] ?? 50;
 
   const { data: existing } = await supabaseAdmin
     .from("usage_periods")

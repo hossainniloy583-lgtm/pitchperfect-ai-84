@@ -9,12 +9,12 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Rover pricing: start free with 3 prospect analyses, then scale to 30, 150 or 500 AI audits every month.",
+          "Rover pricing: start free with 10 prospect analyses, then scale to 100, 250 or 2,000 AI audits every month.",
       },
       { property: "og:title", content: "Pricing — Rover" },
       {
         property: "og:description",
-        content: "Start free with 3 prospect analyses. Plans from $12/month.",
+        content: "Start free with 10 prospect analyses. Plans from $12/month.",
       },
     ],
   }),
