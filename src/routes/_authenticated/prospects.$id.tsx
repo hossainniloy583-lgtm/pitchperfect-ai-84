@@ -660,15 +660,23 @@ function OutreachPanel({
   onChanged,
   plan,
   outreachUsed,
+  onSent,
+  onFollowUp,
+  contactEmail,
 }: {
   prospectId: string;
   messages: { id: string; channel: string; content: string }[];
   onChanged: () => Promise<void>;
   plan: string;
   outreachUsed: number;
+  onSent: (channel: string) => Promise<void>;
+  onFollowUp: (dueAt: string) => Promise<void>;
+  contactEmail: string | null;
 }) {
   const outreachLimit = OUTREACH_LIMITS[plan];
   const [busy, setBusy] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [followDate, setFollowDate] = useState("");
 
   async function regen(channel: string, adjustment?: string) {
     setBusy(channel);
@@ -679,6 +687,7 @@ function OutreachPanel({
           : { prospect_id: prospectId, channel },
       });
       await onChanged();
+       setDrafts((old) => { const next = { ...old }; delete next[channel]; return next; });
       toast.success("Message updated");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
@@ -698,9 +707,9 @@ function OutreachPanel({
 
   return (
     <section className="surface mt-5 p-6">
-      <h2 className="text-base font-semibold">Ready-to-send outreach</h2>
+      <h2 className="text-base font-semibold">Outreach composer</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Written from this report. Review before sending.
+         Review and edit before contacting anyone. Rover does not send messages for you.
         {outreachLimit != null && (
           <span className="ml-1">
             · {Math.max(outreachLimit - outreachUsed, 0)} of {outreachLimit} rewrites left this month
@@ -736,21 +745,23 @@ function OutreachPanel({
           }
           return (
             <TabsContent key={c.key} value={c.key} className="pt-5">
-              <pre className="rounded-lg border border-border bg-secondary/50 p-4 font-sans text-sm whitespace-pre-wrap">
-                {message?.content ?? "No message for this channel yet."}
-              </pre>
+               <div className="mb-3 text-xs text-muted-foreground">Recipient: {contactEmail ?? "No email on record — verify in Discover"}</div>
+               <Textarea aria-label={`${c.label} message`} className="min-h-48 font-sans text-sm" value={drafts[c.key] ?? message?.content ?? ""} onChange={(e) => setDrafts((old) => ({ ...old, [c.key]: e.target.value }))} placeholder="Generate a message for this channel" />
+               {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the latest prospect report. Review observed and inferred findings in the Research tab before sending.</details>}
               <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+                 <Button size="sm" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] ?? message?.content ?? "" } }); await onChanged(); toast.success("Draft saved"); } catch { toast.error("Could not save draft"); } }}>Save draft</Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!message}
+                   disabled={!((drafts[c.key] ?? message?.content ?? "").trim())}
                   onClick={async () => {
-                    await navigator.clipboard.writeText(message?.content ?? "");
+                     await navigator.clipboard.writeText(drafts[c.key] ?? message?.content ?? "");
                     toast.success("Copied to clipboard");
                   }}
                 >
                   <Copy className="size-3.5" /> Copy
                 </Button>
+                 <Button size="sm" variant="outline" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={() => onSent(c.key)}><CheckCircle2 className="size-3.5" /> Mark as sent</Button>
                 <Button size="sm" variant="outline" disabled={busy === c.key} onClick={() => regen(c.key)}>
                   <RefreshCw className="size-3.5" /> {busy === c.key ? "Writing…" : "Regenerate"}
                 </Button>
@@ -764,10 +775,20 @@ function OutreachPanel({
                   More casual
                 </Button>
               </div>
+               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4 print:hidden"><label className="text-xs text-muted-foreground" htmlFor={`follow-${c.key}`}>Follow-up date</label><input id={`follow-${c.key}`} type="date" min={new Date().toISOString().slice(0, 10)} value={followDate} onChange={(e) => setFollowDate(e.target.value)} className="rounded border border-input bg-background px-2 py-1 text-sm" /><Button size="sm" variant="outline" disabled={!followDate} onClick={async () => { await onFollowUp(followDate); setFollowDate(""); }}>Schedule reminder</Button></div>
             </TabsContent>
           );
         })}
       </Tabs>
     </section>
   );
+}
+
+function EvidenceBadge({ type }: { type: string }) {
+  const status = ["observed", "inferred", "unknown"].includes(type?.toLowerCase()) ? type.toLowerCase() : "unknown";
+  return <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${status === "observed" ? "border-success/30 bg-success/10 text-success" : status === "inferred" ? "border-warning/30 bg-warning/10 text-warning" : "border-border bg-secondary text-muted-foreground"}`}>{status}</span>;
+}
+
+function SummaryItem({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return <div className="border-l-2 border-primary bg-secondary/40 p-4"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-2 text-sm font-semibold leading-snug">{value}</p><p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground" title={detail}>{detail}</p></div>;
 }
