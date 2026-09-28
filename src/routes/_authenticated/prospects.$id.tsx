@@ -13,6 +13,11 @@ import {
   Star,
   Lock,
   Trash2,
+  Mail,
+  Linkedin,
+  Clock3,
+  ShieldCheck,
+  CheckCircle2,
 } from "lucide-react";
 import { Locked, usePlan } from "@/components/plan-gate";
 import { toggleStar } from "@/lib/agency.functions";
@@ -29,7 +34,9 @@ import {
   getProspect,
   updateProspect,
 } from "@/lib/prospects.functions";
-import { analyzeProspect, regenerateOutreach } from "@/lib/analysis.functions";
+import { analyzeProspect, regenerateOutreach, saveOutreach } from "@/lib/analysis.functions";
+import { listProspectWorkflow, recordProspectActivity } from "@/lib/workflow.functions";
+import { nextAction } from "@/lib/next-action";
 import { CHANNELS, STATUSES, type AnalysisReport } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -75,17 +82,19 @@ function ProspectDetail() {
   const { data: me } = useMyContext();
   const [analyzing, setAnalyzing] = useState(false);
   const [note, setNote] = useState("");
+  const [tab, setTab] = useState("overview");
 
   const { data, isLoading } = useQuery({
     queryKey: ["prospect", id],
     queryFn: () => getProspect({ data: { id } }),
   });
+  const { data: workflow } = useQuery({ queryKey: ["workflow", id], queryFn: () => listProspectWorkflow({ data: { prospectId: id } }) });
 
   const prospect = data?.prospect;
   const analysis = data?.analyses?.[0];
   const report = analysis?.analysis_json as AnalysisReport | undefined;
   const { can, plan } = usePlan();
-  const remaining = Math.max((me?.usage?.analysis_limit ?? 3) - (me?.usage?.analyses_used ?? 0), 0);
+  const remaining = Math.max((me?.usage?.analysis_limit ?? 10) - (me?.usage?.analyses_used ?? 0), 0);
 
   async function refresh() {
     await Promise.all([
@@ -93,6 +102,8 @@ function ProspectDetail() {
       queryClient.invalidateQueries({ queryKey: ["prospects"] }),
       queryClient.invalidateQueries({ queryKey: ["outreach"] }),
       queryClient.invalidateQueries({ queryKey: ["me"] }),
+      queryClient.invalidateQueries({ queryKey: ["workflow", id] }),
+      queryClient.invalidateQueries({ queryKey: ["action-center"] }),
     ]);
   }
 
@@ -115,6 +126,13 @@ function ProspectDetail() {
     onSuccess: refresh,
     onError: () => toast.error("We couldn't update the status"),
   });
+  async function logActivity(kind: "sent" | "reply" | "meeting" | "follow_up", channel?: string, dueAt?: string) {
+    try {
+      await recordProspectActivity({ data: { prospectId: id, kind, channel, dueAt: dueAt ? new Date(dueAt).toISOString() : null } });
+      await refresh();
+      toast.success(kind === "sent" ? "Marked as sent" : "Activity saved");
+    } catch { toast.error("Could not save activity"); }
+  }
 
   if (isLoading || !prospect) {
     return (
@@ -129,7 +147,7 @@ function ProspectDetail() {
 
   return (
     <AppShell
-      title={prospect.business_name}
+      title="Prospect workspace"
       subtitle={[prospect.industry, prospect.city, prospect.country].filter(Boolean).join(" · ")}
       actions={
         <>
@@ -244,7 +262,7 @@ function ProspectDetail() {
         </Link>
       </Button>
 
-      <section className="surface p-6">
+       <section className="border-b border-border pb-5">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -263,26 +281,15 @@ function ProspectDetail() {
                 <ExternalLink className="size-3" aria-hidden />
               </a>
             )}
-            {report && (
-              <p className="mt-4 max-w-xl text-sm text-muted-foreground">{report.business_summary}</p>
-            )}
+             <p className="mt-2 text-sm text-muted-foreground">{[prospect.industry, prospect.city, prospect.country].filter(Boolean).join(" · ")}</p>
+             {workflow?.lead && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+               <span className="font-medium">{[workflow.lead.first_name, workflow.lead.last_name].filter(Boolean).join(" ") || "Contact name unavailable"}</span>
+               <span className="text-muted-foreground">{workflow.lead.title || "Role unavailable"}</span>
+               {workflow.lead.linkedin_url && <a className="inline-flex items-center gap-1 text-primary hover:underline" href={workflow.lead.linkedin_url} target="_blank" rel="noreferrer"><Linkedin className="size-3.5" /> LinkedIn</a>}
+             </div>}
           </div>
 
           <div className="flex items-center gap-6">
-            {prospect.opportunity_score != null && (
-              <div className="text-center">
-                <p className="text-5xl font-bold tracking-tight tabular-nums">
-                  {prospect.opportunity_score}
-                  <span className="text-xl text-muted-foreground">/100</span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">Opportunity score</p>
-                {prospect.confidence_score != null && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Confidence {prospect.confidence_score}%
-                  </p>
-                )}
-              </div>
-            )}
             <div className="print:hidden">
               <label className="mb-1.5 block text-xs text-muted-foreground" htmlFor="status">
                 Status
@@ -307,6 +314,31 @@ function ProspectDetail() {
         </div>
       </section>
 
+       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+         <SummaryItem label="Opportunity" value={prospect.opportunity_score == null ? "Not analyzed" : `${prospect.opportunity_score} / 100 · ${prospect.priority ?? "Opportunity"}`} detail={report?.score_explanation || "Analyze to see why this company may be a fit."} />
+         <SummaryItem label="Recommended service" value={prospect.recommended_service || "Not determined"} detail={report?.recommended_services?.[0]?.why || "Based on your services and available evidence."} />
+         <SummaryItem label="Contact quality" value={workflow?.lead?.email ? workflow.lead.email_status === "verified" && !/^(info|hello|contact|sales|support)@/i.test(workflow.lead.email) ? "Verified direct email" : /^(info|hello|contact|sales|support)@/i.test(workflow.lead.email) ? "Generic company email" : "Public email · unverified" : "No email available"} detail={workflow?.lead?.email ? `${workflow.lead.email} · ${workflow.lead.source === "web" ? "Public web" : "Apollo"}${workflow.lead.email_status === "verified" ? " · Provider verified" : " · Verification not confirmed"}` : "Reveal or verify a contact in Discover."} />
+         <SummaryItem label="Next action" value={nextAction(prospect, workflow?.activities ?? [])} detail={workflow?.activities?.find((a) => a.kind === "follow_up" && a.due_at)?.due_at ? `Follow-up ${format(new Date(workflow.activities.find((a) => a.kind === "follow_up" && a.due_at)?.due_at ?? ""), "d MMM yyyy")}` : "Keep this relationship moving."} />
+       </div>
+
+       <Tabs value={tab} onValueChange={setTab} className="mt-6">
+         <TabsList className="w-full justify-start overflow-x-auto print:hidden">
+           <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="research">Research</TabsTrigger><TabsTrigger value="outreach">Outreach</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger>
+         </TabsList>
+         <TabsContent value="overview" className="mt-0">
+           {report && <section className="mt-5 border-b border-border pb-5">
+             <h2 className="text-base font-semibold">Why this prospect matters</h2>
+             <p className="mt-2 text-sm text-muted-foreground">{report.business_summary}</p>
+             <ul className="mt-4 grid gap-2 md:grid-cols-2">
+               {report.observations.slice(0, 5).map((o, i) => <li key={i} className="flex items-start gap-2 border-l-2 border-border py-1 pl-3 text-sm"><EvidenceBadge type={o.type} /><span>{o.text}{o.evidence && <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence} · {o.confidence || "Confidence unavailable"} · Checked {analysis ? format(new Date(analysis.created_at), "d MMM yyyy") : "unknown"}{prospect.website && analysis?.website_fetched && <a href={prospect.website} target="_blank" rel="noreferrer" className="ml-1 underline">Source</a>}</details>}</span></li>)}
+             </ul>
+           </section>}
+           {!report && <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
+           {report && <section className="mt-5"><h2 className="mb-3 font-semibold">Key opportunities</h2><div className="grid gap-3 md:grid-cols-3">{report.top_opportunities.slice(0, 3).map((o, i) => <div key={i} className="border border-border p-4"><EvidenceBadge type={o.evidence && analysis?.website_fetched ? "observed" : "inferred"} /><h3 className="mt-2 font-semibold">{o.title}</h3><p className="mt-1 text-sm text-muted-foreground">{o.description}</p>{o.evidence && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence}</details>}</div>)}</div></section>}
+           {report && <div className="mt-5 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("outreach")}><Mail className="size-4" /> Review outreach</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div>}
+         </TabsContent>
+         <TabsContent value="research" className="mt-0">
+
       {!report ? (
         <div className="surface mt-5 flex flex-col items-center gap-3 px-6 py-14 text-center">
           <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground">
@@ -323,6 +355,8 @@ function ProspectDetail() {
       ) : (
         <ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} />
       )}
+         </TabsContent>
+         <TabsContent value="outreach" className="mt-0">
 
       {report && (
         <OutreachPanel
@@ -331,8 +365,23 @@ function ProspectDetail() {
           onChanged={refresh}
           plan={plan}
           outreachUsed={(me?.usage as { outreach_used?: number } | undefined)?.outreach_used ?? 0}
+           onSent={(channel) => logActivity("sent", channel)}
+           onFollowUp={(dueAt) => logActivity("follow_up", undefined, dueAt)}
+           contactEmail={workflow?.lead?.email ?? null}
         />
       )}
+         {!report && <p className="mt-5 text-sm text-muted-foreground">Analyze this prospect before composing an evidence-backed message.</p>}
+         </TabsContent>
+         <TabsContent value="activity" className="mt-0">
+           <section className="mt-5 border-b border-border pb-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Relationship timeline</h2><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => logActivity("reply")}>Log reply</Button><Button variant="outline" size="sm" onClick={() => logActivity("meeting")}>Log meeting</Button></div></div>
+             <ul className="mt-4 space-y-3 text-sm">{[
+               ...(workflow?.activities ?? []).map((a) => ({ id: a.id, date: a.created_at, label: a.kind === "sent" ? `${a.channel || "Message"} marked as sent` : a.kind === "follow_up" ? `Follow-up scheduled${a.due_at ? ` · ${format(new Date(a.due_at), "d MMM yyyy")}` : ""}` : a.kind === "reply" ? "Reply received" : a.kind === "meeting" ? "Meeting booked" : "Stage updated" })),
+               ...(data?.notes ?? []).map((n) => ({ id: n.id, date: n.created_at, label: `Note: ${n.content}` })),
+               ...(data?.outreach ?? []).map((m) => ({ id: m.id, date: m.created_at, label: `${m.channel} draft generated or edited` })),
+               ...(data?.analyses ?? []).map((a) => ({ id: a.id, date: a.created_at, label: "Website analysis completed" })),
+               { id: prospect.id, date: prospect.created_at, label: "Prospect added" },
+             ].sort((a, b) => b.date.localeCompare(a.date)).map((item) => <li key={item.id} className="flex gap-3"><Clock3 className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="font-medium">{item.label}</span><span className="ml-2 text-xs text-muted-foreground">{formatDistanceToNow(new Date(item.date), { addSuffix: true })}</span></span></li>)}</ul>
+           </section>
 
       <section className="surface mt-5 p-6 print:hidden">
         <h2 className="text-base font-semibold">Your notes</h2>
@@ -364,15 +413,15 @@ function ProspectDetail() {
                 <span className="text-xs text-muted-foreground">
                   {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
                 </span>
-                <button
-                  className="text-xs text-muted-foreground hover:text-destructive"
+                 <Button variant="ghost" size="sm"
+                   className="text-xs text-muted-foreground hover:text-destructive"
                   onClick={async () => {
                     await deleteNote({ data: { id: n.id } });
                     await queryClient.invalidateQueries({ queryKey: ["prospect", id] });
                   }}
                 >
                   Delete
-                </button>
+                 >Delete</Button>
               </div>
             </li>
           ))}
@@ -381,6 +430,8 @@ function ProspectDetail() {
           )}
         </ul>
       </section>
+         </TabsContent>
+       </Tabs>
 
       {analysis && (
         <p className="mt-6 text-center text-xs text-muted-foreground">
