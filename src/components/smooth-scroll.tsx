@@ -55,11 +55,14 @@ export function SmoothScroll() {
       if (el.getBoundingClientRect().top < vh) el.setAttribute("data-shown", "");
       else observer.observe(el);
     });
-    scan();
-    document.documentElement.classList.add("reveal-ready");
     const mo = new MutationObserver(scan);
-    mo.observe(document.body, { childList: true, subtree: true });
-    return () => { observer.disconnect(); mo.disconnect(); };
+    // Wait until hydration has settled so React never sees our attributes as a mismatch
+    const t = window.setTimeout(() => {
+      scan();
+      document.documentElement.classList.add("reveal-ready");
+      mo.observe(document.body, { childList: true, subtree: true });
+    }, 120);
+    return () => { window.clearTimeout(t); observer.disconnect(); mo.disconnect(); };
   }, [pathname]);
 
   return null;
