@@ -7,13 +7,13 @@ export function SmoothScroll() {
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let lenis: { destroy: () => void; scrollTo: (t: Element | number, o?: object) => void } | null = null;
+    let lenis: { destroy: () => void; scrollTo: (t: HTMLElement | number, o?: { offset?: number }) => void } | null = null;
     let cancelled = false;
 
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest?.("a[href^='#']") as HTMLAnchorElement | null;
       if (!a || !lenis) return;
-      const el = document.getElementById(a.hash.slice(1));
+      const el = document.getElementById(decodeURIComponent(a.hash.slice(1)));
       if (!el) return;
       e.preventDefault();
       lenis.scrollTo(el, { offset: -72 });
