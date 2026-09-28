@@ -421,7 +421,7 @@ function ProspectDetail() {
                   }}
                 >
                   Delete
-                 >Delete</Button>
+                 </Button>
               </div>
             </li>
           ))}
