@@ -23,6 +23,7 @@ import {
 import { hasFeature, type Feature } from "@/lib/plans";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyContext } from "@/lib/profile.functions";
+import { getLeadUsage } from "@/lib/leads.functions";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -67,6 +68,7 @@ export function AppShell({
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data } = useMyContext();
+  const { data: leadUsage } = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
 
   useEffect(() => {
     if (data?.profile && data.profile.onboarded === false && pathname !== "/onboarding") {
@@ -83,6 +85,7 @@ export function AppShell({
       collapsed={collapsed}
       pathname={pathname}
       usage={data?.usage}
+      leadUsage={leadUsage}
       plan={data?.plan ?? "Free"}
       name={data?.profile?.full_name || data?.profile?.email || "Account"}
       email={data?.profile?.email ?? ""}
@@ -115,6 +118,7 @@ export function AppShell({
                   collapsed={false}
                   pathname={pathname}
                   usage={data?.usage}
+                  leadUsage={leadUsage}
                   plan={data?.plan ?? "Free"}
                   name={data?.profile?.full_name || data?.profile?.email || "Account"}
                   email={data?.profile?.email ?? ""}
@@ -161,6 +165,7 @@ function SidebarContent({
   collapsed,
   pathname,
   usage,
+  leadUsage,
   plan,
   name,
   email,
@@ -168,6 +173,7 @@ function SidebarContent({
   collapsed: boolean;
   pathname: string;
   usage?: { analyses_used: number; analysis_limit: number } | undefined;
+  leadUsage?: { used: number; limit: number } | undefined;
   plan: string;
   name: string;
   email: string;
@@ -180,7 +186,7 @@ function SidebarContent({
   }
 
   const used = usage?.analyses_used ?? 0;
-  const limit = usage?.analysis_limit ?? 3;
+  const limit = usage?.analysis_limit ?? 10;
 
   return (
     <>
@@ -214,7 +220,8 @@ function SidebarContent({
             </span>
           </div>
           <Progress value={limit ? (used / limit) * 100 : 0} className="mt-2 h-1.5" />
-          <p className="mt-2 text-xs text-muted-foreground">analyses this month</p>
+           <p className="mt-2 text-xs text-muted-foreground">analyses this month · {Math.max(limit - used, 0)} left</p>
+           <p className="mt-1 text-xs text-muted-foreground">Lead reveals: {leadUsage ? `${Math.max(leadUsage.limit - leadUsage.used, 0)} / ${leadUsage.limit} left` : "loading…"}</p>
         </div>
       )}
 
