@@ -383,6 +383,7 @@ export type Database = {
           account_type: string | null
           agency_description: string | null
           agency_name: string | null
+          ai_context: Json
           brand_color: string | null
           brand_logo_url: string | null
           client_size: string | null
@@ -403,6 +404,7 @@ export type Database = {
           account_type?: string | null
           agency_description?: string | null
           agency_name?: string | null
+          ai_context?: Json
           brand_color?: string | null
           brand_logo_url?: string | null
           client_size?: string | null
@@ -423,6 +425,7 @@ export type Database = {
           account_type?: string | null
           agency_description?: string | null
           agency_name?: string | null
+          ai_context?: Json
           brand_color?: string | null
           brand_logo_url?: string | null
           client_size?: string | null
@@ -696,20 +699,35 @@ export type Database = {
       user_services: {
         Row: {
           created_at: string
+          description: string | null
           id: string
+          ideal_customer: string | null
+          problems_solved: string | null
+          proof: string | null
           service_name: string
+          typical_pricing: string | null
           user_id: string
         }
         Insert: {
           created_at?: string
+          description?: string | null
           id?: string
+          ideal_customer?: string | null
+          problems_solved?: string | null
+          proof?: string | null
           service_name: string
+          typical_pricing?: string | null
           user_id: string
         }
         Update: {
           created_at?: string
+          description?: string | null
           id?: string
+          ideal_customer?: string | null
+          problems_solved?: string | null
+          proof?: string | null
           service_name?: string
+          typical_pricing?: string | null
           user_id?: string
         }
         Relationships: []
