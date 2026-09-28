@@ -47,12 +47,12 @@ export function SmoothScroll() {
     const vh = window.innerHeight;
     const observer = new IntersectionObserver(
       (entries) => entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add("is-visible"); observer.unobserve(e.target); }
+        if (e.isIntersecting) { e.target.setAttribute("data-shown", ""); observer.unobserve(e.target); }
       }),
       { threshold: 0.05, rootMargin: "0px 0px -24px 0px" },
     );
-    const scan = () => document.querySelectorAll("[data-reveal]:not(.is-visible)").forEach((el) => {
-      if (el.getBoundingClientRect().top < vh) el.classList.add("is-visible");
+    const scan = () => document.querySelectorAll("[data-reveal]:not([data-shown])").forEach((el) => {
+      if (el.getBoundingClientRect().top < vh) el.setAttribute("data-shown", "");
       else observer.observe(el);
     });
     scan();
