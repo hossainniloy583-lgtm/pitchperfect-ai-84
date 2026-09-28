@@ -250,57 +250,13 @@ export async function planSearch(
   history: { role: "user" | "assistant"; content: string }[],
   userContext: string,
 ): Promise<{ reply: string; search: LeadFilters | null }> {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new LeadError("config", "AI is not configured.");
-  const res = await fetch(AI_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
-    body: JSON.stringify({
-      model: LEAD_MODEL,
-      stream: true,
-      store: false,
-      reasoning: { effort: "low", summary: "auto" },
-      include: ["reasoning.encrypted_content"],
-      instructions: `${SYSTEM}\n\nAbout the user (their agency/services, use to pick sensible roles):\n${userContext}`,
-      input: history.map((m) => ({ role: m.role, content: m.content })),
-    }),
+  const text = await callAI({
+    reasoning: { effort: "low", summary: "auto" },
+    include: ["reasoning.encrypted_content"],
+    instructions: `${SYSTEM}\n\nAbout the user (their agency/services, use to pick sensible roles):\n${userContext}`,
+    input: history.map((m) => ({ role: m.role, content: m.content })),
   });
-  if (res.status === 429) throw new LeadError("rate_limit", "The AI is busy. Try again in a moment.");
-  if (res.status === 402) throw new LeadError("ai_credits", "AI credits are exhausted for this workspace.");
-  if (!res.ok || !res.body) {
-    console.error("AI error", res.status, await res.text().catch(() => ""));
-    throw new LeadError("ai", "The AI assistant is unavailable right now.");
-  }
-  // Consume the SSE stream server-side and collect output text.
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() ?? "";
-    for (const line of lines) {
-      if (!line.startsWith("data:")) continue;
-      const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
-      try {
-        const ev = JSON.parse(payload) as { type?: string; delta?: string };
-        if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
-      } catch {
-        /* ignore */
-      }
-    }
-  }
-  const cleaned = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  try {
-    const s = cleaned.indexOf("{");
-    const e = cleaned.lastIndexOf("}");
-    const parsed = JSON.parse(cleaned.slice(s, e + 1)) as { reply?: string; search?: LeadFilters | null };
-    return { reply: parsed.reply || "Here's what I found.", search: parsed.search ?? null };
-  } catch {
-    return { reply: cleaned || "Sorry, I couldn't understand that. Could you rephrase?", search: null };
-  }
+  const parsed = parseJson<{ reply?: string; search?: LeadFilters | null }>(text);
+  if (parsed) return { reply: parsed.reply || "Here's what I found.", search: parsed.search ?? null };
+  return { reply: text.trim() || "Sorry, I couldn't understand that. Could you rephrase?", search: null };
 }
