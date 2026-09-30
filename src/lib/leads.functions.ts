@@ -30,6 +30,8 @@ export const deleteLeadChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     await context.supabase.from("lead_chats").delete().eq("id", data.id);
     return { ok: true };
   });

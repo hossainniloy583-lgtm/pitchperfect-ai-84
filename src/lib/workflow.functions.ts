@@ -23,6 +23,8 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
     channel: z.string().max(40).optional(), detail: z.string().max(1000).optional(), dueAt: z.string().datetime().nullable().optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const { data: prospect } = await context.supabase.from("prospects").select("id,status").eq("id", data.prospectId).eq("user_id", context.userId).maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
     const { error } = await context.supabase.from("prospect_activities").insert({
