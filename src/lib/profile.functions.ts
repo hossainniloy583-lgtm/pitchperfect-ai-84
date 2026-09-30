@@ -40,6 +40,8 @@ export const saveOnboarding = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "write");
 
     if (data.skipped) {
       const { error } = await supabase
@@ -87,6 +89,8 @@ export const updateProfile = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const allowed = [
       "full_name",
       "agency_name",

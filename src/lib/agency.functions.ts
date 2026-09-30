@@ -112,6 +112,8 @@ export const saveTask = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const admin = await agencyGuard(context.supabase as never, context.userId);
     const patch: Record<string, unknown> = {};
     if (data.title !== undefined) patch["title"] = data.title.trim().slice(0, 300);
