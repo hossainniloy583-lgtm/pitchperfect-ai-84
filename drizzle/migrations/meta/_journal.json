@@ -43,6 +43,13 @@
       "when": 1790582450373,
       "tag": "0005_contact_messages_validated_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790755368177,
+      "tag": "0006_rate_limits",
+      "breakpoints": true
     }
   ]
 }

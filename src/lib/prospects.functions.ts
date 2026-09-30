@@ -96,6 +96,9 @@ export const createProspect = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "heavy_write");
+
     const { data: row, error } = await context.supabase
       .from("prospects")
       .insert({
@@ -122,6 +125,9 @@ export const updateProspect = createServerFn({ method: "POST" })
     (input: { id: string; patch: Record<string, string | null> }) => input,
   )
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
+
     const allowed = [
       "business_name",
       "industry",
@@ -156,6 +162,9 @@ export const deleteProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
+
     const { error } = await context.supabase
       .from("prospects")
       .delete()
@@ -169,7 +178,10 @@ export const addNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { prospect_id: string; content: string }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     if (!data.content.trim()) throw new Error("Note cannot be empty.");
+
     const { data: row, error } = await context.supabase
       .from("prospect_notes")
       .insert({
@@ -187,6 +199,9 @@ export const deleteNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
+
     const { error } = await context.supabase
       .from("prospect_notes")
       .delete()

@@ -38,6 +38,13 @@ export const submitEnquiry = createServerFn({ method: "POST" })
     // Honeypot filled — silently drop without erroring to the sender.
     if (data.website) return { ok: true };
 
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { enforceRateLimit, clientIp } = await import("./rate-limit.server");
+    const ip = clientIp(getRequest());
+    const tooMany = "You've sent several messages recently. Please wait a little before sending another.";
+    await enforceRateLimit(`ip:${ip}`, "contact_ip", tooMany);
+    await enforceRateLimit(`email:${data.email.toLowerCase()}`, "contact", tooMany);
+
     const { url, key } = backendConfig();
     const res = await fetch(`${url}/rest/v1/contact_messages`, {
       method: "POST",

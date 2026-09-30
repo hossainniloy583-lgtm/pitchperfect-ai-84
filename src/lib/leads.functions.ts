@@ -30,6 +30,8 @@ export const deleteLeadChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     await context.supabase.from("lead_chats").delete().eq("id", data.id);
     return { ok: true };
   });
@@ -49,6 +51,9 @@ export const sendLeadMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "lead_search", "You're searching very quickly. Please wait a moment and try again.");
+
     const { planSearch, apolloSearch, webSearchLeads, LeadError } = await import("./leads.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -205,6 +210,9 @@ export const revealLead = createServerFn({ method: "POST" })
   .inputValidator((d: { leadId: string }) => z.object({ leadId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "lead_reveal", "You're revealing contacts very quickly. Please wait a moment and try again.");
+
     const { data: lead } = await supabase.from("leads").select("*").eq("id", data.leadId).maybeSingle();
     if (!lead) throw new Error("Lead not found");
     if (lead.revealed) return { ok: true as const, lead };
@@ -303,6 +311,9 @@ export const leadsToProspects = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "lead_import");
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: leads } = await supabase.from("leads").select("*").in("id", data.leadIds);
     const ids: string[] = [];
