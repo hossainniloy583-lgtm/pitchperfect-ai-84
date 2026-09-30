@@ -7,7 +7,10 @@ export const toggleStar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; starred: boolean }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const { requireFeature } = await import("./entitlements.server");
+
     await requireFeature(context.supabase, context.userId, "star_prospects");
     const { error } = await context.supabase
       .from("prospects")
@@ -49,7 +52,10 @@ export const saveWorkspace = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const admin = await agencyGuard(context.supabase as never, context.userId);
+
     const row = {
       name: data.name.trim().slice(0, 120),
       color: /^#[0-9a-f]{6}$/i.test(data.color ?? "") ? data.color! : "#102d65",
@@ -67,7 +73,10 @@ export const deleteWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const admin = await agencyGuard(context.supabase as never, context.userId);
+
     await admin.from("client_workspaces").delete().eq("id", data.id).eq("user_id", context.userId);
     return { ok: true };
   });
@@ -76,7 +85,10 @@ export const assignProspectWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { prospect_id: string; workspace_id: string | null }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     await agencyGuard(context.supabase as never, context.userId);
+
     const { error } = await context.supabase
       .from("prospects")
       .update({ workspace_id: data.workspace_id })
@@ -123,7 +135,10 @@ export const deleteTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const admin = await agencyGuard(context.supabase as never, context.userId);
+
     await admin.from("agency_tasks").delete().eq("id", data.id).eq("user_id", context.userId);
     return { ok: true };
   });
@@ -132,7 +147,10 @@ export const saveBranding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { brand_color?: string | null; brand_logo_url?: string | null }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     await agencyGuard(context.supabase as never, context.userId);
+
     const color = data.brand_color && /^#[0-9a-f]{6}$/i.test(data.brand_color) ? data.brand_color : null;
     let logo = data.brand_logo_url?.trim() || null;
     if (logo && !/^https:\/\/\S+$/i.test(logo)) throw new Error("Logo link must start with https://");
