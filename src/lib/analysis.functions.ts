@@ -6,6 +6,9 @@ export const analyzeProspect = createServerFn({ method: "POST" })
   .inputValidator((input: { prospect_id: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "analyze", "You're running analyses very quickly. Please wait a moment and try again.");
+
     const { callAi, extractJson, validateReport, ANALYST_SYSTEM_PROMPT, DEFAULT_MODEL, AiError } =
       await import("./ai.server");
     const { fetchSiteSnapshot } = await import("./scrape.server");
@@ -125,6 +128,9 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
   .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "outreach", "You're generating messages very quickly. Please wait a moment and try again.");
+
     const { callAi, AiError } = await import("./ai.server");
     const { OUTREACH_SYSTEM, buildOutreachPrompt, summarizeReport } = await import(
       "./analysis.server"
@@ -217,7 +223,10 @@ export const saveOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { prospect_id: string; channel: string; content: string }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const { getEntitlement } = await import("./entitlements.server");
+
     const { channelAllowed } = await import("./plans");
     const ent = await getEntitlement(context.supabase, context.userId);
     if (!channelAllowed(ent.plan, data.channel)) throw new Error("UPGRADE_REQUIRED:all_channels");
