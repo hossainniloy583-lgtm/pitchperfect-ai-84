@@ -49,6 +49,9 @@ export const sendLeadMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "lead_search", "You're searching very quickly. Please wait a moment and try again.");
+
     const { planSearch, apolloSearch, webSearchLeads, LeadError } = await import("./leads.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
