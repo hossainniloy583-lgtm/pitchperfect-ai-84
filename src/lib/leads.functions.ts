@@ -208,6 +208,9 @@ export const revealLead = createServerFn({ method: "POST" })
   .inputValidator((d: { leadId: string }) => z.object({ leadId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "lead_reveal", "You're revealing contacts very quickly. Please wait a moment and try again.");
+
     const { data: lead } = await supabase.from("leads").select("*").eq("id", data.leadId).maybeSingle();
     if (!lead) throw new Error("Lead not found");
     if (lead.revealed) return { ok: true as const, lead };
@@ -306,6 +309,9 @@ export const leadsToProspects = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "lead_import");
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: leads } = await supabase.from("leads").select("*").in("id", data.leadIds);
     const ids: string[] = [];
