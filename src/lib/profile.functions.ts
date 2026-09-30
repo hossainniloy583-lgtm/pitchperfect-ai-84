@@ -120,6 +120,8 @@ export const updateServices = createServerFn({ method: "POST" })
   .inputValidator((input: { services: string[] }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "write");
     await supabase.from("user_services").delete().eq("user_id", userId);
     if (data.services.length) {
       const { error } = await supabase
@@ -134,6 +136,8 @@ export const saveAgencyContext = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { context: Record<string, string>; services: { service_name: string; description: string; ideal_customer: string; problems_solved: string; typical_pricing: string; proof: string }[] }) => input)
   .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
     const allowed = ["industries", "company_sizes", "locations", "business_types", "target_roles", "revenue_range", "technology_signals", "excluded_industries", "differentiators", "value_proposition", "offers", "guarantees", "case_studies", "proof_points", "client_results", "preferred_cta", "formality", "aggressiveness", "personalization", "words_to_avoid", "phrases_to_avoid", "example_messages"];
     const clean = Object.fromEntries(allowed.map((key) => [key, String(data.context[key] ?? "").slice(0, 2000)]));
     const { error: profileError } = await context.supabase.from("profiles").update({ ai_context: clean }).eq("id", context.userId);
