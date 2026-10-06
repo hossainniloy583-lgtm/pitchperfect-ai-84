@@ -8,6 +8,14 @@ const motes = Array.from({ length: 34 }, (_, i) => ({
   duration: 9 + ((i * 3) % 8),
 }));
 
+const stars = Array.from({ length: 60 }, (_, i) => ({
+  left: (i * 53.1) % 100,
+  top: (i * 29.9) % 100,
+  size: 1 + ((i * 5) % 3),
+  delay: (i * 0.41) % 6,
+  duration: 2.5 + ((i * 7) % 5),
+}));
+
 /** Fixed dreamlike backdrop: drifting aurora clouds, light motes, soft grain; follows the cursor gently. */
 export function EtherealBackdrop() {
   const ref = useRef<HTMLDivElement>(null);
@@ -31,6 +39,10 @@ export function EtherealBackdrop() {
 
   return (
     <div ref={ref} className="ethereal" aria-hidden>
+      <div className="ethereal-grid" />
+      {stars.map((s, i) => (
+        <span key={`s${i}`} className="ethereal-star" style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.duration}s` }} />
+      ))}
       <div className="ethereal-orb ethereal-orb-a" />
       <div className="ethereal-orb ethereal-orb-b" />
       <div className="ethereal-orb ethereal-orb-c" />
