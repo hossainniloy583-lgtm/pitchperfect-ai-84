@@ -317,10 +317,14 @@ html.lenis-on body { overscroll-behavior: none; }
   --ether-mote: oklch(0.88 0.06 250);
   background: oklch(0.14 0.02 265);
 }
-.landing-page .bg-card, .landing-page .bg-background, .landing-page .bg-secondary { backdrop-filter: blur(18px) saturate(1.2); }
+.landing-page .bg-card, .landing-page .bg-background, .landing-page .bg-secondary { backdrop-filter: blur(10px); }
+.landing-page main > section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+.landing-page main > section:first-child { content-visibility: visible; }
 .landing-page .bg-background { background-color: color-mix(in oklab, var(--background) 70%, transparent); }
 
-.ethereal { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.ethereal { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict; transform: translateZ(0); }
+.ethereal-star, .ethereal-mote { will-change: transform, opacity; contain: layout paint; }
+.ethereal-grid { will-change: transform, background-position; }
 .ethereal-orb { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: 0.75; will-change: transform; translate: var(--mx, 0) var(--my, 0); transition: translate 1.2s cubic-bezier(.2,.7,.2,1); }
 .ethereal-orb-a { width: 46vw; height: 46vw; left: -10vw; top: -12vw; background: var(--ether-a); animation: drift-a 26s ease-in-out infinite; }
 .ethereal-orb-b { width: 38vw; height: 38vw; right: -8vw; top: 12vh; background: var(--ether-b); animation: drift-b 32s ease-in-out infinite; }
@@ -351,7 +355,7 @@ html.lenis-on body { overscroll-behavior: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-reveal] { transition: opacity 550ms cubic-bezier(.2,.7,.2,1), transform 550ms cubic-bezier(.2,.7,.2,1); }
-  .hero-in { animation: hero-in 600ms cubic-bezier(.2,.7,.2,1) both; }
+  .hero-in { animation: hero-in 380ms cubic-bezier(.2,.7,.2,1) both; }
   .hero-d1 { animation-delay: .05s; } .hero-d2 { animation-delay: .1s; } .hero-d3 { animation-delay: .15s; } .hero-d4 { animation-delay: .2s; }
   .float-slow[data-shown] > * { animation: float-slow 8s ease-in-out 1s infinite; }
   .page-enter { animation: page-enter 280ms ease-out both; }
