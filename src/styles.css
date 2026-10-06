@@ -226,6 +226,35 @@ html {
   .surface:hover { box-shadow: var(--shadow-elevated); }
 }
 
+.ethereal-grid {
+  position: absolute; inset: -60px;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--primary) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--primary) 9%, transparent) 1px, transparent 1px);
+  background-size: 60px 60px;
+  mask-image: radial-gradient(ellipse 75% 60% at 50% 25%, black 15%, transparent 75%);
+  transform: translate3d(calc(var(--mx, 0px) * -0.4), calc(var(--my, 0px) * -0.4), 0);
+}
+.ethereal-star { position: absolute; border-radius: 9999px; background: var(--primary); opacity: 0.25; box-shadow: 0 0 6px color-mix(in oklab, var(--primary) 60%, transparent); }
+.demo-orb { width: 56px; height: 56px; border-radius: 9999px; background: radial-gradient(circle at 35% 35%, color-mix(in oklab, var(--primary) 40%, white), var(--primary)); box-shadow: 0 0 40px color-mix(in oklab, var(--primary) 45%, transparent); }
+.score-ring { border-radius: 9999px; background: conic-gradient(var(--primary) calc(var(--score) * 1%), var(--accent) 0); }
+.score-ring::before { content: ""; position: absolute; inset: 5px; border-radius: 9999px; background: var(--card); }
+.demo-caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: text-bottom; background: var(--primary); }
+.demo-input:focus-within { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 20%, transparent), var(--shadow-elevated); }
+
+@keyframes star-twinkle { 0%, 100% { opacity: 0.1; transform: scale(0.8); } 50% { opacity: 0.6; transform: scale(1.2); } }
+@keyframes grid-drift { from { background-position: 0 0; } to { background-position: 60px 60px; } }
+@keyframes orb-pulse { 0%, 100% { transform: scale(0.9); } 50% { transform: scale(1.1); } }
+@keyframes caret-blink { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ethereal-star { animation: star-twinkle ease-in-out infinite; }
+  .ethereal-grid { animation: grid-drift 14s linear infinite; }
+  .demo-orb { animation: orb-pulse 1.2s ease-in-out infinite; }
+  .demo-caret { animation: caret-blink 0.9s step-end infinite; }
+  .demo-step, .demo-chip, .demo-row { animation: demo-enter 450ms ease both; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
