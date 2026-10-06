@@ -30,7 +30,7 @@ export function EtherealBackdrop() {
         ref.current?.style.setProperty("--my", `${(e.clientY / window.innerHeight - 0.5) * 40}px`);
       });
     };
-    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointermove", onMove, { passive: true });
     return () => {
       window.removeEventListener("pointermove", onMove);
       cancelAnimationFrame(raf);
