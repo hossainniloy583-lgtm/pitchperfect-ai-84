@@ -51,7 +51,10 @@ function Landing() {
               </div>
               <p className="mt-4 text-xs text-muted-foreground">Start free · 10 prospect analyses · No credit card required</p>
             </div>
-            <div className="float-slow mt-12 sm:mt-16" data-reveal><div className="glow-frame"><LandingDemo /></div></div>
+            <div id="demo" className="mt-12 scroll-mt-20 sm:mt-16" data-reveal>
+              <p className="mb-4 text-center text-xs font-bold uppercase text-primary">Try Rover now — type a search or pick an example</p>
+              <div className="glow-frame"><LandingDemo /></div>
+            </div>
           </div>
         </section>
 
