@@ -19,19 +19,27 @@ const stars = Array.from({ length: 60 }, (_, i) => ({
 /** Fixed dreamlike backdrop: drifting aurora clouds, light motes, soft grain; follows the cursor gently. */
 export function EtherealBackdrop() {
   const ref = useRef<HTMLDivElement>(null);
+  const motionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
+    let last = 0;
     const onMove = (e: PointerEvent) => {
-      cancelAnimationFrame(raf);
+      if (e.pointerType !== "mouse" || raf || performance.now() - last < 32) return;
+      const x = (e.clientX / window.innerWidth - 0.5) * 40;
+      const y = (e.clientY / window.innerHeight - 0.5) * 40;
       raf = requestAnimationFrame(() => {
-        ref.current?.style.setProperty("--mx", `${(e.clientX / window.innerWidth - 0.5) * 40}px`);
-        ref.current?.style.setProperty("--my", `${(e.clientY / window.innerHeight - 0.5) * 40}px`);
+        raf = 0;
+        last = performance.now();
+        if (motionRef.current) motionRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
       });
     };
+    const onVisibility = () => ref.current?.classList.toggle("ethereal-paused", document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointermove", onMove);
       cancelAnimationFrame(raf);
     };
@@ -39,6 +47,7 @@ export function EtherealBackdrop() {
 
   return (
     <div ref={ref} className="ethereal" aria-hidden>
+      <div ref={motionRef} className="ethereal-motion">
       <div className="ethereal-grid" />
       {stars.map((s, i) => (
         <span key={`s${i}`} className="ethereal-star" style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.duration}s` }} />
@@ -55,6 +64,7 @@ export function EtherealBackdrop() {
           style={{ left: `${m.left}%`, top: `${m.top}%`, width: m.size, height: m.size, animationDelay: `${m.delay}s`, animationDuration: `${m.duration}s` }}
         />
       ))}
+      </div>
       <div className="ethereal-grain" />
     </div>
   );

@@ -11,7 +11,8 @@ export function SmoothScroll() {
     let cancelled = false;
 
     const onClick = (e: MouseEvent) => {
-      const a = (e.target as HTMLElement).closest?.("a[href^='#']") as HTMLAnchorElement | null;
+      if (!(e.target instanceof Element)) return;
+      const a = e.target.closest("a[href^='#']") as HTMLAnchorElement | null;
       if (!a || !lenis) return;
       const el = document.getElementById(decodeURIComponent(a.hash.slice(1)));
       if (!el) return;
@@ -39,23 +40,26 @@ export function SmoothScroll() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const tracked = new WeakSet<Element>();
     let retry = 0;
-    let scanFrame = 0;
-    let revealFrame = 0;
+    const revealFrames = new Set<number>();
     const observer = new IntersectionObserver(
       (entries) => entries.forEach((e) => {
         if (e.isIntersecting) {
           observer.unobserve(e.target);
           // Give the hidden state a paint before revealing it.
-          revealFrame = requestAnimationFrame(() => {
+          const frame = requestAnimationFrame(() => {
             e.target.setAttribute("data-shown", "");
             e.target.removeAttribute("data-reveal-pending");
+            revealFrames.delete(frame);
           });
+          revealFrames.add(frame);
         }
       }),
       { threshold: 0.01, rootMargin: "0px 0px -40px 0px" },
     );
-    const scan = () => {
-      document.querySelectorAll("[data-reveal]").forEach((el) => {
+    const scan = (root: ParentNode = document) => {
+      const elements = [...root.querySelectorAll("[data-reveal]")];
+      if (root instanceof Element && root.matches("[data-reveal]")) elements.push(root);
+      elements.forEach((el) => {
         if (tracked.has(el)) return;
         // A public page may still be hydrating while its parent effect runs.
         if (!Object.keys(el).some((k) => k.startsWith("__reactFiber"))) {
@@ -71,9 +75,11 @@ export function SmoothScroll() {
         }
       });
     };
-    const mo = new MutationObserver(() => {
-      cancelAnimationFrame(scanFrame);
-      scanFrame = requestAnimationFrame(scan);
+    const mo = new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) {
+        // Streaming text and chat bubbles don't require a full-page layout scan.
+        if (node instanceof Element && (node.matches("[data-reveal]") || node.querySelector("[data-reveal]"))) scan(node);
+      }
     });
     const t = window.setTimeout(() => {
       scan();
@@ -82,8 +88,7 @@ export function SmoothScroll() {
     return () => {
       window.clearTimeout(t);
       window.clearTimeout(retry);
-      cancelAnimationFrame(scanFrame);
-      cancelAnimationFrame(revealFrame);
+      revealFrames.forEach(cancelAnimationFrame);
       observer.disconnect();
       mo.disconnect();
       document.querySelectorAll("[data-reveal-pending]").forEach((el) => el.removeAttribute("data-reveal-pending"));
