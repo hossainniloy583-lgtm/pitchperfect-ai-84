@@ -326,7 +326,12 @@ html.lenis-on body { overscroll-behavior: none; }
 .ethereal-star, .ethereal-mote { will-change: transform, opacity; contain: layout paint; }
 .ethereal-motion { position: absolute; inset: 0; will-change: transform; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
 .ethereal-grid { will-change: transform; }
-.ethereal-orb { position: absolute; border-radius: 9999px; opacity: 0.75; will-change: transform; mask-image: url("./assets/ether-mask.png"); mask-size: 166.67% 166.67%; mask-position: center; mask-repeat: no-repeat; }
+.ethereal-orb { position: absolute; opacity: 0.75; will-change: transform; background: none !important; }
+.ethereal-orb::before { content: ""; position: absolute; inset: -140px; mask-image: url("./assets/ether-mask.png"); mask-size: 100% 100%; mask-repeat: no-repeat; background: var(--orb-color); }
+.ethereal-orb-a { --orb-color: var(--ether-a); }
+.ethereal-orb-b { --orb-color: var(--ether-b); }
+.ethereal-orb-c { --orb-color: var(--ether-c); }
+.ethereal-orb-d { --orb-color: var(--ether-d); }
 .ethereal-orb-a { width: 46vw; height: 46vw; left: -10vw; top: -12vw; background: var(--ether-a); animation: drift-a 26s ease-in-out infinite; }
 .ethereal-orb-b { width: 38vw; height: 38vw; right: -8vw; top: 12vh; background: var(--ether-b); animation: drift-b 32s ease-in-out infinite; }
 .ethereal-orb-c { width: 34vw; height: 34vw; left: 30vw; bottom: -14vw; background: var(--ether-c); animation: drift-c 38s ease-in-out infinite; opacity: .55; }
