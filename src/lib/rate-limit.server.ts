@@ -27,6 +27,8 @@ export const LIMITS = {
   // Public, unauthenticated
   contact: { limit: 3, windowSeconds: 60 * 15 },
   contact_ip: { limit: 10, windowSeconds: 60 * 60 },
+  demo_ip: { limit: 12, windowSeconds: 60 * 60 },
+  demo_global: { limit: 300, windowSeconds: 60 * 60 },
 } satisfies Record<string, LimitRule>;
 
 export type LimitName = keyof typeof LIMITS;
@@ -46,6 +48,7 @@ export async function enforceRateLimit(
   subject: string,
   action: LimitName,
   message?: string,
+  failClosed = false,
 ): Promise<void> {
   const rule = LIMITS[action];
   try {
@@ -58,6 +61,7 @@ export async function enforceRateLimit(
     });
     if (error) {
       console.error("[rate-limit] check failed", action, error.message);
+      if (failClosed) throw new RateLimitError("The demo is temporarily unavailable. Please try again shortly.", 60);
       return;
     }
     const result = data as unknown as { allowed?: boolean; retry_after?: number } | null;
@@ -71,6 +75,7 @@ export async function enforceRateLimit(
   } catch (err) {
     if (err instanceof RateLimitError) throw err;
     console.error("[rate-limit] unavailable", action, err);
+    if (failClosed) throw new RateLimitError("The demo is temporarily unavailable. Please try again shortly.", 60);
   }
 }
 
