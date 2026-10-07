@@ -32,7 +32,8 @@ export function LandingDemo() {
     const content = text.trim();
     if (!content || active.current) return;
     active.current = true;
-    const history: Message[] = [...messages.filter((m) => m.content), { role: "user", content }].slice(-9);
+    const userMessage: Message = { role: "user", content };
+    const history = [...messages.filter((m) => m.content), userMessage].slice(-9);
     setInput(""); setError(""); setBusy(true); follow.current = true;
     setMessages([...history, { role: "assistant", content: "" }]);
     const abort = new AbortController();
