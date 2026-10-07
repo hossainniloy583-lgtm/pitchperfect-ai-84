@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { DEFAULT_MODEL } from "@/lib/ai.server";
 import { clientIp, enforceRateLimit, RateLimitError } from "@/lib/rate-limit.server";
 
 const inputSchema = z.object({
@@ -26,15 +25,22 @@ export const Route = createFileRoute("/api/public/demo")({
       await enforceRateLimit("demo:global", "demo_global", "The demo is busy. Please try again later.", true);
       const key = process.env["LOVABLE_API_KEY"];
       if (!key) return new Response("The demo is temporarily unavailable.", { status: 503 });
-      const upstream = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      const upstream = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: DEFAULT_MODEL, stream: true, max_tokens: 700, messages: [{ role: "system", content: system }, ...input.messages] }),
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]),
+        headers: { "Lovable-API-Key": key, "Content-Type": "application/json", "X-Lovable-AIG-SDK": "fetch" },
+        body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low", summary: "auto" }, include: ["reasoning.encrypted_content"], input: [{ role: "system", content: system }, ...input.messages] }),
+        signal: request.signal,
       });
-      if (!upstream.ok || !upstream.body) return new Response("Rover is temporarily unavailable. Please try again shortly.", { status: upstream.status === 429 ? 429 : 503 });
-      return new Response(upstream.body, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+      if (!upstream.ok || !upstream.body) {
+        const message = upstream.status === 402 ? "The live demo is paused because Rover's AI balance needs a top-up. Please try again later." : "Rover is temporarily unavailable. Please try again shortly.";
+        return new Response(message, { status: upstream.status === 429 ? 429 : 503 });
+      }
+      const headers = new Headers({ "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      const runId = upstream.headers.get("X-Lovable-AIG-Run-ID");
+      if (runId) headers.set("X-Lovable-AIG-Run-ID", runId);
+      return new Response(upstream.body, { headers });
     } catch (error) {
+      if (request.signal.aborted) return new Response(null, { status: 499 });
       if (error instanceof RateLimitError) return new Response(error.message, { status: 429, headers: { "Retry-After": String(error.retryAfter) } });
       return new Response("The connection was interrupted. Please try again.", { status: 503 });
     }

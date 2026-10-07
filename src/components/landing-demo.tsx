@@ -63,9 +63,11 @@ export function LandingDemo() {
           const data = line.slice(5).trim();
           if (data === "[DONE]") { done = true; break; }
           try {
-            const parsed = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
-            output += parsed.choices?.[0]?.delta?.content ?? "";
-          } catch { /* Ignore SSE keepalives and incomplete metadata. */ }
+            const parsed = JSON.parse(data) as { type?: string; delta?: string };
+            if (parsed.type === "response.output_text.delta") output += parsed.delta ?? "";
+            if (parsed.type === "response.failed" || parsed.type === "error") throw new Error("Rover couldn't finish that reply. Please try again.");
+            if (parsed.type === "response.completed") done = true;
+          } catch (err) { if (err instanceof Error && !(err instanceof SyntaxError)) throw err; }
         }
         // Paint batches, not every token, so the rest of the page stays smooth.
         if (!paint) paint = window.setTimeout(() => { paint = 0; render(); }, 80);
@@ -75,7 +77,9 @@ export function LandingDemo() {
       if (!abort.signal.aborted) setError(err instanceof Error ? err.message : "Please try again shortly.");
       if (!output) setInput(content);
     } finally {
-      window.clearTimeout(paint); render(); setBusy(false); active.current = false;
+      window.clearTimeout(paint);
+      if (output) render(); else setMessages(history);
+      setBusy(false); active.current = false;
       if (controller.current === abort) controller.current = null;
     }
   }
