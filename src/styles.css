@@ -243,7 +243,7 @@ html {
 .demo-input:focus-within { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 20%, transparent), var(--shadow-elevated); }
 
 @keyframes star-twinkle { 0%, 100% { opacity: 0.1; transform: scale(0.8); } 50% { opacity: 0.6; transform: scale(1.2); } }
-@keyframes grid-drift { from { background-position: 0 0; } to { background-position: 60px 60px; } }
+@keyframes grid-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(60px, 60px, 0); } }
 @keyframes orb-pulse { 0%, 100% { transform: scale(0.9); } 50% { transform: scale(1.1); } }
 @keyframes caret-blink { 50% { opacity: 0; } }
 
@@ -317,22 +317,31 @@ html.lenis-on body { overscroll-behavior: none; }
   --ether-mote: oklch(0.88 0.06 250);
   background: oklch(0.14 0.02 265);
 }
-.landing-page .bg-card, .landing-page .bg-background, .landing-page .bg-secondary { backdrop-filter: blur(10px); }
+.landing-page .bg-card, .landing-page .bg-background, .landing-page .bg-secondary { backdrop-filter: none; }
 .landing-page main > section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .landing-page main > section:first-child { content-visibility: visible; }
 .landing-page .bg-background { background-color: color-mix(in oklab, var(--background) 70%, transparent); }
 
 .ethereal { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict; transform: translateZ(0); }
 .ethereal-star, .ethereal-mote { will-change: transform, opacity; contain: layout paint; }
-.ethereal-grid { will-change: transform, background-position; }
-.ethereal-orb { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: 0.75; will-change: transform; translate: var(--mx, 0) var(--my, 0); transition: translate 1.2s cubic-bezier(.2,.7,.2,1); }
+.ethereal-motion { position: absolute; inset: 0; will-change: transform; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+.ethereal-grid { will-change: transform; }
+.ethereal-orb { position: absolute; opacity: 0.75; will-change: transform; background: none !important; }
+.ethereal-orb::before { content: ""; position: absolute; inset: -140px; mask-image: url("./assets/ether-mask.png"); mask-size: 100% 100%; mask-repeat: no-repeat; background: var(--orb-color); }
+.ethereal-orb-a { --orb-color: var(--ether-a); }
+.ethereal-orb-b { --orb-color: var(--ether-b); }
+.ethereal-orb-c { --orb-color: var(--ether-c); }
+.ethereal-orb-d { --orb-color: var(--ether-d); }
 .ethereal-orb-a { width: 46vw; height: 46vw; left: -10vw; top: -12vw; background: var(--ether-a); animation: drift-a 26s ease-in-out infinite; }
 .ethereal-orb-b { width: 38vw; height: 38vw; right: -8vw; top: 12vh; background: var(--ether-b); animation: drift-b 32s ease-in-out infinite; }
 .ethereal-orb-c { width: 34vw; height: 34vw; left: 30vw; bottom: -14vw; background: var(--ether-c); animation: drift-c 38s ease-in-out infinite; opacity: .55; }
 .ethereal-orb-d { width: 24vw; height: 24vw; left: 8vw; bottom: 18vh; background: var(--ether-d); animation: drift-b 44s ease-in-out infinite reverse; }
 .ethereal-rays { position: absolute; inset: -20%; background: conic-gradient(from 200deg at 50% -10%, transparent 0deg, color-mix(in oklab, var(--ether-a) 35%, transparent) 20deg, transparent 45deg, color-mix(in oklab, var(--ether-b) 30%, transparent) 70deg, transparent 100deg); opacity: .5; animation: rays 30s ease-in-out infinite alternate; mask-image: linear-gradient(to bottom, black, transparent 70%); }
 .ethereal-mote { position: absolute; border-radius: 9999px; background: var(--ether-mote); box-shadow: 0 0 10px 2px color-mix(in oklab, var(--ether-mote) 50%, transparent); opacity: 0; animation: mote 12s ease-in-out infinite; }
-.ethereal-grain { position: absolute; inset: 0; opacity: .05; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.ethereal-grain { position: absolute; inset: 0; opacity: .05; background-image: url("./assets/ether-grain.png"); }
+.ethereal-rays { will-change: transform; }
+.ethereal-paused *, .ethereal-paused { animation-play-state: paused !important; }
+.demo-transcript { contain: layout paint; overflow-anchor: none; }
 .landing-page > header, .landing-page > main, .landing-page > footer { position: relative; z-index: 1; }
 
 .text-shimmer { background: linear-gradient(100deg, var(--primary) 20%, oklch(0.62 0.15 250) 40%, oklch(0.7 0.12 290) 50%, var(--primary) 70%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 7s ease-in-out infinite; }
