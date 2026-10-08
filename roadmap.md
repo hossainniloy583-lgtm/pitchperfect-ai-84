@@ -1,7 +1,7 @@
 # Roadmap
 
-- [ ] Reduce landing animation and scrolling lag without changing its appearance
-- [ ] Replace fixed landing examples with a protected real-AI conversation demo inspired by the uploaded video
+- [x] Reduce landing animation and scrolling work without changing its appearance
+- [ ] Protected real-AI landing conversation is implemented; live verification blocked by AI Gateway 402 (insufficient workspace credits)
 
 - [x] Onboarding: "Skip for now" button; marks profile onboarded so setup is one-time after signup
 - [x] Rebrand: Rover logo (user-uploaded, unchanged) site-wide, white + navy theme, new favicon, name changed to Rover

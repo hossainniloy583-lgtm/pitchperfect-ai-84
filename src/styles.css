@@ -327,7 +327,7 @@ html.lenis-on body { overscroll-behavior: none; }
 .ethereal-motion { position: absolute; inset: 0; will-change: transform; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
 .ethereal-grid { will-change: transform; }
 .ethereal-orb { position: absolute; opacity: 0.75; will-change: transform; background: none !important; }
-.ethereal-orb::before { content: ""; position: absolute; inset: -140px; mask-image: url("./assets/ether-mask.png"); mask-size: 100% 100%; mask-repeat: no-repeat; background: var(--orb-color); }
+.ethereal-orb::before { content: ""; position: absolute; inset: -140px; mask-image: url("./assets/ether-mask.png"); mask-mode: luminance; mask-size: 100% 100%; mask-repeat: no-repeat; background: var(--orb-color); }
 .ethereal-orb-a { --orb-color: var(--ether-a); }
 .ethereal-orb-b { --orb-color: var(--ether-b); }
 .ethereal-orb-c { --orb-color: var(--ether-c); }
