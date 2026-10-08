@@ -32,8 +32,10 @@ export const Route = createFileRoute("/api/public/demo")({
         signal: request.signal,
       });
       if (!upstream.ok || !upstream.body) {
-        const message = upstream.status === 402 ? "The live demo is paused because Rover's AI balance needs a top-up. Please try again later." : "Rover is temporarily unavailable. Please try again shortly.";
-        return new Response(message, { status: upstream.status === 429 ? 429 : 503 });
+        const details = await upstream.json().catch(() => null) as { message?: unknown; error?: { message?: unknown } } | null;
+        const safeMessage = details?.message ?? details?.error?.message;
+        const message = typeof safeMessage === "string" ? safeMessage : "Rover is temporarily unavailable. Please try again shortly.";
+        return new Response(message, { status: upstream.ok ? 503 : upstream.status });
       }
       const headers = new Headers({ "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
       const runId = upstream.headers.get("X-Lovable-AIG-Run-ID");
