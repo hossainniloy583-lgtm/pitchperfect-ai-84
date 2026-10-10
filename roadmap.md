@@ -18,4 +18,4 @@
 - [ ] Live Apollo search remains dependent on an Apollo plan with search API access; public-web research fallback is available. LinkedIn scraping and Clay are not connected.
 - [ ] Paid plan checkout remains deferred; locked tiers cannot be purchased in Rover yet.
 
-- [ ] Agent team on prospect page: agents converse with each other visibly, user can chat with them (awaiting plan approval + AI credits)
+- [ ] Rover Team (agent missions) per user spec — awaiting plan approval + AI credits
