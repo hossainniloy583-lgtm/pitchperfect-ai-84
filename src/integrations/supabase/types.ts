@@ -68,6 +68,282 @@ export type Database = {
           },
         ]
       }
+      agent_artifacts: {
+        Row: {
+          agent: string
+          body: string
+          created_at: string
+          data: Json
+          id: string
+          kind: string
+          mission_id: string
+          status: string
+          title: string
+          updated_at: string
+          user_id: string
+          verdict: string | null
+        }
+        Insert: {
+          agent: string
+          body?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          kind: string
+          mission_id: string
+          status?: string
+          title: string
+          updated_at?: string
+          user_id: string
+          verdict?: string | null
+        }
+        Update: {
+          agent?: string
+          body?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          kind?: string
+          mission_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          verdict?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_artifacts_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_messages: {
+        Row: {
+          agent: string
+          content: string
+          created_at: string
+          id: string
+          meta: Json
+          mission_id: string
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          content: string
+          created_at?: string
+          id?: string
+          meta?: Json
+          mission_id: string
+          user_id: string
+        }
+        Update: {
+          agent?: string
+          content?: string
+          created_at?: string
+          id?: string
+          meta?: Json
+          mission_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_messages_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_missions: {
+        Row: {
+          created_at: string
+          goal: string
+          id: string
+          kind: string
+          plan: Json
+          prospect_id: string
+          status: string
+          summary: Json | null
+          title: string
+          updated_at: string
+          user_id: string
+          verify_rounds: number
+        }
+        Insert: {
+          created_at?: string
+          goal: string
+          id?: string
+          kind?: string
+          plan?: Json
+          prospect_id: string
+          status?: string
+          summary?: Json | null
+          title?: string
+          updated_at?: string
+          user_id: string
+          verify_rounds?: number
+        }
+        Update: {
+          created_at?: string
+          goal?: string
+          id?: string
+          kind?: string
+          plan?: Json
+          prospect_id?: string
+          status?: string
+          summary?: Json | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+          verify_rounds?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_missions_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_sources: {
+        Row: {
+          agent: string
+          claim: string
+          classification: string
+          confidence: string
+          created_at: string
+          id: string
+          mission_id: string
+          snippet: string | null
+          url: string | null
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          claim: string
+          classification?: string
+          confidence?: string
+          created_at?: string
+          id?: string
+          mission_id: string
+          snippet?: string | null
+          url?: string | null
+          user_id: string
+        }
+        Update: {
+          agent?: string
+          claim?: string
+          classification?: string
+          confidence?: string
+          created_at?: string
+          id?: string
+          mission_id?: string
+          snippet?: string | null
+          url?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_sources_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_tasks: {
+        Row: {
+          agent: string
+          created_at: string
+          error: string | null
+          id: string
+          instruction: string
+          mission_id: string
+          position: number
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          instruction: string
+          mission_id: string
+          position?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          instruction?: string
+          mission_id?: string
+          position?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_tasks_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_usage_events: {
+        Row: {
+          agent: string
+          created_at: string
+          id: string
+          kind: string
+          mission_id: string
+          quantity: number
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          created_at?: string
+          id?: string
+          kind: string
+          mission_id: string
+          quantity?: number
+          user_id: string
+        }
+        Update: {
+          agent?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          mission_id?: string
+          quantity?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_usage_events_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       analyses: {
         Row: {
           analysis_json: Json
