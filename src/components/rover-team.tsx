@@ -254,8 +254,8 @@ export function MissionRoom({ prospectId, missionId }: { prospectId: string; mis
                   )}
                   {meta.kind === "failure" && m.status === "needs_input" && meta.task_id && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => control.mutate({ action: "retry", taskId: meta.task_id })}><RotateCcw className="mr-1 h-3.5 w-3.5" />Retry</Button>
-                      <Button size="sm" variant="outline" onClick={() => control.mutate({ action: "skip", taskId: meta.task_id })}><SkipForward className="mr-1 h-3.5 w-3.5" />Skip and continue</Button>
+                      <Button size="sm" variant="outline" onClick={() => control.mutate({ action: "retry", taskId: meta.task_id as string })}><RotateCcw className="mr-1 h-3.5 w-3.5" />Retry</Button>
+                      <Button size="sm" variant="outline" onClick={() => control.mutate({ action: "skip", taskId: meta.task_id as string })}><SkipForward className="mr-1 h-3.5 w-3.5" />Skip and continue</Button>
                       <Button size="sm" variant="ghost" onClick={() => { setText("Here's a known contact: "); inputRef.current?.focus(); }}>Give a known contact</Button>
                     </div>
                   )}
