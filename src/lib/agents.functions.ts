@@ -12,7 +12,7 @@ function friendly(err: unknown): never {
 async function ownMission(supabase: any, userId: string, id: string) {
   const { data } = await supabase.from("agent_missions").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
   if (!data) throw new Error("Mission not found.");
-  return data as { id: string; prospect_id: string; status: string; kind: string; goal: string; title: string; plan: unknown; created_at: string };
+  return data as { id: string; prospect_id: string; status: string; kind: string; goal: string; title: string; plan: { steps?: { agent: string; instruction: string }[]; billable?: string[]; agents?: string[] }; created_at: string };
 }
 
 export const listMissions = createServerFn({ method: "POST" })
