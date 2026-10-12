@@ -21,6 +21,9 @@ export const LIMITS = {
   lead_search: { limit: 20, windowSeconds: 60 * 5 },
   lead_reveal: { limit: 30, windowSeconds: 60 * 5 },
   lead_import: { limit: 30, windowSeconds: 60 * 5 },
+  agent_mission: { limit: 20, windowSeconds: 60 * 60 },
+  agent_chat: { limit: 40, windowSeconds: 60 * 5 },
+  agent_tick: { limit: 300, windowSeconds: 60 * 5 },
   // Ordinary authenticated writes
   write: { limit: 120, windowSeconds: 60 },
   heavy_write: { limit: 40, windowSeconds: 60 },
