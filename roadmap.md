@@ -19,3 +19,4 @@
 - [ ] Paid plan checkout remains deferred; locked tiers cannot be purchased in Rover yet.
 
 - [ ] Rover Team (agent missions) per user spec — awaiting plan approval + AI credits
+- [ ] Connect Apollo.io in new workspace
