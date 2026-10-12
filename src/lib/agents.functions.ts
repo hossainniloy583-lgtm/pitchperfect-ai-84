@@ -208,8 +208,6 @@ export const artifactAction = createServerFn({ method: "POST" })
       return { ok: true };
     }
     if (data.action === "revise") {
-      const { enqueue } = { enqueue: null };
-      void enqueue;
       const { data: last } = await db.from("agent_tasks").select("position").eq("mission_id", m.id).order("position", { ascending: false }).limit(1);
       const pos = (last?.[0]?.position ?? 0) + 1;
       await db.from("agent_tasks").insert([
