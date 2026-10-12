@@ -17,3 +17,4 @@
 - Site scrolling uses Lenis with its bundled CSS and autoRaf; reveal targets are hidden only after hydration and observer registration, so server-rendered content remains visible and reduced-motion users are unaffected.
 - Prospect workspace unifies research, outreach and activity; src/lib/workflow.functions.ts logs owner-scoped activities (migration 0003) and dashboard follow-ups. src/lib/next-action.ts provides next actions.
 - Agency AI context lives in profiles.ai_context and user_services metadata (migration 0004). Do not expose unrevealed contact emails. Discover single-lead fast-track analyzes before opening the workspace; pipeline supports client workspace filtering.
+- Rover Team (src/lib/agents/*, agents.functions.ts, migration 0007): a registry defines agents; the orchestrator runs one claimed task per tick, driven by the open mission page, and writes with the service role, so the browser cannot forge agent output and new agents are added as config.

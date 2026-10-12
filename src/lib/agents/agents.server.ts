@@ -387,7 +387,7 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
       await db.from("agent_artifacts").update({ status: "superseded" }).eq("mission_id", missionId).eq("agent", agent).eq("kind", kind).eq("status", "pending");
       await db.from("agent_artifacts").insert({ user_id: userId, mission_id: missionId, agent, kind, title: clip(out.artifact.title, 160), body: clip(out.artifact.body, 8000), data: { channel: out.artifact.channel, contact: out.artifact.contact } as never });
     }
-    await say(userId, missionId, agent, out.say || "Done.", out.verdict ? { verdict: out.verdict } : {});
+    await say(userId, missionId, agent, out.say || "Done.", agent === "verifier" && out.verdict ? { verdict: out.verdict } : {});
     await db.from("agent_tasks").update({ status: "completed" }).eq("id", task.id);
 
     if (agent === "verifier" && out.verdict) {

@@ -18,5 +18,7 @@
 - [ ] Live Apollo search remains dependent on an Apollo plan with search API access; public-web research fallback is available. LinkedIn scraping and Clay are not connected.
 - [ ] Paid plan checkout remains deferred; locked tiers cannot be purchased in Rover yet.
 
-- [ ] Rover Team (agent missions) per user spec — awaiting plan approval + AI credits
+- [x] Rover Team V1: Ask Rover, missions, plan/edit, 5 specialists + Verifier loop, approvals, evidence, usage, pause/resume/stop, history/search
+- [ ] Rover Team: true background running when page is closed + in-app completion notice
+- [ ] Rover Team: Autopilot permissions in Settings
 - [ ] Connect Apollo.io in new workspace (connect card skipped by user)
