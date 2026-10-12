@@ -36,6 +36,7 @@ import {
 import { analyzeProspect, regenerateOutreach, saveOutreach } from "@/lib/analysis.functions";
 import { listProspectWorkflow, recordProspectActivity } from "@/lib/workflow.functions";
 import { nextAction } from "@/lib/next-action";
+import { RoverTeamTab } from "@/components/rover-team";
 import { CHANNELS, STATUSES, type AnalysisReport } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -322,7 +323,7 @@ function ProspectDetail() {
 
        <Tabs value={tab} onValueChange={setTab} className="mt-6">
          <TabsList className="w-full justify-start overflow-x-auto print:hidden">
-           <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="research">Research</TabsTrigger><TabsTrigger value="outreach">Outreach</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger>
+           <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="research">Research</TabsTrigger><TabsTrigger value="outreach">Outreach</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger><TabsTrigger value="team">Rover Team</TabsTrigger>
          </TabsList>
          <TabsContent value="overview" className="mt-0">
              {report && <section className="mt-5 border-b border-border pb-5">
@@ -429,6 +430,9 @@ function ProspectDetail() {
           )}
         </ul>
       </section>
+         </TabsContent>
+         <TabsContent value="team" className="mt-0">
+           <RoverTeamTab prospectId={id} businessName={prospect.business_name} />
          </TabsContent>
        </Tabs>
 

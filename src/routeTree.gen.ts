@@ -32,6 +32,7 @@ import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
 import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authenticated/prospects.new'
 import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
+import { Route as AuthenticatedProspectsIdAgentsMissionIdRouteImport } from './routes/_authenticated/prospects_.$id.agents.$missionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -150,6 +151,12 @@ const ApiPublicDemoRoute = ApiPublicDemoRouteImport.update({
   path: '/api/public/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedProspectsIdAgentsMissionIdRoute =
+  AuthenticatedProspectsIdAgentsMissionIdRouteImport.update({
+    id: '/prospects_/$id/agents/$missionId',
+    path: '/prospects/$id/agents/$missionId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
+  '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -198,6 +206,7 @@ export interface FileRoutesByTo {
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
+  '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -224,6 +233,7 @@ export interface FileRoutesById {
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
+  '/_authenticated/prospects_/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -250,6 +260,7 @@ export interface FileRouteTypes {
     | '/prospects/new'
     | '/api/public/demo'
     | '/prospects/'
+    | '/prospects/$id/agents/$missionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/prospects/new'
     | '/api/public/demo'
     | '/prospects'
+    | '/prospects/$id/agents/$missionId'
   id:
     | '__root__'
     | '/'
@@ -299,6 +311,7 @@ export interface FileRouteTypes {
     | '/_authenticated/prospects/new'
     | '/api/public/demo'
     | '/_authenticated/prospects/'
+    | '/_authenticated/prospects_/$id/agents/$missionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -479,6 +492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/prospects_/$id/agents/$missionId': {
+      id: '/_authenticated/prospects_/$id/agents/$missionId'
+      path: '/prospects/$id/agents/$missionId'
+      fullPath: '/prospects/$id/agents/$missionId'
+      preLoaderRoute: typeof AuthenticatedProspectsIdAgentsMissionIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -494,6 +514,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProspectsIdRoute: typeof AuthenticatedProspectsIdRoute
   AuthenticatedProspectsNewRoute: typeof AuthenticatedProspectsNewRoute
   AuthenticatedProspectsIndexRoute: typeof AuthenticatedProspectsIndexRoute
+  AuthenticatedProspectsIdAgentsMissionIdRoute: typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -508,6 +529,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProspectsIdRoute: AuthenticatedProspectsIdRoute,
   AuthenticatedProspectsNewRoute: AuthenticatedProspectsNewRoute,
   AuthenticatedProspectsIndexRoute: AuthenticatedProspectsIndexRoute,
+  AuthenticatedProspectsIdAgentsMissionIdRoute:
+    AuthenticatedProspectsIdAgentsMissionIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
