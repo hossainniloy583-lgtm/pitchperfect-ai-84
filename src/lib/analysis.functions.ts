@@ -72,6 +72,20 @@ export const analyzeProspect = createServerFn({ method: "POST" })
       throw new Error("ANALYSIS_FAILED");
     }
 
+    // Phase 4: structured evidence + transparent, reproducible score.
+    const { normalizeEvidence } = await import("./evidence");
+    const { computeScore, priorityFor } = await import("./scoring");
+    const sourceText = snapshot?.ok ? [snapshot.title, snapshot.description, ...(snapshot.headings ?? []), ...(snapshot.navigation ?? []), ...(snapshot.ctas ?? []), ...(snapshot.contact ?? []), snapshot.textSample].join(" \n ") : "";
+    const evidenceItems = normalizeEvidence(report.observations, { fetchedUrls: snapshot?.ok ? snapshot.fetchedUrls ?? [] : [], sourceText, fetchedAt: snapshot?.ok ? snapshot.fetchedAt ?? null : null });
+    let weightsRaw: unknown = (profile as any)?.scoring_weights ?? null;
+    if (prospect.workspace_id) {
+      const { data: ws } = await supabase.from("client_workspaces").select("score_weights").eq("id", prospect.workspace_id).eq("user_id", userId).maybeSingle();
+      if (ws?.score_weights) weightsRaw = ws.score_weights;
+    }
+    const breakdown = computeScore(report.score_components as never, weightsRaw, evidenceItems);
+    const finalReport = { ...report, model_opportunity_score: report.opportunity_score, opportunity_score: breakdown.score, priority: priorityFor(breakdown.score), evidence_items: evidenceItems, score_breakdown: breakdown, rubric_version: breakdown.rubric_version };
+    report = finalReport as typeof report;
+
     const { data: analysis, error: insertErr } = await supabase
       .from("analyses")
       .insert({
@@ -103,8 +117,12 @@ export const analyzeProspect = createServerFn({ method: "POST" })
     const { getEntitlement } = await import("./entitlements.server");
     const { channelAllowed } = await import("./plans");
     const ent = await getEntitlement(supabase, userId);
+    const { checkClaims } = await import("./claim-check");
+    const { loadClaimContext } = await import("./claim-check.server");
+    const claimCtx = await loadClaimContext(supabase, userId, prospect.id, report as never);
     for (const [channel, content] of Object.entries(report.outreach)) {
       if (!content || !channelAllowed(ent.plan, channel)) continue;
+      const verification = checkClaims(content, claimCtx);
       await supabase.from("outreach_messages").upsert(
         {
           user_id: userId,
@@ -112,6 +130,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
           channel,
           content,
           tone: profile?.outreach_tone ?? "Professional",
+          verification: verification as never,
         },
         { onConflict: "prospect_id,channel" },
       );
@@ -195,9 +214,18 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
     });
 
     let content: string;
+    let verification;
     try {
-      const raw = await callAi({ system: OUTREACH_SYSTEM, user: prompt });
-      content = raw.trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/, "").trim();
+      const { checkClaims, revisionNote } = await import("./claim-check");
+      const { loadClaimContext } = await import("./claim-check.server");
+      const claimCtx = await loadClaimContext(supabase, userId, prospect.id, analysisRes.data?.analysis_json as never);
+      const clean = (raw: string) => raw.trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/, "").trim();
+      content = clean(await callAi({ system: OUTREACH_SYSTEM, user: prompt }));
+      verification = { ...checkClaims(content, claimCtx), rounds: 1 };
+      if (verification.verdict === "fail") {
+        content = clean(await callAi({ system: OUTREACH_SYSTEM, user: `${prompt}\n\nVerifier rejected these sentences. Rewrite the message without them, using truthful conditional offers:\n${revisionNote(verification)}\n\nPrevious draft:\n<<<\n${content}\n>>>` }));
+        verification = { ...checkClaims(content, claimCtx), rounds: 2 };
+      }
     } catch (err) {
       if (err instanceof AiError && err.code === "rate_limit") throw new Error("RATE_LIMIT");
       console.error("outreach failed", err);
@@ -211,11 +239,12 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
         channel: data.channel,
         content,
         tone: profile?.outreach_tone ?? "Professional",
+        verification: verification as never,
       },
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    return { charge: true, value: { content } };
+    return { charge: true, value: { content, verification } };
       });
     } catch (e) {
       if (e instanceof UsageError) throw new Error(e.code === "over_limit" ? "OUTREACH_LIMIT" : "OUTREACH_FAILED");
@@ -234,15 +263,19 @@ export const saveOutreach = createServerFn({ method: "POST" })
     const { channelAllowed } = await import("./plans");
     const ent = await getEntitlement(context.supabase, context.userId);
     if (!channelAllowed(ent.plan, data.channel)) throw new Error("UPGRADE_REQUIRED:all_channels");
+    const { checkClaims } = await import("./claim-check");
+    const { loadClaimContext } = await import("./claim-check.server");
+    const verification = checkClaims(data.content.slice(0, 8000), await loadClaimContext(context.supabase, context.userId, data.prospect_id));
     const { error } = await context.supabase.from("outreach_messages").upsert(
       {
         user_id: context.userId,
         prospect_id: data.prospect_id,
         channel: data.channel,
         content: data.content.slice(0, 8000),
+        verification: verification as never,
       },
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    return { ok: true };
+    return { ok: true, verification };
   });

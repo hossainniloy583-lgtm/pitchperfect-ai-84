@@ -27,6 +27,11 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
     await enforceRateLimit(context.userId, "write");
     const { data: prospect } = await context.supabase.from("prospects").select("id,status").eq("id", data.prospectId).eq("user_id", context.userId).maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
+    if (data.kind === "sent" && data.channel) {
+      const { sendBlocked } = await import("./claim-check");
+      const { data: msg } = await context.supabase.from("outreach_messages").select("verification").eq("prospect_id", data.prospectId).eq("user_id", context.userId).eq("channel", data.channel).maybeSingle();
+      if (sendBlocked(msg?.verification as never)) throw new Error("CLAIMS_UNVERIFIED: This draft contains claims Rover can't back up. Edit the flagged sentences, save, then mark it sent.");
+    }
     const { error } = await context.supabase.from("prospect_activities").insert({
       user_id: context.userId, prospect_id: data.prospectId, kind: data.kind,
       channel: data.channel ?? null, detail: data.detail ?? null, due_at: data.dueAt ?? null,
