@@ -417,6 +417,7 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
         const critical = failed.filter((x) => x.c.verdict === "fail");
         if (critical.length) {
           out.verdict = "REVISION REQUIRED";
+          out.revisions = out.revisions ?? [];
           for (const x of critical) out.revisions.push({ agent: x.d.agent as AgentId, request: `Remove unsupported claims in "${x.d.title}":\n${revisionNote(x.c)}` });
         } else if (out.verdict === "PASS") out.verdict = "PASS WITH WARNINGS";
       }
