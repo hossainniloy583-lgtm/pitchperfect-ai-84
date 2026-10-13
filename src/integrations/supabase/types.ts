@@ -530,6 +530,7 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          score_weights: Json | null
           updated_at: string
           user_id: string
         }
@@ -539,6 +540,7 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
+          score_weights?: Json | null
           updated_at?: string
           user_id: string
         }
@@ -548,6 +550,7 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          score_weights?: Json | null
           updated_at?: string
           user_id?: string
         }
@@ -893,6 +896,7 @@ export type Database = {
           tone: string | null
           updated_at: string
           user_id: string
+          verification: Json | null
         }
         Insert: {
           channel: string
@@ -903,6 +907,7 @@ export type Database = {
           tone?: string | null
           updated_at?: string
           user_id: string
+          verification?: Json | null
         }
         Update: {
           channel?: string
@@ -913,6 +918,7 @@ export type Database = {
           tone?: string | null
           updated_at?: string
           user_id?: string
+          verification?: Json | null
         }
         Relationships: [
           {
@@ -941,6 +947,7 @@ export type Database = {
           onboarded: boolean
           outreach_length: string
           outreach_tone: string
+          scoring_weights: Json | null
           target_industries: string | null
           target_markets: string | null
           updated_at: string
@@ -962,6 +969,7 @@ export type Database = {
           onboarded?: boolean
           outreach_length?: string
           outreach_tone?: string
+          scoring_weights?: Json | null
           target_industries?: string | null
           target_markets?: string | null
           updated_at?: string
@@ -983,6 +991,7 @@ export type Database = {
           onboarded?: boolean
           outreach_length?: string
           outreach_tone?: string
+          scoring_weights?: Json | null
           target_industries?: string | null
           target_markets?: string | null
           updated_at?: string
