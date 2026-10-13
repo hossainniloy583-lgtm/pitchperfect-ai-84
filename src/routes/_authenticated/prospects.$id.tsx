@@ -33,6 +33,7 @@ import {
   getProspect,
   updateProspect,
 } from "@/lib/prospects.functions";
+import { ScoreReasons, EvidenceMeta, ClaimCheckNote } from "@/components/score-reasons";
 import { analyzeProspect, regenerateOutreach, saveOutreach } from "@/lib/analysis.functions";
 import { listProspectWorkflow, recordProspectActivity } from "@/lib/workflow.functions";
 import { nextAction } from "@/lib/next-action";
@@ -131,7 +132,10 @@ function ProspectDetail() {
        await recordProspectActivity({ data: { prospectId: id, kind, ...(channel ? { channel } : {}), dueAt: dueAt ? new Date(dueAt).toISOString() : null } });
       await refresh();
       toast.success(kind === "sent" ? "Marked as sent" : "Activity saved");
-    } catch { toast.error("Could not save activity"); }
+    } catch (e) {
+      const msg = (e as Error).message ?? "";
+      toast.error(msg.startsWith("CLAIMS_UNVERIFIED") ? msg.replace("CLAIMS_UNVERIFIED: ", "") : "Could not save activity");
+    }
   }
 
   if (isLoading || !prospect) {
@@ -479,6 +483,7 @@ function ReportBody({
             </p>
           </Locked>
         )}
+        {(report as any).score_breakdown && <ScoreReasons breakdown={(report as any).score_breakdown} evidence={(report as any).evidence_items ?? []} />}
         {!websiteFetched && (
           <p className="mt-3 text-xs text-warning">
             The website could not be read, so parts of this report are based on limited information.
@@ -630,7 +635,7 @@ function ReportBody({
                 <span className="mt-1 rounded bg-secondary px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
                   {o.type}
                 </span>
-                <span>{o.text}</span>
+                <span>{o.text}{(report as any).evidence_items?.[i] && <EvidenceMeta item={(report as any).evidence_items[i]} />}</span>
               </li>
             ))}
           </ul>
@@ -750,6 +755,7 @@ function OutreachPanel({
             <TabsContent key={c.key} value={c.key} className="pt-5">
                <div className="mb-3 text-xs text-muted-foreground">Recipient: {contactEmail ?? "No email on record — verify in Discover"}</div>
                <Textarea aria-label={`${c.label} message`} className="min-h-48 font-sans text-sm" value={drafts[c.key] ?? message?.content ?? ""} onChange={(e) => setDrafts((old) => ({ ...old, [c.key]: e.target.value }))} placeholder="Generate a message for this channel" />
+               <ClaimCheckNote check={(message as any)?.verification} />
                {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the prospect report available when this draft was generated. Review observed and inferred findings in the Research tab before sending.</details>}
               <div className="mt-4 flex flex-wrap gap-2 print:hidden">
                  <Button size="sm" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] ?? message?.content ?? "" } }); await onChanged(); toast.success("Draft saved"); } catch { toast.error("Could not save draft"); } }}>Save draft</Button>
