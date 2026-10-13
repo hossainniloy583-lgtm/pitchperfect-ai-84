@@ -57,6 +57,13 @@
       "when": 1791703041177,
       "tag": "0007_rover_team_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791861476492,
+      "tag": "0008_agent_background_runner",
+      "breakpoints": true
     }
   ]
 }
