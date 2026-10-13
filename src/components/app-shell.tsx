@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { listCompletionNotices } from "@/lib/agents.functions";
 import {
   LayoutDashboard,
   Users,
@@ -69,6 +71,17 @@ export function AppShell({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data } = useMyContext();
   const { data: leadUsage } = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
+  const { data: notices } = useQuery({ queryKey: ["mission-notices"], queryFn: () => listCompletionNotices(), refetchInterval: 45_000, refetchIntervalInBackground: false });
+  useEffect(() => {
+    for (const m of notices ?? []) {
+      toast.success("Mission completed", {
+        id: `mission-${m.id}`,
+        description: `Rover Team finished "${m.title}". Outputs are waiting for your approval.`,
+        duration: 15_000,
+        action: { label: "Open", onClick: () => navigate({ to: "/prospects/$id/agents/$missionId", params: { id: m.prospect_id, missionId: m.id } }) },
+      });
+    }
+  }, [notices, navigate]);
 
   useEffect(() => {
     if (data?.profile && data.profile.onboarded === false && pathname !== "/onboarding") {

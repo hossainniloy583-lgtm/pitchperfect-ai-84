@@ -161,6 +161,7 @@ export type Database = {
       }
       agent_missions: {
         Row: {
+          completion_unseen: boolean
           created_at: string
           goal: string
           id: string
@@ -175,6 +176,7 @@ export type Database = {
           verify_rounds: number
         }
         Insert: {
+          completion_unseen?: boolean
           created_at?: string
           goal: string
           id?: string
@@ -189,6 +191,7 @@ export type Database = {
           verify_rounds?: number
         }
         Update: {
+          completion_unseen?: boolean
           created_at?: string
           goal?: string
           id?: string
@@ -211,6 +214,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      agent_runner_config: {
+        Row: {
+          id: number
+          token: string
+          url: string
+        }
+        Insert: {
+          id?: number
+          token?: string
+          url?: string
+        }
+        Update: {
+          id?: number
+          token?: string
+          url?: string
+        }
+        Relationships: []
       }
       agent_sources: {
         Row: {
@@ -1053,6 +1074,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      wake_agent_runner: { Args: never; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
