@@ -759,24 +759,32 @@ export type Database = {
       leads: {
         Row: {
           apollo_person_id: string
+          candidate_status: string
           chat_id: string | null
           city: string | null
           company_domain: string | null
+          company_key: string | null
           company_name: string | null
           company_website: string | null
+          contact_confidence: string | null
+          contact_source_url: string | null
           country: string | null
           created_at: string
           email: string | null
           email_status: string | null
           employee_count: number | null
+          enrich_later: boolean
           first_name: string | null
           id: string
           industry: string | null
+          last_checked_at: string | null
           last_name: string | null
           linkedin_url: string | null
+          match_reason: string | null
           message_id: string | null
           phone: string | null
           prospect_id: string | null
+          provenance: Json
           revealed: boolean
           source: string
           title: string | null
@@ -785,24 +793,32 @@ export type Database = {
         }
         Insert: {
           apollo_person_id: string
+          candidate_status?: string
           chat_id?: string | null
           city?: string | null
           company_domain?: string | null
+          company_key?: string | null
           company_name?: string | null
           company_website?: string | null
+          contact_confidence?: string | null
+          contact_source_url?: string | null
           country?: string | null
           created_at?: string
           email?: string | null
           email_status?: string | null
           employee_count?: number | null
+          enrich_later?: boolean
           first_name?: string | null
           id?: string
           industry?: string | null
+          last_checked_at?: string | null
           last_name?: string | null
           linkedin_url?: string | null
+          match_reason?: string | null
           message_id?: string | null
           phone?: string | null
           prospect_id?: string | null
+          provenance?: Json
           revealed?: boolean
           source?: string
           title?: string | null
@@ -811,24 +827,32 @@ export type Database = {
         }
         Update: {
           apollo_person_id?: string
+          candidate_status?: string
           chat_id?: string | null
           city?: string | null
           company_domain?: string | null
+          company_key?: string | null
           company_name?: string | null
           company_website?: string | null
+          contact_confidence?: string | null
+          contact_source_url?: string | null
           country?: string | null
           created_at?: string
           email?: string | null
           email_status?: string | null
           employee_count?: number | null
+          enrich_later?: boolean
           first_name?: string | null
           id?: string
           industry?: string | null
+          last_checked_at?: string | null
           last_name?: string | null
           linkedin_url?: string | null
+          match_reason?: string | null
           message_id?: string | null
           phone?: string | null
           prospect_id?: string | null
+          provenance?: Json
           revealed?: boolean
           source?: string
           title?: string | null

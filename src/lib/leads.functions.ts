@@ -23,7 +23,9 @@ export const getLeadChat = createServerFn({ method: "GET" })
       context.supabase.from("leads").select("*").eq("chat_id", data.id).order("created_at"),
     ]);
     if (!chat.data) throw new Error("Chat not found");
-    return { chat: chat.data, messages: msgs.data ?? [], leads: leads.data ?? [] };
+    // Never send contact details for leads that have not been revealed.
+    const safe = (leads.data ?? []).map((l) => (l.revealed ? l : { ...l, email: null, phone: null, email_status: null }));
+    return { chat: chat.data, messages: msgs.data ?? [], leads: safe };
   });
 
 export const deleteLeadChat = createServerFn({ method: "POST" })
@@ -155,84 +157,87 @@ export const revealLead = createServerFn({ method: "POST" })
     if (lead.revealed) return { ok: true as const, lead };
 
     const { chargeOnce, UsageError } = await import("./usage.server");
+    const { enrichContact, hasBillableContact } = await import("./enrichment.server");
+    const { deriveStatus } = await import("./lead-quality");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     type RevealResult = { ok: true; lead: typeof lead } | { ok: false; error: string };
+    const now = new Date().toISOString();
+    const prov = Array.isArray(lead.provenance) ? (lead.provenance as unknown[]) : [];
     // Natural idempotency key: one charge per lead, ever. Failed attempts are released and may retry.
     const key = `reveal:${lead.id}`;
     try {
-    return await chargeOnce<RevealResult>(userId, "lead_reveal", key, lead.id, async () => {
-
-    const { apolloEnrich, webRevealLead, LeadError } = await import("./leads.server");
-    const isWeb = lead.source === "web" || lead.apollo_person_id.startsWith("web:");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    if (isWeb) {
-      let w;
-      try {
-        w = await webRevealLead(lead);
-      } catch (e) {
-        return { charge: false, value: { ok: false as const, error: e instanceof LeadError ? e.message : "Reveal failed." } };
-      }
-      if (!w || (!w.email && !w.first_name && !w.linkedin_url))
-        return { charge: false, value: { ok: false as const, error: "No public contact details were found for this business." } };
-      const { data: updated } = await supabaseAdmin
-        .from("leads")
-        .update({
+      return await chargeOnce<RevealResult>(userId, "lead_reveal", key, lead.id, async () => {
+        const { result: r, trail } = await enrichContact(lead);
+        if (!r || !hasBillableContact(r)) {
+          // No usable contact: record the attempt, keep any sourced person, charge nothing.
+          await supabaseAdmin
+            .from("leads")
+            .update({
+              candidate_status: r?.first_name || lead.first_name ? "decision_maker_found" : "contact_unavailable",
+              first_name: lead.first_name ?? r?.first_name ?? null,
+              last_name: lead.last_name ?? r?.last_name ?? null,
+              title: lead.title ?? r?.title ?? null,
+              last_checked_at: now,
+              provenance: [...prov, ...trail] as never,
+              updated_at: now,
+            })
+            .eq("id", lead.id);
+          return { charge: false, value: { ok: false as const, error: "No public contact details could be confirmed for this business. No credit was used." } };
+        }
+        const merged = {
           revealed: true,
-          first_name: w.first_name ?? lead.first_name,
-          last_name: w.last_name ?? lead.last_name,
-          title: w.title ?? lead.title,
-          email: w.email ?? lead.email,
-          email_status: w.email ? "public_web" : lead.email_status,
-          linkedin_url: w.linkedin_url ?? lead.linkedin_url,
-          city: w.city ?? lead.city,
-          country: w.country ?? lead.country,
-          industry: w.industry ?? lead.industry,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", lead.id)
-        .select()
-        .single();
-      return { charge: true, value: { ok: true as const, lead: updated ?? lead } };
-    }
-
-    let m;
-    try {
-      m = await apolloEnrich(lead.apollo_person_id);
-    } catch (e) {
-      return { charge: false, value: { ok: false as const, error: e instanceof LeadError ? e.message : "Reveal failed." } };
-    }
-    if (!m) return { charge: false, value: { ok: false as const, error: "No contact details are available for this person." } };
-
-    const org = m.organization ?? {};
-    const { data: updated } = await supabaseAdmin
-      .from("leads")
-      .update({
-        revealed: true,
-        first_name: m.first_name ?? lead.first_name,
-        last_name: m.last_name ?? lead.last_name,
-        title: m.title ?? lead.title,
-        email: m.email ?? null,
-        email_status: m.email_status ?? null,
-        linkedin_url: m.linkedin_url ?? null,
-        city: m.city ?? null,
-        country: m.country ?? null,
-        company_name: org.name ?? lead.company_name,
-        company_domain: org.primary_domain ?? lead.company_domain,
-        company_website: org.website_url ?? lead.company_website,
-        industry: org.industry ?? lead.industry,
-        employee_count: org.estimated_num_employees ?? null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", lead.id)
-      .select()
-      .single();
-    // Credit is consumed only after a successful reveal.
-    return { charge: true, value: { ok: true as const, lead: updated ?? lead } };
+          first_name: r.first_name ?? lead.first_name,
+          last_name: r.last_name ?? lead.last_name,
+          title: r.title ?? lead.title,
+          email: r.email,
+          email_status: r.email_status,
+          phone: r.phone ?? lead.phone,
+          linkedin_url: r.linkedin_url ?? lead.linkedin_url,
+          city: r.city ?? lead.city,
+          country: r.country ?? lead.country,
+          industry: r.industry ?? lead.industry,
+          company_name: r.company?.name ?? lead.company_name,
+          company_domain: r.company?.domain ?? lead.company_domain,
+          company_website: r.company?.website ?? lead.company_website,
+          employee_count: r.company?.employees ?? lead.employee_count,
+        };
+        const { data: updated } = await supabaseAdmin
+          .from("leads")
+          .update({
+            ...merged,
+            candidate_status: deriveStatus(merged),
+            contact_confidence: r.confidence,
+            contact_source_url: r.source_url,
+            last_checked_at: now,
+            enrich_later: false,
+            provenance: [...prov, ...trail] as never,
+            updated_at: now,
+          })
+          .eq("id", lead.id)
+          .select()
+          .single();
+        // Credit is consumed only after a usable contact was stored.
+        return { charge: true, value: { ok: true as const, lead: updated ?? lead } };
       });
     } catch (e) {
       if (e instanceof UsageError) return { ok: false as const, error: e.code === "over_limit" ? "NO_LEAD_CREDITS" : e.code === "already_charged" ? "This contact was already revealed." : "This reveal is already in progress." };
       throw e;
     }
+  });
+
+export const setEnrichLater = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leadIds: string[]; value: boolean }) => z.object({ leadIds: z.array(z.string().uuid()).min(1).max(50), value: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
+    // Ownership is checked through the user's own client before the privileged write.
+    const { data: own } = await context.supabase.from("leads").select("id").in("id", data.leadIds);
+    const ids = (own ?? []).map((l) => l.id);
+    if (!ids.length) return { ok: true, count: 0 };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("leads").update({ enrich_later: data.value }).eq("user_id", context.userId).in("id", ids);
+    return { ok: true, count: ids.length };
   });
 
 const INDUSTRY_FALLBACK = "Other";

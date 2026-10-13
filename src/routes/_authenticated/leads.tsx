@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { READINESS, contactChance, effectiveStatus, isGenericInbox } from "@/lib/lead-quality";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
@@ -27,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   listLeadChats,
   getLeadChat,
+  setEnrichLater,
   deleteLeadChat,
   startLeadSearch,
   runLeadSearch,
@@ -170,6 +172,15 @@ function LeadsPage() {
       toast.error("Couldn't stop the search.");
     }
     qc.invalidateQueries({ queryKey: ["lead-job", chat] });
+  }
+
+  async function enrichLater(lead: Lead) {
+    try {
+      await setEnrichLater({ data: { leadIds: [lead.id], value: !lead.enrich_later } });
+      qc.invalidateQueries({ queryKey: ["lead-chat", chat] });
+    } catch {
+      toast.error("Couldn't update the list.");
+    }
   }
 
   async function reveal(lead: Lead) {
@@ -339,6 +350,7 @@ function LeadsPage() {
                       busy={busy}
                       onReveal={reveal}
                       onAnalyze={(id) => toProspects([id], true)}
+                      onEnrichLater={enrichLater}
                     />
                   ) : null}
                 </div>
@@ -405,6 +417,8 @@ function LeadsPage() {
   );
 }
 
+type ReadyFilter = "all" | "ready" | "not_ready" | "later";
+
 function LeadTable({
   leads,
   selected,
@@ -412,6 +426,7 @@ function LeadTable({
   busy,
   onReveal,
   onAnalyze,
+  onEnrichLater,
 }: {
   leads: Lead[];
   selected: Set<string>;
@@ -419,16 +434,40 @@ function LeadTable({
   busy: string | null;
   onReveal: (l: Lead) => void;
   onAnalyze: (id: string) => void;
+  onEnrichLater: (l: Lead) => void;
 }) {
-  const allOn = leads.every((l) => selected.has(l.id));
+  const [filter, setFilter] = useState<ReadyFilter>("all");
+  const rows = leads.filter((l) => {
+    const st = effectiveStatus(l);
+    if (filter === "ready") return READINESS[st].ready;
+    if (filter === "not_ready") return !READINESS[st].ready;
+    if (filter === "later") return l.enrich_later;
+    return true;
+  });
+  const allOn = rows.length > 0 && rows.every((l) => selected.has(l.id));
   const toggle = (id: string) => {
     const n = new Set(selected);
     if (n.has(id)) n.delete(id);
     else n.add(id);
     setSelected(n);
   };
+  const counts = {
+    all: leads.length,
+    ready: leads.filter((l) => READINESS[effectiveStatus(l)].ready).length,
+    not_ready: leads.filter((l) => !READINESS[effectiveStatus(l)].ready).length,
+    later: leads.filter((l) => l.enrich_later).length,
+  };
+  const labels: Record<ReadyFilter, string> = { all: "All", ready: "Contact ready", not_ready: "No contact yet", later: "Enrich later" };
   return (
-    <div className="overflow-x-auto rounded-lg border md:ml-10">
+    <div className="space-y-2 md:ml-10">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Contact readiness filter">
+        {(Object.keys(labels) as ReadyFilter[]).map((k) => (
+          <Button key={k} size="sm" variant={filter === k ? "secondary" : "ghost"} className="h-7 px-2 text-xs" aria-pressed={filter === k} onClick={() => setFilter(k)}>
+            {labels[k]} · {counts[k]}
+          </Button>
+        ))}
+      </div>
+    <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
           <tr>
@@ -437,7 +476,7 @@ function LeadTable({
                 checked={allOn}
                 onCheckedChange={() => {
                   const n = new Set(selected);
-                  leads.forEach((l) => (allOn ? n.delete(l.id) : n.add(l.id)));
+                  rows.forEach((l) => (allOn ? n.delete(l.id) : n.add(l.id)));
                   setSelected(n);
                 }}
                 aria-label="Select all"
@@ -446,19 +485,28 @@ function LeadTable({
             <th className="p-2 text-left font-medium">Person</th>
             <th className="p-2 text-left font-medium">Company</th>
             <th className="p-2 text-left font-medium">Contact</th>
-             <th className="p-2 text-left font-medium">Why this matches</th>
+            <th className="p-2 text-left font-medium">Why this matches</th>
             <th className="p-2 text-right font-medium">Actions</th>
           </tr>
         </thead>
         <tbody>
-          {leads.map((l) => (
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={6} className="p-4 text-center text-xs text-muted-foreground">No leads in this view.</td>
+            </tr>
+          )}
+          {rows.map((l) => {
+            const st = effectiveStatus(l);
+            const chance = contactChance(l);
+            const evidence = Array.isArray(l.provenance) ? (l.provenance as { evidence_url?: string | null }[]).find((p) => p?.evidence_url)?.evidence_url : null;
+            return (
             <tr key={l.id} className="border-t align-top">
               <td className="p-2">
                 <Checkbox checked={selected.has(l.id)} onCheckedChange={() => toggle(l.id)} aria-label="Select lead" />
               </td>
               <td className="p-2">
                 <div className="font-medium">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</div>
-                <div className="text-xs text-muted-foreground">{l.title}</div>
+                <div className="text-xs text-muted-foreground">{l.title ?? (l.first_name ? null : "No decision maker found yet")}</div>
               </td>
               <td className="p-2">
                 <div>{l.company_name ?? "—"}</div>
@@ -467,17 +515,23 @@ function LeadTable({
                 </div>
               </td>
               <td className="p-2">
+                <Badge variant={READINESS[st].ready ? "secondary" : "outline"} className="mb-1 px-1 text-[10px]">{READINESS[st].label}</Badge>
                 {l.revealed ? (
                   <div className="space-y-1 text-xs">
                     {l.email ? (
                       <a href={`mailto:${l.email}`} className="flex items-center gap-1 text-primary hover:underline">
                         <Mail className="h-3 w-3" /> {l.email}
-                         <Badge variant="secondary" className="ml-1 px-1 text-[10px]">{l.email_status === "verified" && !/^(info|hello|contact|sales|support)@/i.test(l.email) ? "Verified direct" : /^(info|hello|contact|sales|support)@/i.test(l.email) ? "Generic company" : "Public · unverified"}</Badge>
+                        <Badge variant="secondary" className="ml-1 px-1 text-[10px]">{st === "contact_verified" && !isGenericInbox(l.email) ? "Verified direct" : isGenericInbox(l.email) ? "General inbox" : "Public · unverified"}</Badge>
                       </a>
                     ) : (
                       <span className="text-muted-foreground">No public email found</span>
                     )}
+                    {l.phone && <div className="text-muted-foreground">{l.phone}</div>}
+                    {l.contact_confidence && <div className="text-muted-foreground">Confidence: {l.contact_confidence}</div>}
                     <div className="flex gap-2">
+                      {l.contact_source_url && (
+                        <a href={l.contact_source_url} target="_blank" rel="noreferrer nofollow" className="text-muted-foreground hover:text-primary">Source</a>
+                      )}
                       {l.linkedin_url && (
                         <a href={l.linkedin_url} target="_blank" rel="noreferrer" aria-label="LinkedIn">
                           <Linkedin className="h-3.5 w-3.5 text-muted-foreground hover:text-primary" />
@@ -491,15 +545,23 @@ function LeadTable({
                     </div>
                   </div>
                 ) : (
-                   <span className="text-xs text-muted-foreground">Not revealed</span>
+                  <div className="text-xs text-muted-foreground">
+                    {st === "contact_unavailable" ? "Checked — nothing public found" : `Not revealed · ${chance.label}`}
+                  </div>
                 )}
+                {l.last_checked_at && <div className="mt-1 text-[10px] text-muted-foreground">Last checked {new Date(l.last_checked_at).toLocaleDateString()}</div>}
               </td>
-               <td className="p-2 text-xs"><details><summary className="cursor-pointer text-primary">Why this matches</summary><ul className="mt-1 space-y-1 text-muted-foreground">{[l.industry, [l.city, l.country].filter(Boolean).join(", "), l.employee_count ? `${l.employee_count} employees` : null, l.title ? `${l.title} found` : null].filter(Boolean).map((fact) => <li key={fact}><Check className="mr-1 inline size-3 text-success" />{fact}</li>)}<li className="text-muted-foreground">{l.source === "web" ? "Public web research" : "Apollo"} · Verify details before outreach</li></ul></details></td>
+              <td className="p-2 text-xs"><details><summary className="cursor-pointer text-primary">Why this matches</summary><ul className="mt-1 space-y-1 text-muted-foreground">{[l.match_reason, l.industry, [l.city, l.country].filter(Boolean).join(", "), l.employee_count ? `${l.employee_count} employees` : null, l.title ? `${l.title} found` : null].filter(Boolean).map((fact) => <li key={fact}><Check className="mr-1 inline size-3 text-success" />{fact}</li>)}<li className="text-muted-foreground">{l.source === "web" ? "Public web research" : "Apollo"}{evidence ? <> · <a href={evidence} target="_blank" rel="noreferrer nofollow" className="text-primary hover:underline">where found</a></> : null} · Verify details before outreach</li></ul></details></td>
               <td className="whitespace-nowrap p-2 text-right">
-                {!l.revealed && (
-                  <Button size="sm" variant="outline" disabled={busy === l.id} onClick={() => onReveal(l)}>
+                {!l.revealed && st !== "contact_unavailable" && (
+                  <Button size="sm" variant="outline" disabled={busy === l.id} onClick={() => onReveal(l)} title="A credit is used only if a contact is found">
                     {busy === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="mr-1 h-3.5 w-3.5" />}
-                     Reveal · 1 lead credit
+                    Reveal · 1 lead credit
+                  </Button>
+                )}
+                {!l.revealed && (
+                  <Button size="sm" variant="ghost" className="ml-1" disabled={!!busy} onClick={() => onEnrichLater(l)} aria-pressed={l.enrich_later}>
+                    {l.enrich_later ? "Queued" : "Enrich later"}
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" className="ml-1" disabled={!!busy} onClick={() => onAnalyze(l.id)}>
@@ -507,9 +569,11 @@ function LeadTable({
                 </Button>
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

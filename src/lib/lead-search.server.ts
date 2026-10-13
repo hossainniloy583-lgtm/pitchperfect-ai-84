@@ -1,68 +1,115 @@
 // Durable lead-search job runner. All writes use the service role after the
 // caller's ownership of the job has been checked by user_id.
 import { CLAIM_MS, DEADLINES, MAX_ATTEMPTS, RUN_BUDGET_MS, backoffMs, isRetryable, runDecision } from "./lead-jobs";
-import { LeadError, apolloSearch, planSearch, webSearchLeads, type ApolloPerson, type WebLead } from "./leads.server";
+import { LeadError, apolloSearch, planSearch, webSearchLeads, type ApolloPerson, type LeadFilters, type WebLead } from "./leads.server";
+import { companyKey, dedupeBatch, deriveStatus, isValidHttpUrl, normalizeDomain, normalizeRole } from "./lead-quality";
 
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
 
-function webId(w: WebLead) {
-  return `web:${(w.company_domain || w.company_name).toLowerCase().replace(/[^a-z0-9.-]+/g, "-")}`;
-}
-function hostOf(u?: string | null) {
-  try {
-    return u ? new URL(u).hostname.replace(/^www\./, "") : null;
-  } catch {
-    return null;
-  }
+function matchReason(f: LeadFilters | null) {
+  if (!f) return null;
+  const parts = [
+    f.q_organization_keyword_tags?.length && `industry: ${f.q_organization_keyword_tags.slice(0, 3).join(", ")}`,
+    f.organization_locations?.length && `location: ${f.organization_locations.slice(0, 2).join(", ")}`,
+    f.person_titles?.length && `roles: ${f.person_titles.slice(0, 3).join(", ")}`,
+  ].filter(Boolean);
+  return parts.length ? `Matched ${parts.join("; ")}` : null;
 }
 
-function apolloRow(userId: string, chatId: string, p: ApolloPerson) {
-  return {
+function apolloRow(userId: string, chatId: string, p: ApolloPerson, reason: string | null) {
+  const row = {
     user_id: userId,
     chat_id: chatId,
     apollo_person_id: p.id,
     source: "apollo",
     first_name: p.first_name ?? null,
     last_name: p.last_name ?? p.last_name_obfuscated ?? null,
-    title: p.title ?? null,
+    title: normalizeRole(p.title),
     company_name: p.organization?.name ?? null,
-    company_domain: p.organization?.primary_domain ?? null,
+    company_domain: normalizeDomain(p.organization?.primary_domain),
     company_website: p.organization?.website_url ?? null,
     industry: p.organization?.industry ?? null,
+    city: null as string | null,
   };
-}
-function webRow(userId: string, chatId: string, w: WebLead) {
   return {
-    user_id: userId,
-    chat_id: chatId,
-    apollo_person_id: webId(w),
-    source: "web",
-    first_name: w.first_name ?? null,
-    last_name: w.last_name ?? null,
-    title: w.title ?? null,
-    company_name: w.company_name,
-    company_domain: w.company_domain ?? hostOf(w.company_website),
-    company_website: w.company_website ?? null,
-    industry: w.industry ?? null,
-    city: w.city ?? null,
-    country: w.country ?? null,
-    email: w.email ?? null,
-    linkedin_url: w.linkedin_url ?? null,
-    revealed: Boolean(w.email),
+    ...row,
+    company_key: companyKey(row),
+    candidate_status: deriveStatus(row),
+    match_reason: reason,
+    last_checked_at: new Date().toISOString(),
+    provenance: [{ provider: "apollo", step: "search", at: new Date().toISOString() }],
   };
 }
 
-/** Insert leads not yet saved for this user (keeps earlier reveals), and attach them to the chat. */
-async function saveLeads(admin: Admin, userId: string, chatId: string, rows: ReturnType<typeof webRow>[] | ReturnType<typeof apolloRow>[], ids: Set<string>) {
-  const pending = (rows as { apollo_person_id: string }[]).filter((r) => !ids.has(r.apollo_person_id));
+/**
+ * Web rows carry company identity only. Emails seen during search are NOT
+ * stored (they would reach the browser before a reveal); we keep a hint so
+ * the pre-reveal chance indicator is honest.
+ */
+function webRow(userId: string, chatId: string, w: WebLead, reason: string | null) {
+  const row = {
+    user_id: userId,
+    chat_id: chatId,
+    source: "web",
+    first_name: w.first_name?.trim() || null,
+    last_name: w.last_name?.trim() || null,
+    title: normalizeRole(w.title),
+    company_name: w.company_name.trim(),
+    company_domain: normalizeDomain(w.company_domain) ?? normalizeDomain(w.company_website),
+    company_website: isValidHttpUrl(w.company_website) ? w.company_website! : null,
+    industry: w.industry ?? null,
+    city: w.city ?? null,
+    country: w.country ?? null,
+    linkedin_url: isValidHttpUrl(w.linkedin_url) && /linkedin\.com\//i.test(w.linkedin_url!) ? w.linkedin_url! : null,
+    revealed: false,
+  };
+  const key = companyKey(row);
+  return {
+    ...row,
+    apollo_person_id: `web:${key.slice(2)}`,
+    company_key: key,
+    candidate_status: deriveStatus(row),
+    match_reason: reason,
+    last_checked_at: new Date().toISOString(),
+    provenance: [
+      {
+        provider: "public_web",
+        step: "search",
+        at: new Date().toISOString(),
+        evidence_url: isValidHttpUrl(w.evidence_url) ? w.evidence_url : null,
+        contact_hint: Boolean(w.email),
+      },
+    ],
+  };
+}
+
+type Row = ReturnType<typeof webRow> | ReturnType<typeof apolloRow>;
+
+/**
+ * Inserts leads not yet saved for this user (keeps earlier reveals) and attaches
+ * them to the chat. Web rows are deduplicated by company identity, within the
+ * batch and against existing rows; Apollo rows by person id.
+ */
+async function saveLeads(admin: Admin, userId: string, chatId: string, rows: Row[], ids: Set<string>) {
+  const batch = (rows[0]?.source === "web" ? dedupeBatch(rows) : rows) as Row[];
+  const pending = batch.filter((r) => !ids.has(r.apollo_person_id));
   if (!pending.length) return;
   const keys = pending.map((r) => r.apollo_person_id);
-  const { data: existing } = await admin.from("leads").select("apollo_person_id").eq("user_id", userId).in("apollo_person_id", keys);
-  const have = new Set((existing ?? []).map((e) => e.apollo_person_id));
-  const fresh = pending.filter((r) => !have.has(r.apollo_person_id));
+  const companyKeys = pending.filter((r) => r.source === "web").map((r) => r.company_key);
+  const [byId, byCompany] = await Promise.all([
+    admin.from("leads").select("apollo_person_id, company_key").eq("user_id", userId).in("apollo_person_id", keys),
+    companyKeys.length
+      ? admin.from("leads").select("apollo_person_id, company_key").eq("user_id", userId).eq("source", "web").in("company_key", companyKeys)
+      : Promise.resolve({ data: [] as { apollo_person_id: string; company_key: string | null }[] }),
+  ]);
+  const existing = [...(byId.data ?? []), ...(byCompany.data ?? [])];
+  const haveIds = new Set(existing.map((e) => e.apollo_person_id));
+  const haveKeys = new Set(existing.map((e) => e.company_key).filter(Boolean));
+  const fresh = pending.filter((r) => !haveIds.has(r.apollo_person_id) && !(r.source === "web" && haveKeys.has(r.company_key)));
   if (fresh.length) await admin.from("leads").insert(fresh as never);
-  if (have.size) await admin.from("leads").update({ chat_id: chatId }).eq("user_id", userId).in("apollo_person_id", [...have]);
+  if (haveIds.size) await admin.from("leads").update({ chat_id: chatId }).eq("user_id", userId).in("apollo_person_id", [...haveIds]);
   keys.forEach((k) => ids.add(k));
+  haveIds.forEach((k) => ids.add(k));
 }
 
 export async function runLeadSearchJob(jobId: string, userId: string) {
@@ -137,7 +184,7 @@ export async function runLeadSearchJob(jobId: string, userId: string) {
         const r = await apolloSearch(plan.search, 15, Math.min(DEADLINES.apollo, remaining()));
         source = "apollo";
         total = r.total;
-        await saveLeads(admin, userId, chatId, r.people.map((p) => apolloRow(userId, chatId, p)), ids);
+        await saveLeads(admin, userId, chatId, r.people.map((p) => apolloRow(userId, chatId, p, matchReason(plan.search))), ids);
       } catch (e) {
         if (!(e instanceof LeadError)) throw e;
         console.warn("Apollo unavailable, falling back to web research:", e.code);
@@ -154,13 +201,13 @@ export async function runLeadSearchJob(jobId: string, userId: string) {
         onLeads: (ls) => {
           chain = chain.then(async () => {
             if (!timings["first_result_ms"]) timings["first_result_ms"] = Date.now() - t0;
-            await saveLeads(admin, userId, chatId, ls.map((w) => webRow(userId, chatId, w)), ids);
+            await saveLeads(admin, userId, chatId, ls.map((w) => webRow(userId, chatId, w, matchReason(plan.search))), ids);
             await set({ found: ids.size });
           }).catch((err) => console.error("partial save failed", err));
         },
       });
       await chain;
-      await saveLeads(admin, userId, chatId, r.leads.map((w) => webRow(userId, chatId, w)), ids);
+      await saveLeads(admin, userId, chatId, r.leads.map((w) => webRow(userId, chatId, w, matchReason(plan.search))), ids);
       timedOut = r.timedOut;
       timings["web_ms"] = Date.now() - tw;
     } else {

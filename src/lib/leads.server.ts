@@ -265,11 +265,11 @@ export async function webRevealLead(lead: {
   company_domain: string | null;
   first_name?: string | null;
   last_name?: string | null;
-}): Promise<Partial<WebLead> | null> {
+}): Promise<(Partial<WebLead> & { phone?: string | null; source_url?: string | null }) | null> {
   const target = lead.company_website || (lead.company_domain ? `https://${lead.company_domain}` : null);
   if (!target && !lead.company_name) return null;
   const text = await callAI({
-    instructions: `You are Rover's contact researcher. Using web search, find publicly listed contact details for the given business. Only return details you actually found on public pages (the business website, public directories). Never guess or construct email addresses. Return ONLY valid JSON: {"email": string|null, "first_name": string|null, "last_name": string|null, "title": string|null, "linkedin_url": string|null, "city": string|null, "country": string|null, "industry": string|null}`,
+    instructions: `You are Rover's contact researcher. Using web search, find publicly listed contact details for the given business. Only return details you actually found on public pages (the business website, public directories). Never guess or construct email addresses or name-based email patterns (like firstname@domain). Never invent a person. If nothing is listed, return nulls. "source_url" must be the exact public page where the email or phone appears. Return ONLY valid JSON: {"email": string|null, "phone": string|null, "source_url": string|null, "first_name": string|null, "last_name": string|null, "title": string|null, "linkedin_url": string|null, "city": string|null, "country": string|null, "industry": string|null}`,
     tools: [{ type: "web_search" }],
     input: [
       {
@@ -278,7 +278,7 @@ export async function webRevealLead(lead: {
       },
     ],
   });
-  return parseJson<Partial<WebLead>>(text);
+  return parseJson<Partial<WebLead> & { phone?: string | null; source_url?: string | null }>(text);
 }
 
 const SYSTEM = `You are Rover's lead-finding assistant for agencies and freelancers. You talk with the user like a helpful sales researcher and turn their needs into a B2B people search in the Apollo database.
