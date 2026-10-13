@@ -154,10 +154,12 @@ export const revealLead = createServerFn({ method: "POST" })
     if (!lead) throw new Error("Lead not found");
     if (lead.revealed) return { ok: true as const, lead };
 
-    const { ensureUsage } = await import("./usage.server");
-    const usage = await ensureUsage(userId);
-    if ((usage.lead_reveals_used ?? 0) >= (usage.lead_reveal_limit ?? 50))
-      return { ok: false as const, error: "NO_LEAD_CREDITS" };
+    const { chargeOnce, UsageError } = await import("./usage.server");
+    type RevealResult = { ok: true; lead: typeof lead } | { ok: false; error: string };
+    // Natural idempotency key: one charge per lead, ever. Failed attempts are released and may retry.
+    const key = `reveal:${lead.id}:${crypto.randomUUID()}`;
+    try {
+    return await chargeOnce<RevealResult>(userId, "lead_reveal", key, lead.id, async () => {
 
     const { apolloEnrich, webRevealLead, LeadError } = await import("./leads.server");
     const isWeb = lead.source === "web" || lead.apollo_person_id.startsWith("web:");
@@ -168,10 +170,10 @@ export const revealLead = createServerFn({ method: "POST" })
       try {
         w = await webRevealLead(lead);
       } catch (e) {
-        return { ok: false as const, error: e instanceof LeadError ? e.message : "Reveal failed." };
+        return { charge: false, value: { ok: false as const, error: e instanceof LeadError ? e.message : "Reveal failed." } };
       }
       if (!w || (!w.email && !w.first_name && !w.linkedin_url))
-        return { ok: false as const, error: "No public contact details were found for this business." };
+        return { charge: false, value: { ok: false as const, error: "No public contact details were found for this business." } };
       const { data: updated } = await supabaseAdmin
         .from("leads")
         .update({
@@ -190,22 +192,16 @@ export const revealLead = createServerFn({ method: "POST" })
         .eq("id", lead.id)
         .select()
         .single();
-      // Credit is consumed only after a successful reveal.
-      await supabaseAdmin
-        .from("usage_periods")
-        .update({ lead_reveals_used: (usage.lead_reveals_used ?? 0) + 1 })
-        .eq("user_id", userId)
-        .eq("billing_period", usage.billing_period);
-      return { ok: true as const, lead: updated };
+      return { charge: true, value: { ok: true as const, lead: updated ?? lead } };
     }
 
     let m;
     try {
       m = await apolloEnrich(lead.apollo_person_id);
     } catch (e) {
-      return { ok: false as const, error: e instanceof LeadError ? e.message : "Reveal failed." };
+      return { charge: false, value: { ok: false as const, error: e instanceof LeadError ? e.message : "Reveal failed." } };
     }
-    if (!m) return { ok: false as const, error: "No contact details are available for this person." };
+    if (!m) return { charge: false, value: { ok: false as const, error: "No contact details are available for this person." } };
 
     const org = m.organization ?? {};
     const { data: updated } = await supabaseAdmin
@@ -231,12 +227,12 @@ export const revealLead = createServerFn({ method: "POST" })
       .select()
       .single();
     // Credit is consumed only after a successful reveal.
-    await supabaseAdmin
-      .from("usage_periods")
-      .update({ lead_reveals_used: (usage.lead_reveals_used ?? 0) + 1 })
-      .eq("user_id", userId)
-      .eq("billing_period", usage.billing_period);
-    return { ok: true as const, lead: updated };
+    return { charge: true, value: { ok: true as const, lead: updated ?? lead } };
+      });
+    } catch (e) {
+      if (e instanceof UsageError) return { ok: false as const, error: e.code === "over_limit" ? "NO_LEAD_CREDITS" : "This reveal is already in progress." };
+      throw e;
+    }
   });
 
 const INDUSTRY_FALLBACK = "Other";
