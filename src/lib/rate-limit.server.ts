@@ -19,6 +19,7 @@ export const LIMITS = {
   analyze: { limit: 12, windowSeconds: 60 * 5 },
   outreach: { limit: 30, windowSeconds: 60 * 5 },
   lead_search: { limit: 20, windowSeconds: 60 * 5 },
+  lead_search_run: { limit: 60, windowSeconds: 60 * 5 },
   lead_reveal: { limit: 30, windowSeconds: 60 * 5 },
   lead_import: { limit: 30, windowSeconds: 60 * 5 },
   agent_mission: { limit: 20, windowSeconds: 60 * 60 },

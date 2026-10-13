@@ -187,6 +187,7 @@ export async function runLeadSearchJob(jobId: string, userId: string) {
     await set({ status: timedOut ? "partial" : "completed", stage: "done", found, finished_at: now(), timings, claim_expires_at: null });
     return { decision: timedOut ? ("partial" as const) : ("completed" as const) };
   } catch (e) {
+    if (await cancelled()) return { decision: "cancelled" as const };
     const code = e instanceof LeadError ? e.code : "unknown";
     console.error("lead search job failed", jobId, e);
     const attempts = job.attempts + 1;
