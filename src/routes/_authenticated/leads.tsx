@@ -28,13 +28,17 @@ import {
   listLeadChats,
   getLeadChat,
   deleteLeadChat,
-  sendLeadMessage,
+  startLeadSearch,
+  runLeadSearch,
+  getActiveLeadSearch,
+  cancelLeadSearch,
   revealLead,
   leadsToProspects,
   getLeadUsage,
 } from "@/lib/leads.functions";
 import { analyzeProspect } from "@/lib/analysis.functions";
 import { cn } from "@/lib/utils";
+import { CLAIM_MS, MAX_ATTEMPTS, STAGE_LABELS, isTerminal } from "@/lib/lead-jobs";
 
 export const Route = createFileRoute("/_authenticated/leads")({
   validateSearch: z.object({ chat: z.string().optional(), q: z.string().optional() }),
@@ -93,24 +97,79 @@ function LeadsPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [thread.data?.messages.length, pending]);
 
+  // Durable search job for this chat: polled while active, resumed after refresh.
+  const job = useQuery({
+    queryKey: ["lead-job", chat],
+    queryFn: () => getActiveLeadSearch({ data: { chatId: chat! } }),
+    enabled: !!chat,
+    refetchInterval: (query) => {
+      const j = query.state.data;
+      if (!j) return false;
+      if (j.status === "queued" || j.status === "running") return 1500;
+      if (j.status === "failed" && j.next_attempt_at && j.attempts < MAX_ATTEMPTS) return 2000;
+      return false;
+    },
+  });
+  const kicked = useRef<string | null>(null);
+  function kick(jobId: string, tag: string) {
+    if (kicked.current === tag) return;
+    kicked.current = tag;
+    runLeadSearch({ data: { jobId } })
+      .catch(() => {})
+      .finally(() => qc.invalidateQueries({ queryKey: ["lead-job", chat] }));
+  }
+  // Start queued jobs, resume abandoned ones, and auto-retry transient failures after backoff.
+  useEffect(() => {
+    const j = job.data;
+    if (!j) return;
+    const nowIso = new Date().toISOString();
+    const updated = new Date(j.updated_at).getTime();
+    if (j.status === "queued") kick(j.id, `${j.id}:q:${j.attempts}`);
+    else if (j.status === "running" && Date.now() - updated > CLAIM_MS) kick(j.id, `${j.id}:r:${j.attempts}`);
+    else if (j.status === "failed" && j.attempts < MAX_ATTEMPTS && j.next_attempt_at && j.next_attempt_at <= nowIso)
+      kick(j.id, `${j.id}:f:${j.attempts}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job.data?.id, job.data?.status, job.data?.attempts, job.data?.updated_at, job.dataUpdatedAt]);
+  // Show newly saved leads as they arrive, and the final reply when the job ends.
+  useEffect(() => {
+    if (!job.data) return;
+    qc.invalidateQueries({ queryKey: ["lead-chat", chat] });
+    if (isTerminal(job.data.status)) qc.invalidateQueries({ queryKey: ["lead-chats"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job.data?.found, job.data?.status]);
+
+  const activeJob = job.data && (job.data.status === "queued" || job.data.status === "running" || (job.data.status === "failed" && !!job.data.next_attempt_at && job.data.attempts < MAX_ATTEMPTS)) ? job.data : null;
+
   async function send(text?: string) {
     const message = (text ?? input).trim();
-    if (!message || pending) return;
+    if (!message || pending || activeJob) return;
     setInput("");
     setPending(message);
     try {
-      const res = await sendLeadMessage({ data: { chatId: chat ?? null, message } });
-      if (res.chatId !== chat) navigate({ to: "/leads", search: { chat: res.chatId } });
+      const res = await startLeadSearch({ data: { chatId: chat ?? null, message, idempotencyKey: crypto.randomUUID() } });
+      qc.setQueryData(["lead-job", res.chat_id], res);
+      if (res.chat_id !== chat) navigate({ to: "/leads", search: { chat: res.chat_id } });
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["lead-chat", res.chatId] }),
+        qc.invalidateQueries({ queryKey: ["lead-chat", res.chat_id] }),
         qc.invalidateQueries({ queryKey: ["lead-chats"] }),
       ]);
-    } catch {
-      toast.error("Couldn't send your message. Please try again.");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message.includes("quickly") ? e.message : "Couldn't start your search. Please try again.");
       setInput(message);
     } finally {
       setPending(null);
     }
+  }
+
+  async function cancel() {
+    if (!activeJob) return;
+    try {
+      await cancelLeadSearch({ data: { jobId: activeJob.id } });
+      toast.success("Search stopped");
+    } catch {
+      toast.error("Couldn't stop the search.");
+    }
+    qc.invalidateQueries({ queryKey: ["lead-job", chat] });
   }
 
   async function reveal(lead: Lead) {
@@ -292,10 +351,12 @@ function LeadsPage() {
                   <div className="max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm text-primary-foreground">{pending}</div>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                   <Loader2 className="h-4 w-4 animate-spin" /> Finding companies and checking decision makers…
+                  <Loader2 className="h-4 w-4 animate-spin" /> Starting your search…
                 </div>
               </>
             )}
+            {activeJob && <SearchProgress job={activeJob} onCancel={cancel} />}
+            {job.isError && <p className="text-sm text-destructive">We couldn't check this search's progress. If your session expired, sign in again to see the results.</p>}
             <div ref={bottomRef} />
           </div>
 
@@ -333,7 +394,7 @@ function LeadsPage() {
                 className="min-h-[44px] resize-none border-0 shadow-none focus-visible:ring-0"
                 rows={1}
               />
-              <Button type="submit" size="icon" disabled={!input.trim() || !!pending} aria-label="Send">
+              <Button type="submit" size="icon" disabled={!input.trim() || !!pending || !!activeJob} aria-label="Send">
                 {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
               </Button>
             </div>
@@ -449,6 +510,34 @@ function LeadTable({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+type ProgressJob = { id: string; status: string; stage: string; found: number; created_at: string; next_attempt_at: string | null; attempts: number; error_code: string | null };
+
+function SearchProgress({ job, onCancel }: { job: ProgressJob; onCancel: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const secs = Math.max(0, Math.round((now - new Date(job.created_at).getTime()) / 1000));
+  const retrying = job.status === "failed";
+  const stage = retrying ? "Provider hiccup — retrying automatically" : STAGE_LABELS[job.stage] ?? "Working";
+  return (
+    <div role="status" aria-live="polite" className="rounded-xl border bg-card p-3 text-sm">
+      <div className="flex items-center gap-2">
+        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+        <span className="font-medium">{stage}…</span>
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">{secs}s</span>
+        <Button size="sm" variant="ghost" onClick={onCancel}>Stop</Button>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {job.found > 0 ? `${job.found} ${job.found === 1 ? "company" : "companies"} found so far, contact details not checked yet. ` : "Web searches usually take 15–45 seconds. "}
+        You can leave this page: results found so far are saved, and the search picks up again when you come back.
+        {retrying && job.attempts > 0 ? ` Attempt ${job.attempts + 1} of ${MAX_ATTEMPTS}.` : ""}
+      </p>
     </div>
   );
 }

@@ -645,6 +645,87 @@ export type Database = {
         }
         Relationships: []
       }
+      lead_search_jobs: {
+        Row: {
+          attempts: number
+          chat_id: string
+          claim_expires_at: string | null
+          created_at: string
+          error_code: string | null
+          finished_at: string | null
+          found: number
+          id: string
+          idempotency_key: string
+          message: string
+          next_attempt_at: string | null
+          source: string | null
+          stage: string
+          started_at: string | null
+          status: string
+          timings: Json
+          updated_at: string
+          user_id: string
+          workspace_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          chat_id: string
+          claim_expires_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          idempotency_key: string
+          message: string
+          next_attempt_at?: string | null
+          source?: string | null
+          stage?: string
+          started_at?: string | null
+          status?: string
+          timings?: Json
+          updated_at?: string
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          chat_id?: string
+          claim_expires_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          finished_at?: string | null
+          found?: number
+          id?: string
+          idempotency_key?: string
+          message?: string
+          next_attempt_at?: string | null
+          source?: string | null
+          stage?: string
+          started_at?: string | null
+          status?: string
+          timings?: Json
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_search_jobs_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "lead_chats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_search_jobs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           apollo_person_id: string

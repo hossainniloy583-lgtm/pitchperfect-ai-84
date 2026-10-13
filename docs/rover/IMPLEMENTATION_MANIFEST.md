@@ -11,3 +11,13 @@ Source of truth for phase work. Verify against real files; do not trust chat his
 - Feature flags deployed: none.
 - Unresolved risks: see risk register in `PHASE_0_BASELINE.md`.
 - Next-phase prerequisites: user approval of the Phase 1 scope; AI Gateway credits (earlier HTTP 402); the reference video/screenshots for the recorded anomalies; decision on Apollo connection.
+
+## Phase 1 — Discovery performance and reliable jobs (2026-10-13)
+
+- Changed files: `src/lib/lead-jobs.ts` (new, pure job rules), `src/lib/lead-search.server.ts` (new, job runner), `src/lib/leads.server.ts` (deadlines, streaming partial parse, Apollo timeout, low reasoning on web search), `src/lib/leads.functions.ts` (`sendLeadMessage` replaced by `startLeadSearch` / `runLeadSearch` / `getLeadSearchJob` / `getActiveLeadSearch` / `cancelLeadSearch`), `src/lib/rate-limit.server.ts` (`lead_search_run`), `src/routes/_authenticated/leads.tsx` (progress panel, Stop, polling, resume/auto-retry), `src/lib/__tests__/lead-jobs.test.ts` (new).
+- Migration: `drizzle/migrations/0011_lead_search_jobs.sql` — additive table `lead_search_jobs` (owner SELECT policy only; writes via service role). Rollback: point the page back at the previous single-request flow; leave the table unused (mark deprecated). No existing data touched.
+- Verified: typecheck PASS; unit tests PASS (15/15); live browser search PASS (feedback 1.6 s, partial results saved, single job/single user message on double submit, no duplicate leads); Stop PASS (job stays cancelled, no leads saved after stop); owner-only SELECT policy present.
+- NOT RUN: second real tenant in a browser (checked by policy only), expired-session browser run, 50-result intent end-to-end, published-site behaviour.
+- Flags: none (search is not a sensitive/outbound feature; no credits are charged by search).
+- Risks: web-search provider latency is 36–52 s for 12 results, so the 15 s first-results target is NOT met for web search; if the tab closes, the worker may stop and the job resumes after 90 s when the user returns (no background runner yet); the "Search stopped" note is skipped when the worker is gone.
+- Next-phase prerequisites: decide whether discovery should use the existing background runner (`agents-runner`) so searches finish with the tab closed; Apollo connection for faster first results.
