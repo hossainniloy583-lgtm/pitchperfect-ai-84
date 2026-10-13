@@ -238,6 +238,7 @@ export async function webSearchLeads(
   const r = await callAIStream(
     {
       instructions: WEB_SYSTEM,
+      reasoning: { effort: "low" },
       tools: [{ type: "web_search" }],
       input: [{ role: "user", content: `Find businesses matching:\n${criteria || "General B2B prospects"}` }],
     },
