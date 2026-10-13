@@ -31,6 +31,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authenticated/prospects.index'
 import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
 import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authenticated/prospects.new'
+import { Route as ApiPublicAgentsRunnerRouteImport } from './routes/api/public/agents-runner'
 import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
 import { Route as AuthenticatedProspectsIdAgentsMissionIdRouteImport } from './routes/_authenticated/prospects_.$id.agents.$missionId'
 
@@ -146,6 +147,11 @@ const AuthenticatedProspectsNewRoute =
     path: '/prospects/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicAgentsRunnerRoute = ApiPublicAgentsRunnerRouteImport.update({
+  id: '/api/public/agents-runner',
+  path: '/api/public/agents-runner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicDemoRoute = ApiPublicDemoRouteImport.update({
   id: '/api/public/demo',
   path: '/api/public/demo',
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
+  '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
+  '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
@@ -231,6 +239,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
+  '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/_authenticated/prospects_/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/prospects/$id'
     | '/prospects/new'
+    | '/api/public/agents-runner'
     | '/api/public/demo'
     | '/prospects/'
     | '/prospects/$id/agents/$missionId'
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/prospects/$id'
     | '/prospects/new'
+    | '/api/public/agents-runner'
     | '/api/public/demo'
     | '/prospects'
     | '/prospects/$id/agents/$missionId'
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/_authenticated/prospects/$id'
     | '/_authenticated/prospects/new'
+    | '/api/public/agents-runner'
     | '/api/public/demo'
     | '/_authenticated/prospects/'
     | '/_authenticated/prospects_/$id/agents/$missionId'
@@ -326,6 +338,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ApiPublicAgentsRunnerRoute: typeof ApiPublicAgentsRunnerRoute
   ApiPublicDemoRoute: typeof ApiPublicDemoRoute
 }
 
@@ -485,6 +498,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProspectsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/agents-runner': {
+      id: '/api/public/agents-runner'
+      path: '/api/public/agents-runner'
+      fullPath: '/api/public/agents-runner'
+      preLoaderRoute: typeof ApiPublicAgentsRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/demo': {
       id: '/api/public/demo'
       path: '/api/public/demo'
@@ -548,6 +568,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ApiPublicAgentsRunnerRoute: ApiPublicAgentsRunnerRoute,
   ApiPublicDemoRoute: ApiPublicDemoRoute,
 }
 export const routeTree = rootRouteImport
