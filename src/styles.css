@@ -69,6 +69,7 @@
   --agent-scout: oklch(0.62 0.12 215);
   --agent-researcher: oklch(0.5 0.16 278);
   --agent-strategist: oklch(0.52 0.16 300);
+  --agent-manager: oklch(0.55 0.13 160);
   --agent-writer: oklch(0.56 0.1 185);
   --agent-verifier: oklch(0.68 0.14 70);
   --radius: 0.75rem;

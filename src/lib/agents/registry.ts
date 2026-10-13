@@ -19,7 +19,7 @@ export const AGENTS: Record<AgentId, AgentDef> = {
   researcher: { id: "researcher", name: "Research Analyst", short: "Researcher", role: "Evidence-backed company research", color: "var(--agent-researcher)", working: "Researching", webSearch: true },
   strategist: { id: "strategist", name: "Opportunity Strategist", short: "Strategist", role: "Is this worth pursuing?", color: "var(--agent-strategist)", working: "Working", webSearch: false },
   writer: { id: "writer", name: "Outreach Writer", short: "Writer", role: "Turns evidence into outreach", color: "var(--agent-writer)", working: "Writing", webSearch: false },
-  manager: { id: "manager", name: "Account Manager", short: "Manager", role: "Follow-up, meeting prep, proposals & handoff", color: "var(--agent-strategist)", working: "Preparing", webSearch: false },
+  manager: { id: "manager", name: "Account Manager", short: "Manager", role: "Follow-up, meeting prep, proposals & handoff", color: "var(--agent-manager)", working: "Preparing", webSearch: false },
   verifier: { id: "verifier", name: "Verifier", short: "Verifier", role: "Audits every claim", color: "var(--agent-verifier)", working: "Verifying", webSearch: false },
 };
 
