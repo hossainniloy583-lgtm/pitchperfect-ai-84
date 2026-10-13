@@ -56,26 +56,32 @@ export async function chargeOnce<T>(
   const db = await admin();
   const usage = await ensureUsage(userId);
   const limit = quotaFor(usage.tier, kind);
-  const { data: res, error } = await db.rpc("reserve_usage", {
-    _user_id: userId,
-    _kind: kind,
-    _key: key,
-    _period: usage.billing_period,
-    _limit: limit as number,
-    _tier: usage.tier,
-    _ref: ref ?? undefined,
-  });
-  if (error || !res) {
-    console.error("reserve_usage failed", error);
-    throw new UsageError("ledger");
+  // Same key = same operation. A key whose earlier attempt failed moves to key#2, key#3 … so a
+  // genuine retry can run, while concurrent duplicates of a live attempt get "in_progress".
+  let r: { ok: boolean; id?: string; status: string; replay?: boolean } | null = null;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const { data: res, error } = await db.rpc("reserve_usage", {
+      _user_id: userId,
+      _kind: kind,
+      _key: attempt === 1 ? key : `${key}#${attempt}`,
+      _period: usage.billing_period,
+      _limit: limit as number,
+      _tier: usage.tier,
+      _ref: ref ?? undefined,
+    });
+    if (error || !res) {
+      console.error("reserve_usage failed", error);
+      throw new UsageError("ledger");
+    }
+    r = res as { ok: boolean; id?: string; status: string; replay?: boolean };
+    if (r.replay && r.status === "failed") continue;
+    break;
   }
-  const r = res as { ok: boolean; id?: string; status: string; replay?: boolean };
+  if (!r || (r.replay && r.status === "failed")) throw new UsageError("ledger");
   if (!r.ok && r.status === "over_limit") throw new UsageError("over_limit");
   if (r.replay && r.status === "succeeded") throw new UsageError("already_charged");
-  if (r.replay && r.status === "pending") throw new UsageError("in_progress");
+  if (r.replay) throw new UsageError("in_progress");
   if (!r.id) throw new UsageError("ledger");
-  // A replay of a failed key is not re-run: use a fresh key for a genuine new attempt.
-  if (r.replay) throw new UsageError("already_charged");
 
   try {
     const out = await work();

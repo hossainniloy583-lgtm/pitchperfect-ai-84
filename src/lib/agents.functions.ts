@@ -229,9 +229,9 @@ export const artifactAction = createServerFn({ method: "POST" })
     }
     if (data.action === "reveal") {
       if (art.kind !== "contact") throw new Error("Only contacts can be revealed.");
-      const { ensureUsage } = await import("./usage.server");
-      const usage = await ensureUsage(userId);
-      if (usage.lead_reveals_used >= usage.lead_reveal_limit) throw new Error("You've used all contact credits for this period.");
+      const { chargeOnce, UsageError } = await import("./usage.server");
+      try {
+      return await chargeOnce(userId, "lead_reveal", `agent_reveal:${art.id}`, art.id, async () => {
       const { data: p } = await supabase.from("prospects").select("business_name,website").eq("id", m.prospect_id).maybeSingle();
       const name = (d.contact?.["name"] ?? "").split(" ");
       const { webRevealLead } = await import("./leads.server");
@@ -239,14 +239,18 @@ export const artifactAction = createServerFn({ method: "POST" })
       const email = found?.email ?? null;
       if (!email) {
         await lead("No publicly listed email could be found for this contact, so no contact credit was used.");
-        return { ok: true, found: false };
+        return { charge: false, value: { ok: true, found: false } };
       }
       const generic = /^(info|hello|contact|admin|office|enquiries|support|sales|team)@/i.test(email);
       await db.from("agent_artifacts").update({ data: { ...d, contact: { ...(d.contact ?? {}), email, email_type: generic ? "generic" : "probable" } } as never }).eq("id", art.id);
-      await db.from("usage_periods").update({ lead_reveals_used: usage.lead_reveals_used + 1 }).eq("user_id", userId).eq("billing_period", usage.billing_period);
       await db.from("agent_usage_events").insert({ user_id: userId, mission_id: m.id, agent: "scout", kind: "contact_credit" });
       await lead(`Found a publicly listed ${generic ? "generic company" : "business"} email. 1 contact credit used.${generic ? " This is a shared inbox, not a verified direct contact." : " It's listed publicly but not independently verified."}`);
-      return { ok: true, found: true };
+      return { charge: true, value: { ok: true, found: true } };
+      });
+      } catch (e) {
+        if (e instanceof UsageError) throw new Error(e.code === "over_limit" ? "You've used all contact credits for this period." : "This contact lookup is already in progress.");
+        throw e;
+      }
     }
 
     // approve — conditional update makes double clicks idempotent

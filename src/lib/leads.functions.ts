@@ -157,7 +157,7 @@ export const revealLead = createServerFn({ method: "POST" })
     const { chargeOnce, UsageError } = await import("./usage.server");
     type RevealResult = { ok: true; lead: typeof lead } | { ok: false; error: string };
     // Natural idempotency key: one charge per lead, ever. Failed attempts are released and may retry.
-    const key = `reveal:${lead.id}:${crypto.randomUUID()}`;
+    const key = `reveal:${lead.id}`;
     try {
     return await chargeOnce<RevealResult>(userId, "lead_reveal", key, lead.id, async () => {
 
