@@ -404,7 +404,25 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
       await db.from("agent_artifacts").update({ status: "superseded" }).eq("mission_id", missionId).eq("agent", agent).eq("kind", kind).eq("status", "pending");
       await db.from("agent_artifacts").insert({ user_id: userId, mission_id: missionId, agent, kind, title: clip(out.artifact.title, 160), body: clip(out.artifact.body, 8000), data: { channel: out.artifact.channel, contact: out.artifact.contact } as never });
     }
-    await say(userId, missionId, agent, out.say || "Done.", agent === "verifier" && out.verdict ? { verdict: out.verdict } : {});
+    let claimMeta: Record<string, unknown> = {};
+    if (agent === "verifier") {
+      // Deterministic claim check runs before the AI verdict can pass a draft.
+      const { checkClaims, revisionNote } = await import("../claim-check");
+      const { loadClaimContext } = await import("../claim-check.server");
+      const cctx = await loadClaimContext(db, userId, mission.prospect_id);
+      const { data: drafts } = await db.from("agent_artifacts").select("id,agent,title,body").eq("mission_id", missionId).eq("status", "pending").in("agent", ["writer", "manager"]);
+      const failed = (drafts ?? []).map((d) => ({ d, c: checkClaims(d.body, cctx) })).filter((x) => x.c.verdict !== "pass");
+      if (failed.length) {
+        claimMeta = { claim_check: failed.map((x) => ({ artifact: x.d.id, title: x.d.title, verdict: x.c.verdict, issues: x.c.issues })) };
+        const critical = failed.filter((x) => x.c.verdict === "fail");
+        if (critical.length) {
+          out.verdict = "REVISION REQUIRED";
+          out.revisions = out.revisions ?? [];
+          for (const x of critical) out.revisions.push({ agent: x.d.agent as AgentId, request: `Remove unsupported claims in "${x.d.title}":\n${revisionNote(x.c)}` });
+        } else if (out.verdict === "PASS") out.verdict = "PASS WITH WARNINGS";
+      }
+    }
+    await say(userId, missionId, agent, out.say || "Done.", agent === "verifier" && out.verdict ? { verdict: out.verdict, ...claimMeta } : {});
     await db.from("agent_tasks").update({ status: "completed" }).eq("id", task.id);
 
     if (agent === "verifier" && out.verdict) {
