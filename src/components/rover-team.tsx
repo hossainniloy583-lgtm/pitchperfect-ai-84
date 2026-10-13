@@ -448,7 +448,7 @@ function ArtifactDialog({ artifact: a, onClose, onChanged }: { artifact: Mission
   const qc = useQueryClient();
   const [edit, setEdit] = useState<string | null>(null);
   const act = useMutation({
-    mutationFn: (v: { action: "approve" | "reject" | "revise" | "reveal" | "mark_sent" | "edit"; body?: string }) => artifactAction({ data: { id: a!.id, ...v } }),
+    mutationFn: (v: { action: "approve" | "reject" | "revise" | "reveal" | "mark_sent" | "edit"; body?: string }) => artifactAction({ data: { id: a!.id, version: a!.approval_version, ...v } }),
     onSuccess: (_r, v) => {
       toast.success({ approve: "Approved and saved", reject: "Rejected", revise: "Sent back for revision", reveal: "Reveal finished", mark_sent: "Marked as sent", edit: "Draft updated" }[v.action]);
       onChanged();

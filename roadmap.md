@@ -27,6 +27,6 @@
 - [x] Business Brain (Knowledge page): sourced, scoped, revisioned facts; confirm/correct/forget; website suggestions
 - [x] Agent Studio (Team page): rename, photo, role label, on/off, reset to default; Account Manager agent
 - [x] Proposal / account brief / handoff outputs from confirmed facts only
-- [ ] Work Desk "Needs your decision" inbox across prospects (menu renamed only)
-- [ ] Approval version invalidation, task dependencies and claim expiry (columns added, logic pending)
+- [x] Work Desk "Needs your decision" inbox across prospects (menu renamed only)
+- [x] Approval version invalidation, task dependencies and claim expiry (columns added, logic pending)
 - [ ] Close-the-tab background test on published site (blocked: needs publish + AI credits)

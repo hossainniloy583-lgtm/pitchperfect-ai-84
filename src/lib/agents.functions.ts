@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isApprovalCurrent } from "@/lib/agents/claim";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const uuid = z.string().uuid();
@@ -184,8 +185,8 @@ export const controlMission = createServerFn({ method: "POST" })
 
 export const artifactAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; action: string; body?: string; note?: string }) =>
-    z.object({ id: uuid, action: z.enum(["approve", "reject", "revise", "reveal", "mark_sent", "edit"]), body: z.string().max(8000).optional(), note: z.string().max(1000).optional() }).parse(d),
+  .inputValidator((d: { id: string; action: string; version?: number; body?: string; note?: string }) =>
+    z.object({ id: uuid, action: z.enum(["approve", "reject", "revise", "reveal", "mark_sent", "edit"]), version: z.number().int().optional(), body: z.string().max(8000).optional(), note: z.string().max(1000).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -200,7 +201,8 @@ export const artifactAction = createServerFn({ method: "POST" })
 
     if (data.action === "edit") {
       if (!data.body?.trim()) throw new Error("Draft cannot be empty.");
-      await db.from("agent_artifacts").update({ body: data.body.trim() }).eq("id", art.id);
+      // Any edit bumps the version, so an approval made against older content is rejected.
+      await db.from("agent_artifacts").update({ body: data.body.trim(), approval_version: art.approval_version + 1, ...(art.status === "approved" ? { status: "pending" } : {}) }).eq("id", art.id);
       return { ok: true };
     }
     if (data.action === "reject") {
@@ -248,7 +250,8 @@ export const artifactAction = createServerFn({ method: "POST" })
     }
 
     // approve — conditional update makes double clicks idempotent
-    const { data: claimed } = await db.from("agent_artifacts").update({ status: "approved" }).eq("id", art.id).eq("status", "pending").select("id");
+    if (!isApprovalCurrent(art.approval_version, data.version)) throw new Error("This draft changed since you opened it. Review the latest version, then approve.");
+    const { data: claimed } = await db.from("agent_artifacts").update({ status: "approved" }).eq("id", art.id).eq("status", "pending").eq("approval_version", art.approval_version).select("id");
     if (!claimed?.length) return { ok: true };
     const body = art.body.slice(0, 3900);
     if (art.kind === "outreach" || art.kind === "follow_up") {
@@ -271,6 +274,17 @@ export const artifactAction = createServerFn({ method: "POST" })
     }
     await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: m.prospect_id, kind: "note", detail: `Approved Rover Team output: ${art.title}` });
     return { ok: true };
+  });
+
+/** Outputs waiting for the user's approval across all prospects (Work Desk inbox). */
+export const listPendingDecisions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase.from("agent_artifacts")
+      .select("id,title,kind,agent,created_at,mission_id,agent_missions!inner(prospect_id,title,prospects(business_name))")
+      .eq("user_id", context.userId).eq("status", "pending").order("created_at", { ascending: false }).limit(8);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (data ?? []).map((a: any) => ({ id: a.id, title: a.title, kind: a.kind, mission_id: a.mission_id, created_at: a.created_at, prospect_id: a.agent_missions?.prospect_id as string, prospect: a.agent_missions?.prospects?.business_name ?? "Prospect" }));
   });
 
 /** Missions finished in the background since the user last looked. */
