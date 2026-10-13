@@ -1,4 +1,5 @@
 // Server-only helpers for the AI lead finder (Apollo + Lovable AI Gateway).
+import { extractCompleteLeads } from "./lead-jobs";
 const APOLLO = "https://connector-gateway.lovable.dev/apollo";
 const AI_URL = "https://ai.gateway.lovable.dev/v1/responses";
 export const LEAD_MODEL = "openai/gpt-6-astra";
@@ -48,7 +49,7 @@ export type ApolloPerson = {
   organization?: { name?: string; primary_domain?: string; website_url?: string; industry?: string };
 };
 
-export async function apolloSearch(filters: LeadFilters, perPage = 15) {
+export async function apolloSearch(filters: LeadFilters, perPage = 15, timeoutMs = 8_000) {
   const url = new URL(`${APOLLO}/api/v1/mixed_people/api_search`);
   const p = url.searchParams;
   for (const [k, v] of Object.entries(filters)) {
@@ -57,7 +58,13 @@ export async function apolloSearch(filters: LeadFilters, perPage = 15) {
   }
   p.set("per_page", String(perPage));
   p.set("page", "1");
-  const res = await fetch(url, { method: "POST", headers: apolloHeaders() });
+  const headers = apolloHeaders();
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", headers, signal: AbortSignal.timeout(timeoutMs) });
+  } catch {
+    throw new LeadError("apollo", "The lead database did not respond in time.");
+  }
   if (!res.ok) await apolloFail(res);
   const data = (await res.json()) as { people?: ApolloPerson[]; total_entries?: number };
   return { people: data.people ?? [], total: data.total_entries ?? 0 };
@@ -134,14 +141,27 @@ Return ONLY valid JSON:
 }
 Aim for up to 12 leads. Prefer businesses with an official website.`;
 
-async function callAI(body: Record<string, unknown>): Promise<string> {
+type AIOpts = { timeoutMs?: number; signal?: AbortSignal; onText?: (text: string) => void };
+
+/** Streams a Responses call. On deadline/abort it returns what arrived so far with timedOut=true. */
+async function callAIStream(body: Record<string, unknown>, opts: AIOpts = {}): Promise<{ text: string; timedOut: boolean }> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new LeadError("config", "AI is not configured.");
-  const res = await fetch(AI_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
-    body: JSON.stringify({ model: LEAD_MODEL, stream: true, store: false, ...body }),
-  });
+  const signals = [opts.signal, opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined].filter(Boolean) as AbortSignal[];
+  const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+  let text = "";
+  let res: Response;
+  try {
+    res = await fetch(AI_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
+      body: JSON.stringify({ model: LEAD_MODEL, stream: true, store: false, ...body }),
+      signal,
+    });
+  } catch (e) {
+    if (signal?.aborted) return { text: "", timedOut: true };
+    throw e;
+  }
   if (res.status === 429) throw new LeadError("rate_limit", "The AI is busy. Try again in a moment.");
   if (res.status === 402) throw new LeadError("ai_credits", "AI credits are exhausted for this workspace.");
   if (!res.ok || !res.body) {
@@ -151,26 +171,41 @@ async function callAI(body: Record<string, unknown>): Promise<string> {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
-  let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() ?? "";
-    for (const line of lines) {
-      if (!line.startsWith("data:")) continue;
-      const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
-      try {
-        const ev = JSON.parse(payload) as { type?: string; delta?: string };
-        if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
-      } catch {
-        /* ignore */
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
+      let grew = false;
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const ev = JSON.parse(payload) as { type?: string; delta?: string };
+          if (ev.type === "response.output_text.delta" && ev.delta) {
+            text += ev.delta;
+            grew = true;
+          }
+        } catch {
+          /* ignore */
+        }
       }
+      if (grew) opts.onText?.(text);
     }
+  } catch (e) {
+    if (signal?.aborted) return { text, timedOut: true };
+    throw e;
   }
-  return text;
+  return { text, timedOut: false };
+}
+
+async function callAI(body: Record<string, unknown>, opts: AIOpts = {}): Promise<string> {
+  const r = await callAIStream(body, opts);
+  if (r.timedOut) throw new LeadError("timeout", "The AI took too long to respond. Please try again.");
+  return r.text;
 }
 
 function parseJson<T>(text: string): T | null {
@@ -185,7 +220,10 @@ function parseJson<T>(text: string): T | null {
   }
 }
 
-export async function webSearchLeads(filters: LeadFilters): Promise<WebLead[]> {
+export async function webSearchLeads(
+  filters: LeadFilters,
+  opts: { timeoutMs?: number; signal?: AbortSignal; onLeads?: (leads: WebLead[]) => void } = {},
+): Promise<{ leads: WebLead[]; timedOut: boolean }> {
   const criteria = [
     filters.q_organization_keyword_tags?.length && `Industry/keywords: ${filters.q_organization_keyword_tags.join(", ")}`,
     filters.organization_locations?.length && `Location: ${filters.organization_locations.join(", ")}`,
@@ -195,14 +233,29 @@ export async function webSearchLeads(filters: LeadFilters): Promise<WebLead[]> {
   ]
     .filter(Boolean)
     .join("\n");
-  const text = await callAI({
-    instructions: WEB_SYSTEM,
-    tools: [{ type: "web_search" }],
-    input: [{ role: "user", content: `Find businesses matching:\n${criteria || "General B2B prospects"}` }],
-  });
-  const parsed = parseJson<{ leads?: WebLead[] }>(text);
-  const leads = (parsed?.leads ?? []).filter((l) => l.company_name && l.company_name.trim());
-  return leads.slice(0, 12);
+  const clean = (ls: WebLead[]) => ls.filter((l) => typeof l?.company_name === "string" && l.company_name.trim()).slice(0, 12);
+  let seen = 0;
+  const r = await callAIStream(
+    {
+      instructions: WEB_SYSTEM,
+      tools: [{ type: "web_search" }],
+      input: [{ role: "user", content: `Find businesses matching:\n${criteria || "General B2B prospects"}` }],
+    },
+    {
+      timeoutMs: opts.timeoutMs,
+      signal: opts.signal,
+      onText: (t) => {
+        const ls = clean(extractCompleteLeads<WebLead>(t));
+        if (ls.length > seen) {
+          seen = ls.length;
+          opts.onLeads?.(ls);
+        }
+      },
+    },
+  );
+  const parsed = r.timedOut ? null : parseJson<{ leads?: WebLead[] }>(r.text);
+  const leads = clean(parsed?.leads ?? extractCompleteLeads<WebLead>(r.text));
+  return { leads, timedOut: r.timedOut };
 }
 
 // Reveal contact details for a web-sourced lead from its public website.
@@ -249,13 +302,14 @@ When refining ("more", "only in Berlin", "bigger companies"), rebuild the full s
 export async function planSearch(
   history: { role: "user" | "assistant"; content: string }[],
   userContext: string,
+  opts: AIOpts = {},
 ): Promise<{ reply: string; search: LeadFilters | null }> {
   const text = await callAI({
     reasoning: { effort: "low", summary: "auto" },
     include: ["reasoning.encrypted_content"],
     instructions: `${SYSTEM}\n\nAbout the user (their agency/services, use to pick sensible roles):\n${userContext}`,
     input: history.map((m) => ({ role: m.role, content: m.content })),
-  });
+  }, opts);
   const parsed = parseJson<{ reply?: string; search?: LeadFilters | null }>(text);
   if (parsed) return { reply: parsed.reply || "Here's what I found.", search: parsed.search ?? null };
   return { reply: text.trim() || "Sorry, I couldn't understand that. Could you rephrase?", search: null };
