@@ -23,6 +23,8 @@ export const getMyContext = createServerFn({ method: "GET" })
       subscription: subRes.data ?? { plan: "Free", status: "active" },
       plan: ent.plan,
       isAdmin: ent.isAdmin,
+      planSource: ent.source,
+      billedPlan: ent.billedPlan,
     };
   });
 
