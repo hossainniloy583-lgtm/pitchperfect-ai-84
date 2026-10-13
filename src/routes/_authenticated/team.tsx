@@ -64,13 +64,13 @@ function AgentCard({ id, agent }: { id: AgentId; agent: ReturnType<ReturnType<ty
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   async function upload(file: File) {
-    if (!ALLOWED.includes(file.type)) return toast.error("Use a PNG, JPEG or WebP image.");
-    if (file.size > 2 * 1024 * 1024) return toast.error("Image must be under 2 MB.");
+    if (!ALLOWED.includes(file.type)) { toast.error("Use a PNG, JPEG or WebP image."); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("Image must be under 2 MB."); return; }
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
     const path = `${u.user.id}/${id}-${Date.now()}.${file.type.split("/")[1]}`;
     const { error } = await supabase.storage.from("agent-avatars").upload(path, file, { contentType: file.type, upsert: true });
-    if (error) return toast.error("Upload failed.");
+    if (error) { toast.error("Upload failed."); return; }
     await save({ avatar_path: path });
   }
 
