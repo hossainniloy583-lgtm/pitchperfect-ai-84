@@ -583,6 +583,36 @@ export type Database = {
         }
         Relationships: []
       }
+      entitlement_overrides: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          reason: string
+          tier: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          reason: string
+          tier: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          reason?: string
+          tier?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       lead_chat_messages: {
         Row: {
           chat_id: string
@@ -1155,6 +1185,54 @@ export type Database = {
         }
         Relationships: []
       }
+      usage_ledger: {
+        Row: {
+          billing_period: string
+          created_at: string
+          effective_tier: string
+          id: string
+          idempotency_key: string
+          kind: string
+          quantity: number
+          quota_limit: number
+          reason: string | null
+          ref_id: string | null
+          settled_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          billing_period: string
+          created_at?: string
+          effective_tier: string
+          id?: string
+          idempotency_key: string
+          kind: string
+          quantity?: number
+          quota_limit: number
+          reason?: string | null
+          ref_id?: string | null
+          settled_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          billing_period?: string
+          created_at?: string
+          effective_tier?: string
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          quantity?: number
+          quota_limit?: number
+          reason?: string | null
+          ref_id?: string | null
+          settled_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       usage_periods: {
         Row: {
           analyses_used: number
@@ -1268,6 +1346,22 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      reserve_usage: {
+        Args: {
+          _key: string
+          _kind: string
+          _limit: number
+          _period: string
+          _ref?: string
+          _tier: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      settle_usage: {
+        Args: { _id: string; _reason?: string; _status: string }
+        Returns: string
       }
       wake_agent_runner: { Args: never; Returns: undefined }
     }
