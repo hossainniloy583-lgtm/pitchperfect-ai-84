@@ -91,7 +91,7 @@ export const proposeFromWebsite = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ url: z.string().trim().min(4).max(300) }).parse(d))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
-    await enforceRateLimit(context.userId, "ai");
+    await enforceRateLimit(context.userId, "analyze");
     const { fetchSiteSnapshot } = await import("./scrape.server");
     const snap = await fetchSiteSnapshot(data.url);
     if (!snap.ok) return { ok: false as const, reason: snap.reason ?? "We couldn't read that website." };

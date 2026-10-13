@@ -1,3 +1,6 @@
+import { listAgentIdentities } from "@/lib/brain.functions";
+import { setIdentityOverrides } from "@/lib/agents/identity";
+import { BookOpen, Bot } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -39,18 +42,25 @@ import {
 import { Logo } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
+function useIdentitySync() {
+  const { data } = useQuery({ queryKey: ["agent-identities"], queryFn: () => listAgentIdentities(), staleTime: 30 * 60_000 });
+  useEffect(() => { if (data) setIdentityOverrides(data); }, [data]);
+}
+
 export function useMyContext() {
   return useQuery({ queryKey: ["me"], queryFn: () => getMyContext() });
 }
 
 const mainNav = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Work Desk", icon: LayoutDashboard },
   { to: "/leads", label: "Discover", icon: Radar },
   { to: "/prospects", label: "Prospects", icon: Users },
   { to: "/pipeline", label: "Clients / Pipeline", icon: KanbanSquare, feature: "pipeline" },
 ] as const;
 
 const secondaryNav = [
+  { to: "/knowledge", label: "Knowledge", icon: BookOpen },
+  { to: "/team", label: "Team", icon: Bot },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -70,6 +80,7 @@ export function AppShell({
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data } = useMyContext();
+  useIdentitySync();
   const { data: leadUsage } = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
   const { data: notices } = useQuery({ queryKey: ["mission-notices"], queryFn: () => listCompletionNotices(), refetchInterval: 45_000, refetchIntervalInBackground: false });
   useEffect(() => {
