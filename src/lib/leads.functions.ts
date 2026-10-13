@@ -168,7 +168,7 @@ export const revealLead = createServerFn({ method: "POST" })
     try {
       return await chargeOnce<RevealResult>(userId, "lead_reveal", key, lead.id, async () => {
         const { result: r, trail } = await enrichContact(lead);
-        if (!hasBillableContact(r)) {
+        if (!r || !hasBillableContact(r)) {
           // No usable contact: record the attempt, keep any sourced person, charge nothing.
           await supabaseAdmin
             .from("leads")

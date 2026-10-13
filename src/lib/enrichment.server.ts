@@ -140,6 +140,6 @@ export async function enrichContact(lead: LeadForEnrich, budget = 2) {
   return { result: last, trail };
 }
 
-export function hasBillableContact(r: ContactResult | null): r is ContactResult {
+export function hasBillableContact(r: ContactResult | null): boolean {
   return Boolean(r && (r.email || r.phone));
 }
