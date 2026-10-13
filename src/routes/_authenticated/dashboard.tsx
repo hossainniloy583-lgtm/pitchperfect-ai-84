@@ -7,6 +7,7 @@ import { AppShell, useMyContext } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, Stat, StatusBadge } from "@/components/data-bits";
 import { listProspects } from "@/lib/prospects.functions";
 import { listActionCenter } from "@/lib/workflow.functions";
+import { listPendingDecisions } from "@/lib/agents.functions";
 import { nextAction } from "@/lib/next-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,7 @@ function Dashboard() {
     queryFn: () => listProspects(),
   });
   const { data: followUps } = useQuery({ queryKey: ["action-center"], queryFn: () => listActionCenter() });
+  const { data: decisions } = useQuery({ queryKey: ["pending-decisions"], queryFn: () => listPendingDecisions() });
 
   const rows = prospects ?? [];
   const analyzed = rows.filter((p) => p.opportunity_score != null);
@@ -75,6 +77,24 @@ function Dashboard() {
          <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="border-l-2 border-warning bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Follow-ups due</span><strong className="ml-2 tabular-nums">{due.length}</strong></div><div className="border-l-2 border-primary bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Need research</span><strong className="ml-2 tabular-nums">{needsReview}</strong></div><div className="border-l-2 border-success bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Ready to contact</span><strong className="ml-2 tabular-nums">{outreachReady}</strong></div></div>
          {due.slice(0, 3).map((a) => <Link key={a.id} to="/prospects/$id" params={{ id: a.prospect_id }} className="mt-2 flex items-center gap-2 text-sm text-primary hover:underline"><Clock3 className="size-4" /> {a.prospects?.business_name ?? "Prospect"} · Follow up {a.due_at ? formatDistanceToNow(new Date(a.due_at), { addSuffix: true }) : "now"}</Link>)}
        </section>
+
+      <section className="mt-5 border-b border-border pb-5">
+        <p className="text-xs font-semibold uppercase text-primary">Needs your decision</p>
+        {decisions?.length ? (
+          <ul className="mt-2 space-y-1.5">
+            {decisions.map((d) => (
+              <li key={d.id}>
+                <Link to="/prospects/$id/agents/$missionId" params={{ id: d.prospect_id, missionId: d.mission_id }} className="flex items-center gap-2 text-sm hover:underline">
+                  <Sparkles className="size-4 text-primary" /> <span className="font-medium">{d.title}</span>
+                  <span className="text-muted-foreground">· {d.prospect} · {formatDistanceToNow(new Date(d.created_at), { addSuffix: true })}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">No Rover Team outputs are waiting for approval.</p>
+        )}
+      </section>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
