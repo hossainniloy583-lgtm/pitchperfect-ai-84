@@ -141,7 +141,7 @@ Return ONLY valid JSON:
 }
 Aim for up to 12 leads. Prefer businesses with an official website.`;
 
-type AIOpts = { timeoutMs?: number; signal?: AbortSignal; onText?: (text: string) => void };
+type AIOpts = { timeoutMs?: number | undefined; signal?: AbortSignal | undefined; onText?: (text: string) => void };
 
 /** Streams a Responses call. On deadline/abort it returns what arrived so far with timedOut=true. */
 async function callAIStream(body: Record<string, unknown>, opts: AIOpts = {}): Promise<{ text: string; timedOut: boolean }> {
@@ -156,7 +156,7 @@ async function callAIStream(body: Record<string, unknown>, opts: AIOpts = {}): P
       method: "POST",
       headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
       body: JSON.stringify({ model: LEAD_MODEL, stream: true, store: false, ...body }),
-      signal,
+      signal: signal ?? null,
     });
   } catch (e) {
     if (signal?.aborted) return { text: "", timedOut: true };
@@ -222,7 +222,7 @@ function parseJson<T>(text: string): T | null {
 
 export async function webSearchLeads(
   filters: LeadFilters,
-  opts: { timeoutMs?: number; signal?: AbortSignal; onLeads?: (leads: WebLead[]) => void } = {},
+  opts: { timeoutMs?: number | undefined; signal?: AbortSignal | undefined; onLeads?: (leads: WebLead[]) => void } = {},
 ): Promise<{ leads: WebLead[]; timedOut: boolean }> {
   const criteria = [
     filters.q_organization_keyword_tags?.length && `Industry/keywords: ${filters.q_organization_keyword_tags.join(", ")}`,
