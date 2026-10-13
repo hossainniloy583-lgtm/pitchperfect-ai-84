@@ -219,14 +219,17 @@ export type Database = {
         Row: {
           id: number
           token: string
+          url: string
         }
         Insert: {
           id?: number
           token?: string
+          url?: string
         }
         Update: {
           id?: number
           token?: string
+          url?: string
         }
         Relationships: []
       }
@@ -1071,6 +1074,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      wake_agent_runner: { Args: never; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
