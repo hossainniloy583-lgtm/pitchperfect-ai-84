@@ -84,7 +84,8 @@ export const ANALYSIS_SCHEMA_HINT = `{
   "priority": "High" | "Medium" | "Low",
   "score_explanation": "one or two sentences explaining the score in terms of fit with the user's services",
   "executive_summary": "3-5 sentences",
-  "observations": [{ "type": "observed" | "inferred" | "unknown", "text": "", "confidence": "High" | "Medium" | "Low", "evidence": "" }],
+  "observations": [{ "id": "e1", "type": "observed" | "inferred" | "unknown", "category": "website" | "social" | "contact" | "offer" | "timing" | "general", "text": "", "confidence": "High" | "Medium" | "Low", "evidence": "", "url": "fetched URL or empty", "excerpt": "short verbatim quote copied from SOURCE, or empty" }],
+  "score_components": { "fit": { "rating": 0-5 | null, "reason": "", "evidence_ids": ["e1"] }, "need": {...}, "timing": {...}, "reachability": {...} },
   "top_opportunities": [{ "title": "", "impact": "High" | "Medium-High" | "Medium", "description": "", "suggested_service": "", "confidence": "High" | "Medium" | "Low", "evidence": "" }],
   "website_analysis": { "score": 0-100, "strengths": [], "issues": [], "opportunities": [], "confidence": "High" | "Medium" | "Low", "evidence": "" },
   "social_analysis": { "score": 0-100, "strengths": [], "issues": [], "opportunities": [], "confidence": "", "evidence": "" },
@@ -96,6 +97,7 @@ export const ANALYSIS_SCHEMA_HINT = `{
   "outreach": { "email": "", "instagram": "", "linkedin": "", "whatsapp": "", "follow_up": "" }
 }
 
+Rate each score component 0-5 citing observation ids; use null when there is no evidence (never guess). observed requires a verbatim excerpt from SOURCE. A negative claim (\"no booking\", \"missing\") needs a quoted excerpt or must be inferred.
 Provide exactly 3 top_opportunities, at most 3 recommended_services, 3-5 quick_wins, and 3 sales_angles.`;
 
 type Raw = Record<string, unknown>;
@@ -146,7 +148,12 @@ export function validateReport(input: unknown) {
       text: asString(x["text"]),
       confidence: asString(x["confidence"], "Medium"),
       evidence: asString(x["evidence"]),
+      id: asString(x["id"]),
+      category: asString(x["category"], "general"),
+      url: asString(x["url"]),
+      excerpt: asString(x["excerpt"]),
     })),
+    score_components: (o["score_components"] && typeof o["score_components"] === "object" ? o["score_components"] : {}) as Record<string, unknown>,
     top_opportunities: arr(o["top_opportunities"])
       .slice(0, 3)
       .map((x) => ({
