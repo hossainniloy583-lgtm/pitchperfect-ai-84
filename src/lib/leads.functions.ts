@@ -230,7 +230,7 @@ export const revealLead = createServerFn({ method: "POST" })
     return { charge: true, value: { ok: true as const, lead: updated ?? lead } };
       });
     } catch (e) {
-      if (e instanceof UsageError) return { ok: false as const, error: e.code === "over_limit" ? "NO_LEAD_CREDITS" : "This reveal is already in progress." };
+      if (e instanceof UsageError) return { ok: false as const, error: e.code === "over_limit" ? "NO_LEAD_CREDITS" : e.code === "already_charged" ? "This contact was already revealed." : "This reveal is already in progress." };
       throw e;
     }
   });

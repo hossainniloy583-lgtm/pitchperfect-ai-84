@@ -248,7 +248,7 @@ export const artifactAction = createServerFn({ method: "POST" })
       return { charge: true, value: { ok: true, found: true } };
       });
       } catch (e) {
-        if (e instanceof UsageError) throw new Error(e.code === "over_limit" ? "You've used all contact credits for this period." : "This contact lookup is already in progress.");
+        if (e instanceof UsageError) throw new Error(e.code === "over_limit" ? "You've used all contact credits for this period." : e.code === "already_charged" ? "This contact was already looked up." : "This contact lookup is already in progress.");
         throw e;
       }
     }

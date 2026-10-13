@@ -67,7 +67,7 @@ export async function chargeOnce<T>(
       _period: usage.billing_period,
       _limit: limit as number,
       _tier: usage.tier,
-      _ref: ref ?? undefined,
+      ...(ref ? { _ref: ref } : {}),
     });
     if (error || !res) {
       console.error("reserve_usage failed", error);
@@ -85,7 +85,7 @@ export async function chargeOnce<T>(
 
   try {
     const out = await work();
-    await db.rpc("settle_usage", { _id: r.id, _status: out.charge ? "succeeded" : "failed", _reason: out.charge ? undefined : "no billable outcome" });
+    await db.rpc("settle_usage", out.charge ? { _id: r.id, _status: "succeeded" } : { _id: r.id, _status: "failed", _reason: "no billable outcome" });
     return out.value;
   } catch (e) {
     await db.rpc("settle_usage", { _id: r.id, _status: "failed", _reason: e instanceof Error ? e.message.slice(0, 200) : "error" });
