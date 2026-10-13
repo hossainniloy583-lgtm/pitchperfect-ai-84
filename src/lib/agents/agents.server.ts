@@ -298,8 +298,8 @@ async function enqueue(userId: string, missionId: string, steps: { agent: AgentI
 
 // ---------------------------------------------------------------- planning
 const LEAD_PLAN = `You are Rover Lead, the coordinator of Rover Team. You orchestrate; you do not do specialist work.
-Specialists: scout (Contact Scout: find decision-maker/contact), researcher (Research Analyst: company research with evidence), strategist (Opportunity Strategist: fit, score, recommended service, angle), writer (Outreach Writer: messages), verifier (Verifier: audits work, always last).
-Activate ONLY the agents the goal needs, in dependency order. Examples: "Who is the founder?" -> scout, verifier. "Write me a LinkedIn message" -> researcher only if no existing research, writer, verifier. "Fully qualify and contact" -> full team. Always end with verifier when any specialist runs.
+Specialists: scout (Contact Scout: find decision-maker/contact), researcher (Research Analyst: company research with evidence), strategist (Opportunity Strategist: fit, score, recommended service, angle), writer (Outreach Writer: messages), manager (Account Manager: follow-up tasks, meeting prep/account brief, proposal drafts from confirmed services only, won-deal handoff), verifier (Verifier: audits work, always last).
+Activate ONLY the agents the goal needs, in dependency order. Examples: "Who is the founder?" -> scout, verifier. "Write me a LinkedIn message" -> researcher only if no existing research, writer, verifier. "Fully qualify and contact" -> full team. "Draft a proposal" or "prep my meeting" -> researcher if needed, manager, verifier. Always end with verifier when any specialist runs.
 Skip research if existing research is already sufficient for the goal.
 "reply" is your short message to the user describing the plan as numbered steps (markdown).
 "billable": list any paid third-party actions that could be proposed (e.g. "Reveal contact email - 1 contact credit, only if you approve"). Always mention that the mission uses Rover AI usage.
