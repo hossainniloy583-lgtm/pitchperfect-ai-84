@@ -193,6 +193,7 @@ function SidebarContent({
   usage,
   leadUsage,
   plan,
+  planNote,
   name,
   email,
 }: {
