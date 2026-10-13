@@ -272,3 +272,20 @@ export const artifactAction = createServerFn({ method: "POST" })
     await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: m.prospect_id, kind: "note", detail: `Approved Rover Team output: ${art.title}` });
     return { ok: true };
   });
+
+/** Missions finished in the background since the user last looked. */
+export const listCompletionNotices = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("agent_missions")
+      .select("id,prospect_id,title")
+      .eq("user_id", context.userId)
+      .eq("completion_unseen", true)
+      .limit(5);
+    if (data?.length) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("agent_missions").update({ completion_unseen: false }).in("id", data.map((m) => m.id)).eq("user_id", context.userId);
+    }
+    return data ?? [];
+  });
