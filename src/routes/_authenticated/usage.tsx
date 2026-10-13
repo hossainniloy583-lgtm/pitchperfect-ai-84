@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { PLANS } from "@/lib/prospectiq";
 import { listProspects } from "@/lib/prospects.functions";
-import { getLeadUsage } from "@/lib/leads.functions";
+import { getUsageReport } from "@/lib/usage.functions";
 
 export const Route = createFileRoute("/_authenticated/usage")({
   head: () => ({
@@ -25,18 +25,34 @@ export const Route = createFileRoute("/_authenticated/usage")({
 function UsagePage() {
   const { data: me } = useMyContext();
   const { data: prospects } = useQuery({ queryKey: ["prospects"], queryFn: () => listProspects() });
-  const { data: leadUsage } = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
-
-  const used = me?.usage?.analyses_used ?? 0;
-  const limit = me?.usage?.analysis_limit ?? 10;
-  const plan = me?.plan ?? "Free";
+  const { data: report } = useQuery({ queryKey: ["usage-report"], queryFn: () => getUsageReport(), refetchOnWindowFocus: true });
+  const q = (k: string) => report?.quotas.find((x) => x.kind === k);
+  const analysis = q("analysis");
+  const reveal = q("lead_reveal");
+  const outreach = q("outreach");
+  const used = analysis?.used ?? me?.usage?.analyses_used ?? 0;
+  const limit = analysis?.limit ?? me?.usage?.analysis_limit ?? 10;
+  const plan = report?.effectivePlan ?? me?.plan ?? "Free";
+  const fmt = (x?: { remaining: number | null; limit: number | null }) => (!x ? "—" : x.limit === null ? "Unlimited" : `${x.remaining} / ${x.limit}`);
   const analyzed = (prospects ?? []).filter((p) => p.opportunity_score != null).length;
 
   return (
     <AppShell title="Usage" subtitle="Your plan and monthly credit balances">
-      <div className="grid gap-4 sm:grid-cols-3">
+      {report && report.source !== "subscription" && (
+        <div role="note" className="surface mb-4 border-primary/40 p-4 text-sm">
+          <p className="font-medium">
+            You're using {report.effectivePlan} limits. Your plan on file is {report.contractPlan}.
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            Reason: {report.overrideReason}.{" "}
+            {report.overrideExpiresAt ? `Ends ${new Date(report.overrideExpiresAt).toLocaleString()}.` : "No end date — this lasts while the admin role is assigned."}
+          </p>
+        </div>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="AI analyses remaining" value={`${Math.max(limit - used, 0)} / ${limit}`} hint={`${plan} plan · 1 per successful analysis`} icon={<Gauge className="size-4" />} />
-        <Stat label="Lead reveals remaining" value={leadUsage ? `${Math.max(leadUsage.limit - leadUsage.used, 0)} / ${leadUsage.limit}` : "—"} hint="1 per successful contact reveal" icon={<Users className="size-4" />} />
+        <Stat label="Lead reveals remaining" value={fmt(reveal)} hint="1 per successful contact reveal" icon={<Users className="size-4" />} />
+        <Stat label="Outreach rewrites remaining" value={fmt(outreach)} hint="1 per successful rewrite" icon={<Sparkles className="size-4" />} />
         <Stat label="Reports generated" value={analyzed} hint="all time" icon={<Sparkles className="size-4" />} />
         <Stat label="Prospects saved" value={prospects?.length ?? 0} hint="all time" icon={<Users className="size-4" />} />
       </div>
@@ -54,6 +70,24 @@ function UsagePage() {
            credit. Revealing a contact uses one lead credit only when successful. Outreach rewrites have separate monthly limits on Free and Starter plans.
         </p>
       </div>
+
+      {report && (
+        <details className="surface mt-6 p-6 text-sm">
+          <summary className="cursor-pointer font-semibold">Usage record for {report.period}</summary>
+          <table className="mt-3 w-full text-left">
+            <thead className="text-xs text-muted-foreground"><tr><th className="py-1">Credit</th><th>Used</th><th>Charged</th><th>Before record-keeping</th><th>Not charged (failed)</th><th>Refunded</th><th>In progress</th></tr></thead>
+            <tbody className="tabular-nums">
+              {report.quotas.map((x) => (
+                <tr key={x.kind} className="border-t">
+                  <td className="py-1">{x.kind === "analysis" ? "Analyses" : x.kind === "lead_reveal" ? "Lead reveals" : "Outreach"}</td>
+                  <td>{x.used}</td><td>{x.ledgerSucceeded}</td><td>{x.preLedger}</td><td>{x.failed}</td><td>{x.refunded}</td><td>{x.pending}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-muted-foreground">Every charge is recorded once and only after a successful result. Failed attempts are listed but never charged.</p>
+        </details>
+      )}
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((p) => (
