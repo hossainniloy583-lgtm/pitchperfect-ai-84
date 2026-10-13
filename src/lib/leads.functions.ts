@@ -98,7 +98,7 @@ export const sendLeadMessage = createServerFn({ method: "POST" })
           people = r.people;
           total = r.total;
         } catch (e) {
-          if (e instanceof LeadError && (e.code === "apollo_access" || e.code === "rate_limit" || e.code === "apollo")) {
+          if (e instanceof LeadError && (e.code === "config" || e.code === "apollo_access" || e.code === "rate_limit" || e.code === "apollo")) {
             console.warn("Apollo unavailable, falling back to web research:", e.code);
             source = "web";
             webLeads = await webSearchLeads(filters);
