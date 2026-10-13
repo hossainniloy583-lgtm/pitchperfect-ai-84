@@ -12,20 +12,22 @@ import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { AGENTS, ARTIFACT_LABELS, MISSION_STATUS_LABEL, MISSION_TEMPLATES, type AgentId } from "@/lib/agents/registry";
+import { resolveAgent, useAgentIdentities, ARTIFACT_LABELS, MISSION_STATUS_LABEL, MISSION_TEMPLATES, type AgentId } from "@/lib/agents/registry";
 import { artifactAction, controlMission, createMission, getMission, listMissions, sendMissionMessage, tickMission } from "@/lib/agents.functions";
 
 const ACTIVE = new Set(["running", "planning"]);
 
 function AgentAvatar({ agent, size = 32, pulse }: { agent: string; size?: number; pulse?: boolean }) {
+  const resolve = useAgentIdentities();
   if (agent === "user") {
     return <div className="grid shrink-0 place-items-center rounded-full bg-primary text-primary-foreground text-xs font-semibold" style={{ width: size, height: size }}>You</div>;
   }
-  const def = AGENTS[agent as AgentId] ?? AGENTS.lead;
-  const initials = def.name.split(" ").map((w) => w[0]).join("").slice(0, 2);
+  const def = resolve(agent);
   return (
     <div className="relative shrink-0">
-      <div className="grid place-items-center rounded-full bg-card text-[11px] font-semibold text-foreground" style={{ width: size, height: size, boxShadow: `0 0 0 2px ${def.color}` }}>{initials}</div>
+      {def.avatarUrl
+        ? <img src={def.avatarUrl} alt={def.name} className="rounded-full object-cover" style={{ width: size, height: size, boxShadow: `0 0 0 2px ${def.color}` }} />
+        : <div className="grid place-items-center rounded-full bg-card text-[11px] font-semibold text-foreground" style={{ width: size, height: size, boxShadow: `0 0 0 2px ${def.color}` }}>{def.initials}</div>}
       {pulse && <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 animate-pulse rounded-full ring-2 ring-background" style={{ background: def.color }} />}
     </div>
   );
@@ -127,6 +129,7 @@ export function RoverTeamTab({ prospectId, businessName }: { prospectId: string;
 type MissionData = Awaited<ReturnType<typeof getMission>>;
 
 export function MissionRoom({ prospectId, missionId }: { prospectId: string; missionId: string }) {
+  useAgentIdentities();
   const qc = useQueryClient();
   const key = ["mission", missionId];
   const { data, isLoading, error } = useQuery({
@@ -216,7 +219,7 @@ export function MissionRoom({ prospectId, missionId }: { prospectId: string; mis
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{m.title}</p>
             <p className="text-xs text-muted-foreground">
-              {isChat ? "Ask Rover" : runningTask ? `Your Rover Team is working · ${AGENTS[runningTask.agent as AgentId]?.name} ${AGENTS[runningTask.agent as AgentId]?.working.toLowerCase()}…` : MISSION_STATUS_LABEL[m.status]}
+              {isChat ? "Ask Rover" : runningTask ? `Your Rover Team is working · ${resolveAgent(runningTask.agent).name} ${resolveAgent(runningTask.agent).working.toLowerCase()}…` : MISSION_STATUS_LABEL[m.status]}
             </p>
           </div>
           {!isChat && (
@@ -235,7 +238,7 @@ export function MissionRoom({ prospectId, missionId }: { prospectId: string; mis
         <div ref={scroller} className="flex-1 space-y-5 overflow-y-auto px-4 py-5" style={{ maxHeight: "65vh" }}>
           {data.messages.map((msg) => {
             const meta = (msg.meta ?? {}) as { kind?: string; verdict?: string; task_id?: string; options?: string[] };
-            const def = AGENTS[msg.agent as AgentId];
+            const def = resolveAgent(msg.agent);
             const mine = msg.agent === "user";
             return (
               <div key={msg.id} className={cn("flex gap-3", mine && "flex-row-reverse")}>
@@ -266,7 +269,7 @@ export function MissionRoom({ prospectId, missionId }: { prospectId: string; mis
           {(send.isPending || runningTask || m.status === "planning") && (
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
               <AgentAvatar agent={runningTask?.agent ?? "lead"} pulse />
-              <span>{runningTask ? `${AGENTS[runningTask.agent as AgentId]?.name} is ${AGENTS[runningTask.agent as AgentId]?.working.toLowerCase()}…` : "Rover Lead is thinking…"}</span>
+              <span>{runningTask ? `${resolveAgent(runningTask.agent).name} is ${resolveAgent(runningTask.agent).working.toLowerCase()}…` : "Rover Lead is thinking…"}</span>
             </div>
           )}
         </div>
@@ -324,7 +327,7 @@ function PlanCard({ data, onStart, onSaved }: { data: MissionData; onStart: () =
                 <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setSteps(steps.filter((_, j) => j !== i))} aria-label="Remove step"><X className="h-3.5 w-3.5" /></Button>
               </div>
             ) : (
-              <span><span className="font-medium" style={{ color: AGENTS[s.agent as AgentId]?.color }}>{AGENTS[s.agent as AgentId]?.name}</span> — {s.instruction}</span>
+              <span><span className="font-medium" style={{ color: resolveAgent(s.agent).color }}>{resolveAgent(s.agent).name}</span> — {s.instruction}</span>
             )}
           </li>
         ))}
@@ -349,7 +352,7 @@ function SidePanels({ data, onChanged }: { data: MissionData; onChanged: () => v
     const map = new Map<string, string>();
     for (const t of data.tasks) {
       const cur = map.get(t.agent);
-      if (t.status === "running") map.set(t.agent, AGENTS[t.agent as AgentId]?.working ?? "Working");
+      if (t.status === "running") map.set(t.agent, resolveAgent(t.agent).working ?? "Working");
       else if (!cur || cur === "Complete") map.set(t.agent, TASK_LABEL[t.status] ?? t.status);
     }
     for (const a of data.artifacts) if (a.status === "pending" && map.get(a.agent) === "Complete") map.set(a.agent, "Needs approval");
@@ -364,8 +367,8 @@ function SidePanels({ data, onChanged }: { data: MissionData; onChanged: () => v
           <ol className="space-y-1.5">
             {data.tasks.map((t) => (
               <li key={t.id} className="flex items-start gap-2 text-xs">
-                <span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", t.status === "running" && "animate-pulse")} style={{ background: t.status === "completed" ? AGENTS[t.agent as AgentId]?.color : t.status === "failed" ? "var(--destructive)" : "var(--muted-foreground)", opacity: t.status === "cancelled" ? 0.3 : 1 }} />
-                <span className={cn("flex-1", t.status === "cancelled" && "line-through opacity-60")}><span className="font-medium">{AGENTS[t.agent as AgentId]?.short}</span> · {t.instruction.slice(0, 90)}</span>
+                <span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", t.status === "running" && "animate-pulse")} style={{ background: t.status === "completed" ? resolveAgent(t.agent).color : t.status === "failed" ? "var(--destructive)" : "var(--muted-foreground)", opacity: t.status === "cancelled" ? 0.3 : 1 }} />
+                <span className={cn("flex-1", t.status === "cancelled" && "line-through opacity-60")}><span className="font-medium">{resolveAgent(t.agent).short}</span> · {t.instruction.slice(0, 90)}</span>
                 <span className="text-muted-foreground">{TASK_LABEL[t.status]}</span>
               </li>
             ))}
@@ -377,8 +380,8 @@ function SidePanels({ data, onChanged }: { data: MissionData; onChanged: () => v
           <ul className="space-y-2">
             {agentStates.map(([a, s]) => (
               <li key={a} className="flex items-center gap-2 text-sm">
-                <AgentAvatar agent={a} size={24} pulse={s === AGENTS[a as AgentId]?.working} />
-                <span className="flex-1">{AGENTS[a as AgentId]?.name}</span>
+                <AgentAvatar agent={a} size={24} pulse={s === resolveAgent(a).working} />
+                <span className="flex-1">{resolveAgent(a).name}</span>
                 <span className="text-xs text-muted-foreground">{s}</span>
               </li>
             ))}
@@ -390,7 +393,7 @@ function SidePanels({ data, onChanged }: { data: MissionData; onChanged: () => v
           <ul className="space-y-2">
             {data.artifacts.map((a) => (
               <li key={a.id}>
-                <button type="button" onClick={() => setOpen(a)} className="w-full rounded-lg border border-border p-2.5 text-left transition-colors hover:bg-muted/40" style={{ borderLeft: `3px solid ${AGENTS[a.agent as AgentId]?.color}` }}>
+                <button type="button" onClick={() => setOpen(a)} className="w-full rounded-lg border border-border p-2.5 text-left transition-colors hover:bg-muted/40" style={{ borderLeft: `3px solid ${resolveAgent(a.agent).color}` }}>
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{ARTIFACT_LABELS[a.kind] ?? a.kind}{a.verdict ? ` · ${a.verdict}` : ""}</p>
                   <p className="line-clamp-2 text-sm font-medium">{a.title}</p>
                   <p className="text-[11px] capitalize text-muted-foreground">{a.status}</p>
@@ -416,7 +419,7 @@ function SidePanels({ data, onChanged }: { data: MissionData; onChanged: () => v
                 <span className={cn("mr-1 rounded px-1 py-0.5 text-[10px] font-medium uppercase", s.classification === "observed" ? "bg-primary/10 text-primary" : s.classification === "inferred" ? "bg-muted text-foreground" : "bg-muted text-muted-foreground")}>{s.classification}</span>
                 {s.claim}
                 <p className="mt-0.5 text-muted-foreground">
-                  {AGENTS[s.agent as AgentId]?.short} · {s.confidence} confidence · {format(new Date(s.created_at), "d MMM HH:mm")}
+                  {resolveAgent(s.agent).short} · {s.confidence} confidence · {format(new Date(s.created_at), "d MMM HH:mm")}
                   {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-primary hover:underline">source<ExternalLink className="h-3 w-3" /></a>}
                 </p>
                 {s.snippet && <p className="mt-0.5 border-l-2 border-border pl-2 italic text-muted-foreground">{s.snippet}</p>}
@@ -465,7 +468,7 @@ function ArtifactDialog({ artifact: a, onClose, onChanged }: { artifact: Mission
     <Dialog open={!!a} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{ARTIFACT_LABELS[a.kind]} · by {AGENTS[a.agent as AgentId]?.name}{a.verdict ? ` · Verifier: ${a.verdict}` : ""}</p>
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">{ARTIFACT_LABELS[a.kind]} · by {resolveAgent(a.agent).name}{a.verdict ? ` · Verifier: ${a.verdict}` : ""}</p>
           <DialogTitle>{a.title}</DialogTitle>
         </DialogHeader>
         {c && (

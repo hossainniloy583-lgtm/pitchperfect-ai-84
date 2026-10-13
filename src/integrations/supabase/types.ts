@@ -71,6 +71,7 @@ export type Database = {
       agent_artifacts: {
         Row: {
           agent: string
+          approval_version: number
           body: string
           created_at: string
           data: Json
@@ -85,6 +86,7 @@ export type Database = {
         }
         Insert: {
           agent: string
+          approval_version?: number
           body?: string
           created_at?: string
           data?: Json
@@ -99,6 +101,7 @@ export type Database = {
         }
         Update: {
           agent?: string
+          approval_version?: number
           body?: string
           created_at?: string
           data?: Json
@@ -121,12 +124,43 @@ export type Database = {
           },
         ]
       }
+      agent_identity_overrides: {
+        Row: {
+          agent_id: string
+          avatar_path: string | null
+          display_name: string | null
+          enabled: boolean
+          role_label: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          avatar_path?: string | null
+          display_name?: string | null
+          enabled?: boolean
+          role_label?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          avatar_path?: string | null
+          display_name?: string | null
+          enabled?: boolean
+          role_label?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       agent_messages: {
         Row: {
           agent: string
           content: string
           created_at: string
           id: string
+          identity_snapshot: Json | null
           meta: Json
           mission_id: string
           user_id: string
@@ -136,6 +170,7 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          identity_snapshot?: Json | null
           meta?: Json
           mission_id: string
           user_id: string
@@ -145,6 +180,7 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          identity_snapshot?: Json | null
           meta?: Json
           mission_id?: string
           user_id?: string
@@ -283,7 +319,9 @@ export type Database = {
       agent_tasks: {
         Row: {
           agent: string
+          claim_expires_at: string | null
           created_at: string
+          depends_on: string[]
           error: string | null
           id: string
           instruction: string
@@ -295,7 +333,9 @@ export type Database = {
         }
         Insert: {
           agent: string
+          claim_expires_at?: string | null
           created_at?: string
+          depends_on?: string[]
           error?: string | null
           id?: string
           instruction: string
@@ -307,7 +347,9 @@ export type Database = {
         }
         Update: {
           agent?: string
+          claim_expires_at?: string | null
           created_at?: string
+          depends_on?: string[]
           error?: string | null
           id?: string
           instruction?: string
@@ -405,6 +447,78 @@ export type Database = {
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_facts: {
+        Row: {
+          checked_at: string
+          confirmed_at: string | null
+          created_at: string
+          forgotten_at: string | null
+          id: string
+          label: string
+          revision: number
+          section: string
+          source_kind: string
+          source_ref: string | null
+          status: string
+          supersedes_id: string | null
+          updated_at: string
+          user_id: string
+          value: string
+          workspace_id: string | null
+        }
+        Insert: {
+          checked_at?: string
+          confirmed_at?: string | null
+          created_at?: string
+          forgotten_at?: string | null
+          id?: string
+          label: string
+          revision?: number
+          section: string
+          source_kind?: string
+          source_ref?: string | null
+          status?: string
+          supersedes_id?: string | null
+          updated_at?: string
+          user_id: string
+          value: string
+          workspace_id?: string | null
+        }
+        Update: {
+          checked_at?: string
+          confirmed_at?: string | null
+          created_at?: string
+          forgotten_at?: string | null
+          id?: string
+          label?: string
+          revision?: number
+          section?: string
+          source_kind?: string
+          source_ref?: string | null
+          status?: string
+          supersedes_id?: string | null
+          updated_at?: string
+          user_id?: string
+          value?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_facts_supersedes_id_fkey"
+            columns: ["supersedes_id"]
+            isOneToOne: false
+            referencedRelation: "business_facts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_facts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_workspaces"
             referencedColumns: ["id"]
           },
         ]

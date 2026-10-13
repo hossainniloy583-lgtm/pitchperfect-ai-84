@@ -22,3 +22,11 @@
 - [ ] Rover Team: true background running when page is closed + in-app completion notice
 - [ ] Rover Team: Autopilot permissions in Settings
 - [ ] Connect Apollo.io in new workspace (connect card skipped by user)
+
+## AI Employee — Phase 1
+- [x] Business Brain (Knowledge page): sourced, scoped, revisioned facts; confirm/correct/forget; website suggestions
+- [x] Agent Studio (Team page): rename, photo, role label, on/off, reset to default; Account Manager agent
+- [x] Proposal / account brief / handoff outputs from confirmed facts only
+- [ ] Work Desk "Needs your decision" inbox across prospects (menu renamed only)
+- [ ] Approval version invalidation, task dependencies and claim expiry (columns added, logic pending)
+- [ ] Close-the-tab background test on published site (blocked: needs publish + AI credits)
