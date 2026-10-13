@@ -343,23 +343,32 @@ async function scoutDatabase(prospectName: string, missionId: string, userId: st
   }
 }
 
+const CLAIM_MS = 6 * 60_000;
+export { pickNextTask } from "./claim";
+import { pickNextTask } from "./claim";
+
 export async function runTick(userId: string, missionId: string): Promise<{ state: string }> {
   const db = await admin();
   const { data: mission } = await db.from("agent_missions").select("*").eq("id", missionId).eq("user_id", userId).maybeSingle();
   if (!mission) throw new AgentError("not_found", "Mission not found.");
   if (mission.status !== "running") return { state: mission.status };
 
-  const { data: next } = await db.from("agent_tasks").select("*").eq("mission_id", missionId).eq("status", "queued").order("position").limit(1);
-  const task = next?.[0];
+  // Queued tasks, plus "running" ones whose claim expired (worker died). Respect depends_on.
+  const nowIso = new Date().toISOString();
+  const { data: all } = await db.from("agent_tasks").select("*").eq("mission_id", missionId).order("position");
+  const doneIds = new Set((all ?? []).filter((t) => t.status === "completed" || t.status === "skipped").map((t) => t.id));
+  const task = pickNextTask(all ?? [], doneIds, nowIso);
   if (!task) {
     // Nothing left: is anything still running elsewhere?
-    const { count } = await db.from("agent_tasks").select("id", { count: "exact", head: true }).eq("mission_id", missionId).eq("status", "running");
-    if (count) return { state: "running" };
+    const live = (all ?? []).some((t) => t.status === "running" || t.status === "queued");
+    if (live) return { state: "running" };
     await finishMission(userId, missionId, mission.prospect_id);
     return { state: "completed" };
   }
   // Claim atomically so refreshes / double ticks never run a task twice.
-  const { data: claimed } = await db.from("agent_tasks").update({ status: "running" }).eq("id", task.id).eq("status", "queued").select("id");
+  const expires = new Date(Date.now() + CLAIM_MS).toISOString();
+  const { data: claimed } = await db.from("agent_tasks").update({ status: "running", claim_expires_at: expires })
+    .eq("id", task.id).or(`status.eq.queued,and(status.eq.running,claim_expires_at.lt.${nowIso})`).select("id");
   if (!claimed?.length) return { state: "running" };
 
   const agent = task.agent as AgentId;
