@@ -316,7 +316,10 @@ export async function planMission(userId: string, missionId: string, prospectId:
   });
   await usage(userId, missionId, "lead", "ai");
   const db = await admin();
-  const steps = plan.steps.filter((s) => SPECIALISTS.includes(s.agent)).slice(0, 8);
+  // Agents the owner switched off in Agent Studio are never assigned (server-enforced).
+  const { data: off } = await db.from("agent_identity_overrides").select("agent_id").eq("user_id", userId).eq("enabled", false);
+  const disabled = new Set((off ?? []).map((o) => o.agent_id));
+  const steps = plan.steps.filter((s) => SPECIALISTS.includes(s.agent) && !disabled.has(s.agent)).slice(0, 8);
   if (steps.length && steps[steps.length - 1]?.agent !== "verifier") steps.push({ agent: "verifier", instruction: "Audit all mission outputs." });
   await db
     .from("agent_missions")
