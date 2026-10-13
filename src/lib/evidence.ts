@@ -71,7 +71,7 @@ export function normalizeEvidence(observations: unknown[], ctx: SourceContext): 
       status = "evidence_inference";
       downgraded = NEGATIVE.test(text) ? "Negative claim without a quoted excerpt" : "Excerpt not found in fetched page";
     }
-    const host = nu ? nu.split("/")[0] : null;
+    const host = nu ? (nu.split("/")[0] ?? null) : null;
     return {
       id: String(o["id"] ?? `e${i + 1}`).slice(0, 12),
       text,
