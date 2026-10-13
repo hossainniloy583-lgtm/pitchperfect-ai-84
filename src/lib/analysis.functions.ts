@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const analyzeProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string }) => input)
+  .inputValidator((input: { prospect_id: string; request_id?: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -13,7 +13,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
       await import("./ai.server");
     const { fetchSiteSnapshot } = await import("./scrape.server");
     const { buildAnalysisPrompt } = await import("./analysis.server");
-    const { ensureUsage, consumeCredit } = await import("./usage.server");
+    const { chargeOnce, UsageError } = await import("./usage.server");
 
     const { data: prospect } = await supabase
       .from("prospects")
@@ -23,10 +23,9 @@ export const analyzeProspect = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
 
-    const usage = await ensureUsage(userId);
-    if (usage.analyses_used >= usage.analysis_limit) {
-      throw new Error("NO_CREDITS");
-    }
+    const requestId = typeof data.request_id === "string" && data.request_id.length <= 100 ? data.request_id : crypto.randomUUID();
+    try {
+      return await chargeOnce(userId, "analysis", `analysis:${requestId}`, prospect.id, async () => {
 
     const [profileRes, servicesRes] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
@@ -118,14 +117,17 @@ export const analyzeProspect = createServerFn({ method: "POST" })
       );
     }
 
-    await consumeCredit(userId, usage.billing_period);
-
-    return { analysis_id: analysis.id, website_fetched: Boolean(snapshot?.ok) };
+    return { charge: true, value: { analysis_id: analysis.id, website_fetched: Boolean(snapshot?.ok) } };
+      });
+    } catch (e) {
+      if (e instanceof UsageError) throw new Error(e.code === "over_limit" ? "NO_CREDITS" : e.code === "in_progress" ? "ANALYSIS_IN_PROGRESS" : "ANALYSIS_ALREADY_RUN");
+      throw e;
+    }
   });
 
 export const regenerateOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string }) => input)
+  .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string; request_id?: string }) => input)
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -145,15 +147,13 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
     if (!prospect) throw new Error("Prospect not found.");
 
     const { getEntitlement } = await import("./entitlements.server");
-    const { channelAllowed, hasFeature, OUTREACH_LIMITS } = await import("./plans");
-    const { ensureUsage, consumeOutreach } = await import("./usage.server");
+    const { channelAllowed } = await import("./plans");
+    const { chargeOnce, UsageError } = await import("./usage.server");
     const ent = await getEntitlement(supabase, userId);
     if (!channelAllowed(ent.plan, data.channel)) throw new Error("UPGRADE_REQUIRED:all_channels");
-    const usage = await ensureUsage(userId);
-    const unlimited = hasFeature(ent.plan, "unlimited_outreach");
-    if (!unlimited && (usage.outreach_used ?? 0) >= (OUTREACH_LIMITS[ent.plan] ?? 20)) {
-      throw new Error("OUTREACH_LIMIT");
-    }
+    const requestId = typeof data.request_id === "string" && data.request_id.length <= 100 ? data.request_id : crypto.randomUUID();
+    try {
+      return await chargeOnce(userId, "outreach", `outreach:${requestId}`, prospect.id, async () => {
 
     const [analysisRes, profileRes, servicesRes, currentRes] = await Promise.all([
       supabase
@@ -215,8 +215,12 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    if (!unlimited) await consumeOutreach(userId, usage.billing_period);
-    return { content };
+    return { charge: true, value: { content } };
+      });
+    } catch (e) {
+      if (e instanceof UsageError) throw new Error(e.code === "over_limit" ? "OUTREACH_LIMIT" : "OUTREACH_FAILED");
+      throw e;
+    }
   });
 
 export const saveOutreach = createServerFn({ method: "POST" })

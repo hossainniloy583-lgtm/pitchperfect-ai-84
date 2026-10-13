@@ -111,6 +111,7 @@ export function AppShell({
       usage={data?.usage}
       leadUsage={leadUsage}
       plan={data?.plan ?? "Free"}
+      planNote={data?.planSource && data.planSource !== "subscription" ? (data.planSource === "admin" ? "admin test access" : "temporary") : null}
       name={data?.profile?.full_name || data?.profile?.email || "Account"}
       email={data?.profile?.email ?? ""}
     />
@@ -144,6 +145,7 @@ export function AppShell({
                   usage={data?.usage}
                   leadUsage={leadUsage}
                   plan={data?.plan ?? "Free"}
+      planNote={data?.planSource && data.planSource !== "subscription" ? (data.planSource === "admin" ? "admin test access" : "temporary") : null}
                   name={data?.profile?.full_name || data?.profile?.email || "Account"}
                   email={data?.profile?.email ?? ""}
                 />
@@ -191,6 +193,7 @@ function SidebarContent({
   usage,
   leadUsage,
   plan,
+  planNote,
   name,
   email,
 }: {
@@ -199,6 +202,7 @@ function SidebarContent({
   usage?: { analyses_used: number; analysis_limit: number } | undefined;
   leadUsage?: { used: number; limit: number } | undefined;
   plan: string;
+  planNote?: string | null;
   name: string;
   email: string;
 }) {
@@ -238,7 +242,7 @@ function SidebarContent({
       {!collapsed && (
         <div className="mx-3 mb-3 rounded-lg border border-sidebar-border bg-secondary p-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium">{plan} plan</span>
+            <span className="font-medium" title={planNote ? `Using ${plan} limits (${planNote}); see Usage for details` : undefined}>{plan} plan{planNote ? ` · ${planNote}` : ""}</span>
             <span className="text-muted-foreground">
               {used} / {limit}
             </span>
