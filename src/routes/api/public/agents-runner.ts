@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Background runner for Rover Team missions, called every minute by the
-// database scheduler. It only advances missions the user already started
+// Background runner for Rover Team missions, woken by the database when a
+// mission starts running, and it re-wakes itself while work remains. It only advances missions the user already started
 // (status "running") — it never starts, approves or sends anything itself.
 // Callers must present the private runner token stored server-side.
 const BUDGET_MS = 45_000;
@@ -51,6 +51,8 @@ export const Route = createFileRoute("/api/public/agents-runner")({
           }
           active = still;
         }
+        // Chain another run while missions still have queued work (no polling when idle).
+        if (active.length) await db.rpc("wake_agent_runner");
         return Response.json({ ok: true, missions: missions?.length ?? 0, ticks });
       },
     },
