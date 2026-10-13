@@ -19,7 +19,7 @@ const ACTION_RULES: Array<{ re: RegExp; needs: RegExp; rule: string; suggestion:
   { re: /\b(i|we)('ve| have)?\s+(audited|reviewed|analy[sz]ed|tested)\b[^.]*\b(your )?(full|entire|whole|complete)\b/i, needs: /audit/i, rule: "unproven_full_audit", suggestion: "From a quick look at your homepage, …" },
   { re: /\b(i|we)('ve| have)?\s+(recorded|filmed|sent you|attached)\b/i, needs: /video|loom|attach|recording/i, rule: "unproven_attachment", suggestion: "Happy to record a short walkthrough if helpful." },
 ];
-const CLIENT_RE = /\b(we|i)\s+(work|worked|partner(ed)?)\s+with\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*)*)/;
+const CLIENT_RE = /\b([Ww]e|I)\s+(work|worked|partner(ed)?)\s+with\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*)*)/;
 const RESULT_RE = /\b(we|i)\s+(helped|grew|increased|doubled|tripled)\b[^.]*\b\d+\s?(%|x|percent)/i;
 const SOCIAL_RE = /\b\d[\d,.]*\s?(k|m)?\s+(followers|likes|subscribers|views)\b|\b(engagement rate|posting (frequency|consistently))\b/i;
 const TITLE_RE = /\b(as|you're|you are)\s+(the\s+)?(ceo|founder|co-founder|owner|director|head of [a-z]+|marketing manager|cmo|vp [a-z]+)\b/i;
