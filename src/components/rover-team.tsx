@@ -238,7 +238,7 @@ export function MissionRoom({ prospectId, missionId }: { prospectId: string; mis
         <div ref={scroller} className="flex-1 space-y-5 overflow-y-auto px-4 py-5" style={{ maxHeight: "65vh" }}>
           {data.messages.map((msg) => {
             const meta = (msg.meta ?? {}) as { kind?: string; verdict?: string; task_id?: string; options?: string[] };
-            const def = AGENTS[msg.agent as AgentId];
+            const def = resolveAgent(msg.agent);
             const mine = msg.agent === "user";
             return (
               <div key={msg.id} className={cn("flex gap-3", mine && "flex-row-reverse")}>
