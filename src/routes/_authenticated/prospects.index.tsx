@@ -153,7 +153,7 @@ function ProspectsPage() {
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={async () => {
-                if (!can("sheet_export")) return upsell("Full pipeline export", "Pro");
+                if (!can("sheet_export")) { upsell("Full pipeline export", "Pro"); return; }
                 try {
                   const { csv } = await exportPipelineCsv();
                   const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));

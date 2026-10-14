@@ -160,12 +160,12 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
       let pid = id;
       if (pid) {
         if (r.status) fields["stage_changed_at"] = new Date().toISOString();
-        const { error } = await supabaseAdmin.from("prospects").update(fields).eq("id", pid).eq("user_id", context.userId);
+        const { error } = await supabaseAdmin.from("prospects").update(fields as never).eq("id", pid).eq("user_id", context.userId);
         if (error) { summary.errors.push({ row: r.business_name!, message: "Could not update" }); continue; }
         summary.updated++;
       } else {
         const { data: ins, error } = await supabaseAdmin.from("prospects")
-          .insert({ user_id: context.userId, business_name: r.business_name!.slice(0, 200), industry: r.industry || "Other", ...fields })
+          .insert({ user_id: context.userId, business_name: r.business_name!.slice(0, 200), industry: r.industry || "Other", ...(fields as object) })
           .select("id").single();
         if (error || !ins) { summary.errors.push({ row: r.business_name!, message: "Could not create" }); continue; }
         pid = ins.id; summary.created++;
@@ -175,7 +175,7 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
         const { data: same } = await supabaseAdmin.from("contacts").select("id").eq("prospect_id", pid).eq("user_id", context.userId).ilike("full_name", r.contact_name).maybeSingle();
         const c = { title: r.contact_title, email: r.contact_email, phone: r.contact_phone, linkedin_url: r.contact_linkedin && /linkedin\.com\//i.test(r.contact_linkedin) ? r.contact_linkedin : undefined };
         const clean = Object.fromEntries(Object.entries(c).filter(([, v]) => v));
-        if (same) await supabaseAdmin.from("contacts").update(clean).eq("id", same.id);
+        if (same) await supabaseAdmin.from("contacts").update(clean as never).eq("id", same.id);
         else await supabaseAdmin.from("contacts").insert({ user_id: context.userId, prospect_id: pid, full_name: r.contact_name, source: "csv_import", verification: "unverified", ...clean });
       }
       if (r.deal_title) {

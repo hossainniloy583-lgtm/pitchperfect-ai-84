@@ -35,7 +35,7 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
     if (data?.deal) setDeal({ title: data.deal.title, value: data.deal.value?.toString() ?? "", currency: data.deal.currency, outcome: data.deal.outcome });
   }, [data?.deal]);
   useEffect(() => {
-    if (data && data.contacts.length === 0) syncLeadContact({ data: { prospectId: prospect.id } }).then((r) => r.created && qc.invalidateQueries({ queryKey: key })).catch(() => {});
+    if (data && data.contacts.length === 0) syncLeadContact({ data: { prospectId: prospect.id } }).then((r) => { if (r.created) qc.invalidateQueries({ queryKey: key }); }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.contacts.length, prospect.id]);
 

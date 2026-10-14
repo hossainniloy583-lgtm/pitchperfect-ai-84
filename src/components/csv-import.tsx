@@ -26,12 +26,12 @@ export function CsvImport({ enabled, onLocked }: { enabled: boolean; onLocked: (
 
   async function onFile(file: File) {
     setPreview(null); setDone(null);
-    if (file.size > 2_000_000) return toast.error("File is too large (max 2 MB).");
+    if (file.size > 2_000_000) { toast.error("File is too large (max 2 MB)."); return; }
     const text = await file.text();
     const [header, ...body] = parseCsv(text);
-    if (!header) return toast.error("That file is empty.");
+    if (!header) { toast.error("That file is empty."); return; }
     const mapping = guessMapping(header);
-    if (mapping.business_name == null) return toast.error("Add a 'Business' or 'Company' column.");
+    if (mapping.business_name == null) { toast.error("Add a 'Business' or 'Company' column."); return; }
     const m = mapRows(body.slice(0, 2000), mapping);
     setRows(m.rows); setIssues(m.issues); setFileHash(await hash(text));
     setBusy(true);
