@@ -362,7 +362,7 @@ async function scoutDatabase(prospectName: string, missionId: string, userId: st
 
 const CLAIM_MS = 6 * 60_000;
 export { pickNextTask } from "./claim";
-import { pickNextTask } from "./claim";
+import { pickRunnable, checkTool, checkArtifact, attemptsExhausted, AGENT_POLICY } from "./policy";
 
 export async function runTick(userId: string, missionId: string): Promise<{ state: string }> {
   const db = await admin();
