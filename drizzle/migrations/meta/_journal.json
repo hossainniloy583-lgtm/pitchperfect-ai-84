@@ -127,6 +127,13 @@
       "when": 1791954735248,
       "tag": "0017_agent_trace",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791959038585,
+      "tag": "0018_pipeline_crm_entities",
+      "breakpoints": true
     }
   ]
 }

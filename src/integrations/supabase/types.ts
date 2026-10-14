@@ -17,9 +17,11 @@ export type Database = {
       agency_tasks: {
         Row: {
           assignee: string | null
+          completed_at: string | null
           created_at: string
           due_date: string | null
           id: string
+          kind: string
           prospect_id: string | null
           status: string
           title: string
@@ -29,9 +31,11 @@ export type Database = {
         }
         Insert: {
           assignee?: string | null
+          completed_at?: string | null
           created_at?: string
           due_date?: string | null
           id?: string
+          kind?: string
           prospect_id?: string | null
           status?: string
           title: string
@@ -41,9 +45,11 @@ export type Database = {
         }
         Update: {
           assignee?: string | null
+          completed_at?: string | null
           created_at?: string
           due_date?: string | null
           id?: string
+          kind?: string
           prospect_id?: string | null
           status?: string
           title?: string
@@ -660,6 +666,122 @@ export type Database = {
         }
         Relationships: []
       }
+      contacts: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          is_primary: boolean
+          lead_id: string | null
+          linkedin_url: string | null
+          phone: string | null
+          prospect_id: string
+          source: string
+          title: string | null
+          updated_at: string
+          user_id: string
+          verification: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          is_primary?: boolean
+          lead_id?: string | null
+          linkedin_url?: string | null
+          phone?: string | null
+          prospect_id: string
+          source?: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+          verification?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          is_primary?: boolean
+          lead_id?: string | null
+          linkedin_url?: string | null
+          phone?: string | null
+          prospect_id?: string
+          source?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+          verification?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contacts_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deals: {
+        Row: {
+          created_at: string
+          currency: string
+          expected_close: string | null
+          id: string
+          outcome: string
+          outcome_reason: string | null
+          prospect_id: string
+          title: string
+          updated_at: string
+          user_id: string
+          value: number | null
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          expected_close?: string | null
+          id?: string
+          outcome?: string
+          outcome_reason?: string | null
+          prospect_id: string
+          title: string
+          updated_at?: string
+          user_id: string
+          value?: number | null
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          expected_close?: string | null
+          id?: string
+          outcome?: string
+          outcome_reason?: string | null
+          prospect_id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          value?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deals_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entitlement_overrides: {
         Row: {
           created_at: string
@@ -686,6 +808,42 @@ export type Database = {
           id?: string
           reason?: string
           tier?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      import_runs: {
+        Row: {
+          created: number
+          created_at: string
+          errors: Json
+          file_hash: string
+          id: string
+          skipped: number
+          total: number
+          updated: number
+          user_id: string
+        }
+        Insert: {
+          created?: number
+          created_at?: string
+          errors?: Json
+          file_hash: string
+          id?: string
+          skipped?: number
+          total?: number
+          updated?: number
+          user_id: string
+        }
+        Update: {
+          created?: number
+          created_at?: string
+          errors?: Json
+          file_hash?: string
+          id?: string
+          skipped?: number
+          total?: number
+          updated?: number
           user_id?: string
         }
         Relationships: []
@@ -1220,10 +1378,16 @@ export type Database = {
           industry: string
           instagram: string | null
           linkedin: string | null
+          next_action: string | null
+          next_action_due: string | null
           notes: string | null
           opportunity_score: number | null
+          outcome: string | null
+          outcome_reason: string | null
+          owner_label: string | null
           priority: string | null
           recommended_service: string | null
+          stage_changed_at: string | null
           starred: boolean
           status: string
           top_opportunity: string | null
@@ -1243,10 +1407,16 @@ export type Database = {
           industry: string
           instagram?: string | null
           linkedin?: string | null
+          next_action?: string | null
+          next_action_due?: string | null
           notes?: string | null
           opportunity_score?: number | null
+          outcome?: string | null
+          outcome_reason?: string | null
+          owner_label?: string | null
           priority?: string | null
           recommended_service?: string | null
+          stage_changed_at?: string | null
           starred?: boolean
           status?: string
           top_opportunity?: string | null
@@ -1266,10 +1436,16 @@ export type Database = {
           industry?: string
           instagram?: string | null
           linkedin?: string | null
+          next_action?: string | null
+          next_action_due?: string | null
           notes?: string | null
           opportunity_score?: number | null
+          outcome?: string | null
+          outcome_reason?: string | null
+          owner_label?: string | null
           priority?: string | null
           recommended_service?: string | null
+          stage_changed_at?: string | null
           starred?: boolean
           status?: string
           top_opportunity?: string | null
