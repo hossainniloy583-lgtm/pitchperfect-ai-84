@@ -213,6 +213,8 @@ export type AnalysisReport = {
   branding_analysis: SectionAnalysis;
   marketing_analysis: SectionAnalysis;
   recommended_services: RecommendedService[];
+  ideas_outside_offers?: string[];
+  offers_used?: string[];
   quick_wins: QuickWin[];
   sales_angles: SalesAngle[];
   outreach: Record<string, string>;

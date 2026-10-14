@@ -49,3 +49,11 @@ Source of truth for phase work. Verify against real files; do not trust chat his
 - NOT RUN: live analysis/regenerate in browser (spends AI credits; gateway previously 402); reason cards appear only on new analyses; live Rover Team mission with the code-side check.
 - Known limits: rule-based checker is English-only and pattern-based (may miss paraphrases or over-flag); no weights editor UI yet (server functions exist); existing prospects keep old model scores until re-analysed; user-notes-only facts are treated as inference.
 - Next-phase prerequisites: AI credits for a live run; decide whether to add a weights editor to Settings/workspace.
+
+## Phase 5 — Structured agency memory and client workspaces (2026-10-14)
+- Migration: drizzle/migrations/0016_offers.sql (`public.offers`, owner-only SELECT RLS, writes via server fns; backfill copied 47/47 user_services, originals untouched).
+- Files: src/lib/offers.ts, offers.server.ts, offers.functions.ts, components/offers-panel.tsx, __tests__/offers.test.ts; edited analysis.functions.ts, ai.server.ts (prompt: only confirmed offers), agents/agents.server.ts, claim-check.server.ts, profile.functions.ts (name-level sync, no more delete-all), prospectiq.ts, routes settings.tsx, prospects.$id.tsx.
+- Verified: 54/54 unit tests, typecheck clean, backfill counts, browser render of Offers tab + template wizard.
+- NOT RUN: cross-account DB read test (sandbox cannot switch role; policy `auth.uid() = user_id` inspected), live analysis with filtered recommendations (AI credits), save/confirm click-through.
+- Deferred (needs approval): team roles owner/admin/member/viewer.
+- Risk: after offer cards exist, editing the My Services chips no longer affects recommendations (Offers tab is source of truth).

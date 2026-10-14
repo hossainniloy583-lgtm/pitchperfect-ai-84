@@ -583,6 +583,12 @@ function ReportBody({
             </article>
           ))}
         </div>
+        {report.recommended_services.length === 0 && (
+          <p className="surface p-5 text-sm text-muted-foreground">None of your confirmed offers fit this prospect. Add or confirm offers in Settings → Offers.</p>
+        )}
+        {(report.ideas_outside_offers?.length ?? 0) > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">Ideas outside your offers (not recommended): {report.ideas_outside_offers!.join(", ")}</p>
+        )}
       </section>
       </Locked>
 

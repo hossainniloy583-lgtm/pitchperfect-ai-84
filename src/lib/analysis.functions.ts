@@ -29,7 +29,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
 
     const [profileRes, servicesRes] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-       supabase.from("user_services").select("service_name,description,ideal_customer,problems_solved,typical_pricing,proof").eq("user_id", userId),
+       import("./offers.server").then((m) => m.loadOffersForProspect(supabase, userId, prospect.workspace_id ?? null)).then((data) => ({ data })),
     ]);
     const profile = profileRes.data;
 
@@ -65,6 +65,10 @@ export const analyzeProspect = createServerFn({ method: "POST" })
     try {
       const raw = await callAi({ system: ANALYST_SYSTEM_PROMPT, user: prompt, json: true });
       report = validateReport(extractJson(raw));
+      const { filterRecommendations } = await import("./offers");
+      const titles = (servicesRes.data ?? []).map((x) => x.service_name);
+      const { kept, outside } = filterRecommendations(report.recommended_services, titles);
+      report = { ...report, recommended_services: kept, ideas_outside_offers: outside, offers_used: titles };
     } catch (err) {
       if (err instanceof AiError && err.code === "rate_limit") throw new Error("RATE_LIMIT");
       if (err instanceof AiError && err.code === "credits") throw new Error("AI_CREDITS");
@@ -184,7 +188,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
         .limit(1)
         .maybeSingle(),
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-       supabase.from("user_services").select("service_name,description,ideal_customer,problems_solved,typical_pricing,proof").eq("user_id", userId),
+       import("./offers.server").then((m) => m.loadOffersForProspect(supabase, userId, prospect.workspace_id ?? null)).then((data) => ({ data })),
       supabase
         .from("outreach_messages")
         .select("content")

@@ -886,6 +886,65 @@ export type Database = {
           },
         ]
       }
+      offers: {
+        Row: {
+          created_at: string
+          fields: Json
+          id: string
+          is_current: boolean
+          lineage_id: string
+          schema_version: number
+          source_service_id: string | null
+          status: string
+          template_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          version: number
+          workspace_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          fields?: Json
+          id?: string
+          is_current?: boolean
+          lineage_id?: string
+          schema_version?: number
+          source_service_id?: string | null
+          status?: string
+          template_id?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+          version?: number
+          workspace_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          fields?: Json
+          id?: string
+          is_current?: boolean
+          lineage_id?: string
+          schema_version?: number
+          source_service_id?: string | null
+          status?: string
+          template_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+          version?: number
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offers_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outreach_messages: {
         Row: {
           channel: string
