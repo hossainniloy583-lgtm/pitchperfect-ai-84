@@ -228,6 +228,8 @@ export const artifactAction = createServerFn({ method: "POST" })
       return { ok: true };
     }
     if (data.action === "mark_sent") {
+      const { canApprove: gateSend } = await import("./agents/policy");
+      if (!gateSend(art.verdict).allowed) throw new Error(gateSend(art.verdict).rule);
       await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: m.prospect_id, kind: "sent", channel: d.channel ?? "email", detail: `Sent: ${art.title}` });
       const { data: p } = await supabase.from("prospects").select("status").eq("id", m.prospect_id).maybeSingle();
       if (p && ["New", "Reviewed", "Ready to Contact"].includes(p.status)) await supabase.from("prospects").update({ status: "Contacted" }).eq("id", m.prospect_id);

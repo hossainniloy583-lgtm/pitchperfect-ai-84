@@ -13,7 +13,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { resolveAgent, useAgentIdentities, ARTIFACT_LABELS, MISSION_STATUS_LABEL, MISSION_TEMPLATES, type AgentId } from "@/lib/agents/registry";
-import { artifactAction, controlMission, createMission, getMission, listMissions, sendMissionMessage, tickMission } from "@/lib/agents.functions";
+import { artifactAction, controlMission, createMission, getMission, getMissionTrace, listMissions, sendMissionMessage, tickMission } from "@/lib/agents.functions";
+import { canApprove } from "@/lib/agents/policy";
 
 const ACTIVE = new Set(["running", "planning"]);
 
@@ -229,6 +230,7 @@ export function MissionRoom({ prospectId, missionId }: { prospectId: string; mis
               {["running", "paused", "needs_input", "awaiting_plan"].includes(m.status) && <Button size="sm" variant="ghost" onClick={() => control.mutate({ action: "stop" })}><CircleStop className="mr-1 h-3.5 w-3.5" />Stop</Button>}
             </div>
           )}
+          {!isChat && <MissionTimeline missionId={m.id} live={ACTIVE.has(m.status)} />}
           <Sheet>
             <SheetTrigger asChild><Button size="sm" variant="outline" className="lg:hidden"><PanelRight className="mr-1 h-3.5 w-3.5" />Outputs</Button></SheetTrigger>
             <SheetContent side="right" className="w-[92vw] overflow-y-auto sm:max-w-md"><SheetHeader><SheetTitle>Mission details</SheetTitle></SheetHeader>{side}</SheetContent>
@@ -248,6 +250,7 @@ export function MissionRoom({ prospectId, missionId }: { prospectId: string; mis
                     <span className="font-semibold" style={def ? { color: def.color } : undefined}>{mine ? "You" : def?.name ?? msg.agent}</span>
                     <span className="ml-2 text-muted-foreground">{formatDistanceToNow(new Date(msg.created_at), { addSuffix: true })}</span>
                     {meta.verdict && <Badge variant="outline" className="ml-2 text-[10px]" style={{ borderColor: "var(--agent-verifier)" }}>{meta.verdict}</Badge>}
+                    {(meta as { trace_id?: string }).trace_id && <span className="ml-2 text-[10px] text-muted-foreground">· recorded step (see Timeline)</span>}
                   </p>
                   <div className={cn("prose prose-sm mt-1 max-w-none text-sm text-foreground dark:prose-invert", mine && "inline-block rounded-2xl bg-primary px-3.5 py-2 text-left text-primary-foreground prose-p:text-primary-foreground")}>
                     <ReactMarkdown>{msg.content}</ReactMarkdown>
@@ -491,10 +494,11 @@ function ArtifactDialog({ artifact: a, onClose, onChanged }: { artifact: Mission
             <><Button size="sm" onClick={() => act.mutate({ action: "edit", body: edit })} disabled={act.isPending}>Save draft</Button><Button size="sm" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button></>
           ) : (
             <>
-              {pending && <Button size="sm" onClick={() => act.mutate({ action: "approve" })} disabled={act.isPending}><Check className="mr-1 h-3.5 w-3.5" />{a.kind === "contact" ? "Approve & save contact" : isDraft ? "Approve draft" : "Approve & save"}</Button>}
+              {pending && !canApprove(a.verdict).allowed && <p className="w-full text-xs text-destructive">{canApprove(a.verdict).rule}</p>}
+              {pending && <Button size="sm" onClick={() => act.mutate({ action: "approve" })} disabled={act.isPending || !canApprove(a.verdict).allowed}><Check className="mr-1 h-3.5 w-3.5" />{a.kind === "contact" ? "Approve & save contact" : isDraft ? "Approve draft" : "Approve & save"}</Button>}
               {a.kind === "contact" && c?.["name"] && !c?.["email"] && <Button size="sm" variant="outline" onClick={() => act.mutate({ action: "reveal" })} disabled={act.isPending}><Mail className="mr-1 h-3.5 w-3.5" />Find email — uses 1 contact credit if found</Button>}
               {isDraft && pending && <Button size="sm" variant="outline" onClick={() => setEdit(a.body)}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button>}
-              {isDraft && a.status !== "sent" && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(a.body); act.mutate({ action: "mark_sent" }); }} disabled={act.isPending}><Send className="mr-1 h-3.5 w-3.5" />Copy & mark as sent</Button>}
+              {isDraft && a.status !== "sent" && canApprove(a.verdict).allowed && <Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(a.body); act.mutate({ action: "mark_sent" }); }} disabled={act.isPending}><Send className="mr-1 h-3.5 w-3.5" />Copy & mark as sent</Button>}
               <Button size="sm" variant="outline" onClick={() => act.mutate({ action: "revise" })} disabled={act.isPending}><RotateCcw className="mr-1 h-3.5 w-3.5" />{isDraft ? "Regenerate" : "Ask agent to revise"}</Button>
               {pending && <Button size="sm" variant="ghost" onClick={() => act.mutate({ action: "reject" })} disabled={act.isPending}><X className="mr-1 h-3.5 w-3.5" />Reject</Button>}
             </>
@@ -506,3 +510,52 @@ function ArtifactDialog({ artifact: a, onClose, onChanged }: { artifact: Mission
 }
 
 export { Users as RoverTeamIcon };
+
+// ------------------------------------------------------------ run timeline
+function MissionTimeline({ missionId, live }: { missionId: string; live: boolean }) {
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ["mission-trace", missionId], queryFn: () => getMissionTrace({ data: { id: missionId } }), enabled: open, refetchInterval: open && live ? 4000 : false });
+  const traces = q.data?.traces ?? [];
+  const tasks = q.data?.tasks ?? [];
+  const tokens = traces.reduce((n, t) => n + (t.tokens_in ?? 0) + (t.tokens_out ?? 0), 0);
+  const tone = (r: string) => (r === "ok" ? "text-success" : r === "blocked" || r === "failed" || r === "timeout" ? "text-destructive" : "text-muted-foreground");
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Timeline</Button>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Run timeline</DialogTitle></DialogHeader>
+        {q.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
+          <div className="space-y-5 text-sm">
+            <p className="text-xs text-muted-foreground">{tasks.length} steps · {traces.length} recorded actions · {tokens ? `${tokens.toLocaleString()} AI tokens` : "token counts not reported"}. Prompts and keys are never shown.</p>
+            {tasks.map((t) => {
+              const rows = traces.filter((x) => x.task_id === t.id);
+              return (
+                <div key={t.id} className="border-l-2 pl-3" style={{ borderColor: resolveAgent(t.agent).color }}>
+                  <p className="font-medium">{t.position}. {resolveAgent(t.agent).name} <span className="ml-1 text-xs font-normal text-muted-foreground">{t.status}{t.attempts ? ` · attempt ${t.attempts}` : ""}{t.last_error_code ? ` · last error: ${t.last_error_code}` : ""}</span></p>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{t.instruction}</p>
+                  {rows.length > 0 && (
+                    <ul className="mt-1.5 space-y-0.5 text-xs">
+                      {rows.map((r) => (
+                        <li key={r.id} className="flex flex-wrap gap-x-2">
+                          <span className="tabular-nums text-muted-foreground">{format(new Date(r.started_at), "HH:mm:ss")}</span>
+                          <span className="font-medium">{r.tool}</span>
+                          <span className={tone(r.result)}>{r.result}</span>
+                          {r.decision === "blocked" && <span className="text-destructive">policy: {r.rule}</span>}
+                          {r.duration_ms != null && <span className="text-muted-foreground">{(r.duration_ms / 1000).toFixed(1)}s</span>}
+                          {(r.tokens_in || r.tokens_out) ? <span className="text-muted-foreground">{(r.tokens_in ?? 0) + (r.tokens_out ?? 0)} tokens</span> : null}
+                          {r.source_count > 0 && <span className="text-muted-foreground">{r.source_count} sources</span>}
+                          {r.attempt > 1 && <span className="text-muted-foreground">try {r.attempt}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+            {!tasks.length && <p className="text-muted-foreground">No steps yet.</p>}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
