@@ -69,7 +69,7 @@ RULES:
 - NEVER fabricate website features, social activity, reviews, revenue, advertising activity, traffic, ratings or business performance.
 - If a social profile URL was supplied but no content was fetched, say "Social profile provided - detailed content analysis unavailable" rather than inventing posting habits.
 - If website content could not be fetched, say so and analyse only what is known.
-- Recommend services that match the user's own offered services whenever possible. If a clearly superior service is outside their list, mark it with "outside_user_services": true.
+- Recommend ONLY services from the user's confirmed offered services list, using the exact service name. Respect each service's disqualifiers and regions. If no listed service fits, return an empty recommended_services array and never invent a service.
 - Focus on commercial impact, never on insulting the prospect. Frame findings as opportunities, not failures.
 - Keep outreach human, specific and concise. Never use "Dear Sir/Madam", "I hope this message finds you well", "leading digital agency", or generic compliments. Structure: specific observation -> potential impact -> simple solution -> low-friction CTA.
 
