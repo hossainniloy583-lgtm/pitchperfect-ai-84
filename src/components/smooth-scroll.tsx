@@ -81,12 +81,21 @@ export function SmoothScroll() {
         if (node instanceof Element && (node.matches("[data-reveal]") || node.querySelector("[data-reveal]"))) scan(node);
       }
     });
-    const t = window.setTimeout(() => {
-      scan();
-      mo.observe(document.body, { childList: true, subtree: true });
-    }, 120);
+    // Wait until the page has loaded and the browser is idle, so lazy sections finish hydrating first.
+    let t = 0;
+    let idle = 0;
+    const start = () => {
+      const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o: { timeout: number }) => number);
+      const run = () => { scan(); mo.observe(document.body, { childList: true, subtree: true }); };
+      if (ric) idle = ric(run, { timeout: 600 });
+      else t = window.setTimeout(run, 150);
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
     return () => {
+      window.removeEventListener("load", start);
       window.clearTimeout(t);
+      if (idle) (window as any).cancelIdleCallback?.(idle);
       window.clearTimeout(retry);
       revealFrames.forEach(cancelAnimationFrame);
       observer.disconnect();
