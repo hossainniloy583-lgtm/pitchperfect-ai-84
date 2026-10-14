@@ -87,3 +87,11 @@ export function pickRunnable<T extends RunTask>(tasks: T[], doneIds: Set<string>
   }
   return out;
 }
+
+/** Retry transient failures until the agent's attempt cap; then escalate to the user. */
+export function decideFailure(agent: AgentId, code: string, attempt: number): "retry" | "pause" | "escalate" {
+  if (code === "credits" || code === "denied") return "pause";
+  if (code === "budget" || code === "config" || code === "not_found") return "escalate";
+  if (attemptsExhausted(agent, attempt)) return "escalate";
+  return ["rate_limit", "timeout", "parse", "ai"].includes(code) ? "retry" : "escalate";
+}

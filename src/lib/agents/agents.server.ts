@@ -19,7 +19,7 @@ async function admin() {
 }
 
 // ---------------------------------------------------------------- AI call
-async function aiJson<T>(opts: {
+export async function aiJson<T>(opts: {
   instructions: string;
   input: string;
   schemaName: string;
@@ -362,7 +362,7 @@ async function scoutDatabase(prospectName: string, missionId: string, userId: st
 
 const CLAIM_MS = 6 * 60_000;
 export { pickNextTask } from "./claim";
-import { pickRunnable, checkTool, checkArtifact, attemptsExhausted, AGENT_POLICY } from "./policy";
+import { pickRunnable, checkTool, checkArtifact, decideFailure, AGENT_POLICY } from "./policy";
 
 export async function runTick(userId: string, missionId: string): Promise<{ state: string }> {
   const db = await admin();
@@ -553,13 +553,6 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
   }
 }
 
-/** Retry transient failures until the agent's attempt cap; then escalate to the user. */
-export function decideFailure(agent: AgentId, code: string, attempt: number): "retry" | "pause" | "escalate" {
-  if (code === "credits" || code === "denied") return "pause";
-  if (code === "budget" || code === "config" || code === "not_found") return "escalate";
-  if (attemptsExhausted(agent, attempt)) return "escalate";
-  return ["rate_limit", "timeout", "parse", "ai"].includes(code) ? "retry" : "escalate";
-}
 
 async function finishMission(userId: string, missionId: string, prospectId: string) {
   const db = await admin();
