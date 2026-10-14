@@ -57,3 +57,11 @@ Source of truth for phase work. Verify against real files; do not trust chat his
 - NOT RUN: cross-account DB read test (sandbox cannot switch role; policy `auth.uid() = user_id` inspected), live analysis with filtered recommendations (AI credits), save/confirm click-through.
 - Deferred (needs approval): team roles owner/admin/member/viewer.
 - Risk: after offer cards exist, editing the My Services chips no longer affects recommendations (Offers tab is source of truth).
+
+## Phase 6 — Safe multi-agent orchestration (2026-10-14)
+- Migration: drizzle/migrations/0017_agent_trace.sql (`agent_traces` owner-only SELECT RLS, service-role writes; `agent_tasks.attempts`, `last_error_code`).
+- Files: new src/lib/agents/policy.ts, src/lib/agents/__tests__/policy.test.ts; edited agents/agents.server.ts (timeouts, token capture, policy checks, budgets, traces, parallel read steps via pickRunnable, attempt-capped retries), agents.functions.ts (Verifier approval/send gate, edit triggers re-check, retry resets attempts, getMissionTrace), components/rover-team.tsx (Timeline dialog, blocked-approve reason).
+- Flag: ENFORCE_AGENT_POLICY=true in policy.ts.
+- Verified: 68/68 unit tests (14 new, AI provider mocked only in tests), typecheck clean, Timeline renders on an existing mission (pre-Phase-6 missions show steps but no recorded actions).
+- NOT RUN: live mission with new traces (AI credits), cross-account trace read (policy inspected), background runner on published site.
+- Risks: per-agent budget 6 AI calls/mission may be tight for long revision loops (escalates to user); token counts depend on provider reporting; cost in currency not available from provider, shown as tokens.
