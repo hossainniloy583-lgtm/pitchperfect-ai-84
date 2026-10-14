@@ -479,7 +479,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
       ).select("id");
       sourceIds = (ins ?? []).map((x) => x.id);
     }
-    const aiTrace = await tr("ai", tAi, "ok", { tokens, sources: sourceIds.length, rule: useWeb ? "web_search allowed" : undefined });
+    const aiTrace = await tr("ai", tAi, "ok", { tokens: tokens as { input: number; output: number } | null, sources: sourceIds.length, rule: useWeb ? "web_search allowed" : `${agent}.tools` });
 
     let blockedNote = "";
     if (out.artifact && agent !== "verifier") {
