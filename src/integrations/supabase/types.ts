@@ -319,12 +319,14 @@ export type Database = {
       agent_tasks: {
         Row: {
           agent: string
+          attempts: number
           claim_expires_at: string | null
           created_at: string
           depends_on: string[]
           error: string | null
           id: string
           instruction: string
+          last_error_code: string | null
           mission_id: string
           position: number
           status: string
@@ -333,12 +335,14 @@ export type Database = {
         }
         Insert: {
           agent: string
+          attempts?: number
           claim_expires_at?: string | null
           created_at?: string
           depends_on?: string[]
           error?: string | null
           id?: string
           instruction: string
+          last_error_code?: string | null
           mission_id: string
           position?: number
           status?: string
@@ -347,12 +351,14 @@ export type Database = {
         }
         Update: {
           agent?: string
+          attempts?: number
           claim_expires_at?: string | null
           created_at?: string
           depends_on?: string[]
           error?: string | null
           id?: string
           instruction?: string
+          last_error_code?: string | null
           mission_id?: string
           position?: number
           status?: string
@@ -362,6 +368,74 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "agent_tasks_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_traces: {
+        Row: {
+          agent: string
+          attempt: number
+          created_at: string
+          decision: string
+          duration_ms: number | null
+          error_code: string | null
+          id: string
+          mission_id: string
+          result: string
+          rule: string | null
+          source_count: number
+          started_at: string
+          task_id: string | null
+          tokens_in: number | null
+          tokens_out: number | null
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          attempt?: number
+          created_at?: string
+          decision?: string
+          duration_ms?: number | null
+          error_code?: string | null
+          id?: string
+          mission_id: string
+          result: string
+          rule?: string | null
+          source_count?: number
+          started_at?: string
+          task_id?: string | null
+          tokens_in?: number | null
+          tokens_out?: number | null
+          tool: string
+          user_id: string
+        }
+        Update: {
+          agent?: string
+          attempt?: number
+          created_at?: string
+          decision?: string
+          duration_ms?: number | null
+          error_code?: string | null
+          id?: string
+          mission_id?: string
+          result?: string
+          rule?: string | null
+          source_count?: number
+          started_at?: string
+          task_id?: string | null
+          tokens_in?: number | null
+          tokens_out?: number | null
+          tool?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_traces_mission_id_fkey"
             columns: ["mission_id"]
             isOneToOne: false
             referencedRelation: "agent_missions"
