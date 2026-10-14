@@ -109,6 +109,7 @@ export const saveTask = createServerFn({ method: "POST" })
       assignee?: string | null;
       workspace_id?: string | null;
       prospect_id?: string | null;
+      kind?: string;
     }) => input,
   )
   .handler(async ({ data, context }) => {
@@ -117,7 +118,11 @@ export const saveTask = createServerFn({ method: "POST" })
     const admin = await agencyGuard(context.supabase as never, context.userId);
     const patch: Record<string, unknown> = {};
     if (data.title !== undefined) patch["title"] = data.title.trim().slice(0, 300);
-    if (data.status !== undefined) patch["status"] = TASK_STATUSES.includes(data.status) ? data.status : "todo";
+    if (data.status !== undefined) {
+      patch["status"] = TASK_STATUSES.includes(data.status) ? data.status : "todo";
+      patch["completed_at"] = patch["status"] === "done" ? new Date().toISOString() : null;
+    }
+    if (data.kind !== undefined) patch["kind"] = ["call", "email", "meeting_prep", "handoff", "other"].includes(data.kind) ? data.kind : "other";
     if (data.due_date !== undefined) patch["due_date"] = data.due_date || null;
     if (data.assignee !== undefined) patch["assignee"] = data.assignee?.slice(0, 80) || null;
     if (data.workspace_id !== undefined) patch["workspace_id"] = data.workspace_id || null;
