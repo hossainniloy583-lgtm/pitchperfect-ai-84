@@ -27,7 +27,7 @@ export function OffersPanel() {
   async function refresh() { await qc.invalidateQueries({ queryKey: ["offers"] }); }
 
   async function save(confirm: boolean) {
-    if (!draft || !draft.title.trim()) return toast.error("Give the offer a title.");
+    if (!draft || !draft.title.trim()) { toast.error("Give the offer a title."); return; }
     setBusy(true);
     try {
       await saveOffer({ data: { lineage_id: draft.lineage_id, title: draft.title, workspace_id: scope, template_id: draft.template_id, fields: draft.fields as Record<string, unknown>, confirm } });
