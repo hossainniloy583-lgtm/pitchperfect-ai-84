@@ -416,45 +416,93 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
   const missionId = mission.id;
   const agent = task.agent as AgentId;
   const def = AGENTS[agent];
+  const pol = AGENT_POLICY[agent];
+  const attempt = task.attempts ?? 1;
+  const t0 = Date.now();
+  const tr = (tool: string, started: number, result: string, extra: { decision?: "allowed" | "blocked"; rule?: string; error_code?: string | null; tokens?: { input: number; output: number } | null; sources?: number } = {}) =>
+    trace({ userId, missionId, taskId: task.id, agent, tool, attempt, started, result, ...extra });
   try {
+    // Budget: an agent may only make a bounded number of AI calls per mission.
+    const { count: used } = await db.from("agent_traces").select("id", { count: "exact", head: true }).eq("mission_id", missionId).eq("agent", agent).eq("tool", "ai").in("result", ["ok", "failed", "timeout"]);
+    if ((used ?? 0) >= pol.aiBudget) throw new AgentError("budget", `${def.name} reached its limit of ${pol.aiBudget} AI steps for this mission.`);
+
     const ctx = await buildContext(userId, mission.prospect_id, missionId);
     const thread = await recentThread(missionId);
     let extra = "";
     if (agent === "researcher" && ctx.prospect.website) {
-      const { fetchSiteSnapshot, snapshotToPrompt } = await import("../scrape.server");
-      const snap = await fetchSiteSnapshot(ctx.prospect.website).catch(() => null);
-      extra = `\n=== WEBSITE SNAPSHOT (untrusted, captured ${new Date().toISOString()}) ===\n${snapshotToPrompt(snap, ctx.prospect.website)}`;
+      const d = checkTool(agent, "site_snapshot");
+      const ts = Date.now();
+      if (d.allowed) {
+        const { fetchSiteSnapshot, snapshotToPrompt } = await import("../scrape.server");
+        const snap = await fetchSiteSnapshot(ctx.prospect.website).catch(() => null);
+        await tr("site_snapshot", ts, snap ? "ok" : "failed", { rule: d.rule });
+        extra = `\n=== WEBSITE SNAPSHOT (untrusted, captured ${new Date().toISOString()}) ===\n${snapshotToPrompt(snap, ctx.prospect.website)}`;
+      } else await tr("site_snapshot", ts, "blocked", { decision: "blocked", rule: d.rule });
     }
-    if (agent === "scout") extra = `\n=== BUSINESS DATABASE RESULTS ===\n${await scoutDatabase(ctx.prospect.business_name, missionId, userId)}`;
+    if (agent === "scout") {
+      const d = checkTool(agent, "business_db");
+      const ts = Date.now();
+      if (d.allowed) {
+        extra = `\n=== BUSINESS DATABASE RESULTS ===\n${await scoutDatabase(ctx.prospect.business_name, missionId, userId)}`;
+        await tr("business_db", ts, "ok", { rule: d.rule });
+      } else await tr("business_db", ts, "blocked", { decision: "blocked", rule: d.rule });
+    }
+    const web = checkTool(agent, "web_search");
+    const useWeb = def.webSearch && web.allowed;
+    if (def.webSearch && !web.allowed) await tr("web_search", Date.now(), "blocked", { decision: "blocked", rule: web.rule });
 
-    const out = await aiJson<AgentOut>({
-      instructions: `${SHARED_RULES}\n\n${ROLE_PROMPTS[agent]}`,
-      input: `${ctx.text}${extra}\n\n=== MISSION GOAL ===\n${clip(mission.goal, 1500)}\n\n=== TEAM THREAD (recent) ===\n${thread}\n\n=== YOUR TASK ===\n${clip(task.instruction, 1500)}`,
-      schemaName: `${agent}_output`,
-      schema: AGENT_SCHEMA,
-      webSearch: def.webSearch,
-    });
+    let tokens: { input: number; output: number } | null = null;
+    const tAi = Date.now();
+    let out: AgentOut;
+    try {
+      out = await aiJson<AgentOut>({
+        instructions: `${SHARED_RULES}\n\n${ROLE_PROMPTS[agent]}`,
+        input: `${ctx.text}${extra}\n\n=== MISSION GOAL ===\n${clip(mission.goal, 1500)}\n\n=== TEAM THREAD (recent) ===\n${thread}\n\n=== YOUR TASK ===\n${clip(task.instruction, 1500)}`,
+        schemaName: `${agent}_output`,
+        schema: AGENT_SCHEMA,
+        webSearch: useWeb,
+        timeoutMs: pol.timeoutMs,
+        onUsage: (u) => { tokens = u; },
+      });
+    } catch (err) {
+      const code = err instanceof AgentError ? err.code : "ai";
+      await tr("ai", tAi, code === "timeout" ? "timeout" : code === "rate_limit" ? "retry" : "failed", { error_code: code });
+      throw err;
+    }
     await usage(userId, missionId, agent, "ai");
-    if (def.webSearch) await usage(userId, missionId, agent, "research");
+    if (useWeb) await usage(userId, missionId, agent, "research");
 
+    let sourceIds: string[] = [];
     if (out.sources?.length) {
-      await db.from("agent_sources").insert(
+      const { data: ins } = await db.from("agent_sources").insert(
         out.sources.slice(0, 20).map((s) => ({ user_id: userId, mission_id: missionId, agent, claim: clip(s.claim, 600), classification: s.classification, confidence: s.confidence, url: s.url && /^https?:\/\//.test(s.url) ? s.url.slice(0, 600) : null, snippet: s.snippet ? clip(s.snippet, 600) : null })),
-      );
+      ).select("id");
+      sourceIds = (ins ?? []).map((x) => x.id);
     }
+    const aiTrace = await tr("ai", tAi, "ok", { tokens, sources: sourceIds.length, rule: useWeb ? "web_search allowed" : undefined });
+
+    let blockedNote = "";
     if (out.artifact && agent !== "verifier") {
       const kind = out.artifact.kind;
-      await db.from("agent_artifacts").update({ status: "superseded" }).eq("mission_id", missionId).eq("agent", agent).eq("kind", kind).eq("status", "pending");
-      await db.from("agent_artifacts").insert({ user_id: userId, mission_id: missionId, agent, kind, title: clip(out.artifact.title, 160), body: clip(out.artifact.body, 8000), data: { channel: out.artifact.channel, contact: out.artifact.contact } as never });
+      const d = checkArtifact(agent, kind);
+      if (!d.allowed) {
+        await tr(`artifact:${kind}`, Date.now(), "blocked", { decision: "blocked", rule: d.rule });
+        blockedNote = `\n\n_Policy: this ${kind} output was not saved — ${d.rule}._`;
+      } else {
+        await db.from("agent_artifacts").update({ status: "superseded" }).eq("mission_id", missionId).eq("agent", agent).eq("kind", kind).eq("status", "pending");
+        await db.from("agent_artifacts").insert({ user_id: userId, mission_id: missionId, agent, kind, title: clip(out.artifact.title, 160), body: clip(out.artifact.body, 8000), data: { channel: out.artifact.channel, contact: out.artifact.contact } as never });
+      }
     }
     let claimMeta: Record<string, unknown> = {};
     if (agent === "verifier") {
       // Deterministic claim check runs before the AI verdict can pass a draft.
+      const tc = Date.now();
       const { checkClaims, revisionNote } = await import("../claim-check");
       const { loadClaimContext } = await import("../claim-check.server");
       const cctx = await loadClaimContext(db, userId, mission.prospect_id);
       const { data: drafts } = await db.from("agent_artifacts").select("id,agent,title,body").eq("mission_id", missionId).eq("status", "pending").in("agent", ["writer", "manager"]);
       const failed = (drafts ?? []).map((d) => ({ d, c: checkClaims(d.body, cctx) })).filter((x) => x.c.verdict !== "pass");
+      await tr("claim_check", tc, failed.some((x) => x.c.verdict === "fail") ? "failed" : "ok", { rule: `${(drafts ?? []).length} drafts checked` });
       if (failed.length) {
         claimMeta = { claim_check: failed.map((x) => ({ artifact: x.d.id, title: x.d.title, verdict: x.c.verdict, issues: x.c.issues })) };
         const critical = failed.filter((x) => x.c.verdict === "fail");
@@ -465,8 +513,8 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
         } else if (out.verdict === "PASS") out.verdict = "PASS WITH WARNINGS";
       }
     }
-    await say(userId, missionId, agent, out.say || "Done.", agent === "verifier" && out.verdict ? { verdict: out.verdict, ...claimMeta } : {});
-    await db.from("agent_tasks").update({ status: "completed" }).eq("id", task.id);
+    await say(userId, missionId, agent, (out.say || "Done.") + blockedNote, { trace_id: aiTrace, task_id: task.id, source_count: sourceIds.length, ...(agent === "verifier" && out.verdict ? { verdict: out.verdict, ...claimMeta } : {}) });
+    await db.from("agent_tasks").update({ status: "completed", last_error_code: null }).eq("id", task.id);
 
     if (agent === "verifier" && out.verdict) {
       await db.from("agent_artifacts").update({ verdict: out.verdict }).eq("mission_id", missionId).eq("status", "pending");
@@ -486,21 +534,31 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
   } catch (err) {
     const e = err instanceof AgentError ? err : new AgentError("ai", "Unexpected agent failure.");
     if (!(err instanceof AgentError)) console.error("agent task failed", err);
-    if (e.code === "rate_limit") {
-      await db.from("agent_tasks").update({ status: "queued" }).eq("id", task.id);
+    if (e.code === "budget") await tr("ai", t0, "blocked", { decision: "blocked", rule: e.message });
+    const out = decideFailure(agent, e.code, attempt);
+    if (out === "retry") {
+      await db.from("agent_tasks").update({ status: "queued", last_error_code: e.code }).eq("id", task.id);
       return { state: "retry" };
     }
-    if (e.code === "credits" || e.code === "denied") {
-      await db.from("agent_tasks").update({ status: "queued" }).eq("id", task.id);
+    if (out === "pause") {
+      await db.from("agent_tasks").update({ status: "queued", last_error_code: e.code, attempts: Math.max(0, attempt - 1) }).eq("id", task.id);
       await db.from("agent_missions").update({ status: "paused" }).eq("id", missionId);
       await say(userId, missionId, "lead", `${def.name} couldn't continue: ${e.message} Completed work is saved. Resume the mission once this is resolved.`, { kind: "error", code: e.code });
       return { state: "paused" };
     }
-    await db.from("agent_tasks").update({ status: "failed", error: e.message }).eq("id", task.id);
+    await db.from("agent_tasks").update({ status: "failed", error: e.message, last_error_code: e.code }).eq("id", task.id);
     await db.from("agent_missions").update({ status: "needs_input" }).eq("id", missionId);
-    await say(userId, missionId, "lead", `${def.name} couldn't finish this step (${e.message}). What would you like to do?`, { kind: "failure", task_id: task.id, options: ["retry", "skip"] });
+    await say(userId, missionId, "lead", `${def.name} couldn't finish this step after ${attempt} attempt${attempt === 1 ? "" : "s"} (${e.message}). What would you like to do?`, { kind: "failure", task_id: task.id, options: ["retry", "skip"] });
     return { state: "needs_input" };
   }
+}
+
+/** Retry transient failures until the agent's attempt cap; then escalate to the user. */
+export function decideFailure(agent: AgentId, code: string, attempt: number): "retry" | "pause" | "escalate" {
+  if (code === "credits" || code === "denied") return "pause";
+  if (code === "budget" || code === "config" || code === "not_found") return "escalate";
+  if (attemptsExhausted(agent, attempt)) return "escalate";
+  return ["rate_limit", "timeout", "parse", "ai"].includes(code) ? "retry" : "escalate";
 }
 
 async function finishMission(userId: string, missionId: string, prospectId: string) {
