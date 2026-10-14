@@ -77,7 +77,7 @@ export function pickRunnable<T extends RunTask>(tasks: T[], doneIds: Set<string>
     if (doneIds.has(t.id) || t.status === "failed" || (t.status === "running" && !claimable(t))) continue;
     if (!claimable(t)) continue;
     const depsMet = (t.depends_on ?? []).every((d) => doneIds.has(d));
-    if (!depsMet) break; // keep order: never skip ahead of a blocked step
+    if (!depsMet) continue;
     if (!ro(t)) {
       if (out.length === 0 && liveRunning.length === 0) out.push(t);
       break;

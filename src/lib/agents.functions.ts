@@ -175,7 +175,7 @@ export const controlMission = createServerFn({ method: "POST" })
       case "retry":
       case "skip":
         if (!data.taskId) throw new Error("Missing step.");
-        await db.from("agent_tasks").update({ status: data.action === "retry" ? "queued" : "cancelled", error: null }).eq("id", data.taskId).eq("mission_id", m.id).eq("status", "failed");
+        await db.from("agent_tasks").update({ status: data.action === "retry" ? "queued" : "cancelled", error: null, attempts: 0, last_error_code: null }).eq("id", data.taskId).eq("mission_id", m.id).eq("status", "failed");
         await setStatus("running");
         await log(data.action === "retry" ? "Retrying that step." : "Skipping that step and continuing without it.");
         break;
@@ -203,6 +203,13 @@ export const artifactAction = createServerFn({ method: "POST" })
       if (!data.body?.trim()) throw new Error("Draft cannot be empty.");
       // Any edit bumps the version, so an approval made against older content is rejected.
       await db.from("agent_artifacts").update({ body: data.body.trim(), approval_version: art.approval_version + 1, ...(art.status === "approved" ? { status: "pending" } : {}) }).eq("id", art.id);
+      if (art.verdict === "REVISION REQUIRED") {
+        // A blocked draft stays blocked until the Verifier re-checks the edited text.
+        const { data: last } = await db.from("agent_tasks").select("position").eq("mission_id", m.id).order("position", { ascending: false }).limit(1);
+        await db.from("agent_tasks").insert({ user_id: userId, mission_id: m.id, agent: "verifier", instruction: `User edited "${art.title}". Re-check it.`, position: (last?.[0]?.position ?? 0) + 1 });
+        await db.from("agent_missions").update({ status: "running" }).eq("id", m.id);
+        await lead(`You edited "${art.title}". Asking the Verifier to re-check it before it can be approved.`);
+      }
       return { ok: true };
     }
     if (data.action === "reject") {
@@ -254,6 +261,9 @@ export const artifactAction = createServerFn({ method: "POST" })
     }
 
     // approve — conditional update makes double clicks idempotent
+    const { canApprove } = await import("./agents/policy");
+    const gate = canApprove(art.verdict);
+    if (!gate.allowed) throw new Error(gate.rule);
     if (!isApprovalCurrent(art.approval_version, data.version)) throw new Error("This draft changed since you opened it. Review the latest version, then approve.");
     const { data: claimed } = await db.from("agent_artifacts").update({ status: "approved" }).eq("id", art.id).eq("status", "pending").eq("approval_version", art.approval_version).select("id");
     if (!claimed?.length) return { ok: true };
@@ -306,4 +316,16 @@ export const listCompletionNotices = createServerFn({ method: "POST" })
       await supabaseAdmin.from("agent_missions").update({ completion_unseen: false }).in("id", data.map((m) => m.id)).eq("user_id", context.userId);
     }
     return data ?? [];
+  });
+
+export const getMissionTrace = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const m = await ownMission(context.supabase, context.userId, data.id);
+    const [traces, tasks] = await Promise.all([
+      context.supabase.from("agent_traces").select("id,task_id,agent,tool,decision,rule,attempt,started_at,duration_ms,tokens_in,tokens_out,result,error_code,source_count").eq("mission_id", m.id).eq("user_id", context.userId).order("started_at").limit(500),
+      context.supabase.from("agent_tasks").select("id,agent,status,position,attempts,last_error_code,instruction").eq("mission_id", m.id).eq("user_id", context.userId).order("position"),
+    ]);
+    return { traces: traces.data ?? [], tasks: tasks.data ?? [] };
   });
