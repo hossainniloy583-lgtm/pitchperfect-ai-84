@@ -1,6 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+/** Add/remove service names only, keeping details already saved on existing services. */
+async function syncServiceNames(supabase: { from: (t: string) => any }, userId: string, names: string[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const wanted = [...new Set(names.map((n) => String(n).trim().slice(0, 120)).filter(Boolean))].slice(0, 20);
+  const { data: current, error } = await supabase.from("user_services").select("id,service_name").eq("user_id", userId);
+  if (error) throw new Error("Could not load your services.");
+  const have = (current ?? []) as { id: string; service_name: string }[];
+  const remove = have.filter((r) => !wanted.includes(r.service_name)).map((r) => r.id);
+  const add = wanted.filter((n) => !have.some((r) => r.service_name === n));
+  if (remove.length) await supabase.from("user_services").delete().in("id", remove).eq("user_id", userId);
+  if (add.length) {
+    const { error: e } = await supabase.from("user_services").insert(add.map((service_name) => ({ user_id: userId, service_name })));
+    if (e) throw new Error("Could not save your services.");
+  }
+}
+
 export const getMyContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -66,13 +81,7 @@ export const saveOnboarding = createServerFn({ method: "POST" })
       .eq("id", userId);
     if (pErr) throw new Error("Could not save your details.");
 
-    const services = data.services ?? [];
-    await supabase.from("user_services").delete().eq("user_id", userId);
-    if (services.length) {
-      const rows = services.slice(0, 20).map((s) => ({ user_id: userId, service_name: s }));
-      const { error } = await supabase.from("user_services").insert(rows);
-      if (error) throw new Error("Could not save your services.");
-    }
+    await syncServiceNames(supabase, userId, data.services ?? []);
     return { ok: true };
   });
 
@@ -124,13 +133,7 @@ export const updateServices = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "write");
-    await supabase.from("user_services").delete().eq("user_id", userId);
-    if (data.services.length) {
-      const { error } = await supabase
-        .from("user_services")
-        .insert(data.services.slice(0, 20).map((s) => ({ user_id: userId, service_name: s })));
-      if (error) throw new Error("Could not save your services.");
-    }
+    await syncServiceNames(supabase, userId, data.services);
     return { ok: true };
   });
 
