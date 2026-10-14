@@ -20,6 +20,7 @@ import {
 import { PLANS, SERVICES } from "@/lib/prospectiq";
 import { updateProfile, updateServices, saveAgencyContext } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
+import { OffersPanel } from "@/components/offers-panel";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -114,6 +115,7 @@ function SettingsPage() {
         <TabsList className="mb-5">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="services">My Services</TabsTrigger>
+          <TabsTrigger value="offers">Offers</TabsTrigger>
           <TabsTrigger value="ai">AI Preferences</TabsTrigger>
           <TabsTrigger value="context">Agency AI context</TabsTrigger>
           <TabsTrigger value="billing">Billing</TabsTrigger>
@@ -165,11 +167,15 @@ function SettingsPage() {
           <Button disabled={saving} onClick={saveContext}>Save agency context</Button>
         </TabsContent>
 
+        <TabsContent value="offers">
+          <OffersPanel />
+        </TabsContent>
+
         <TabsContent value="services">
           <div className="surface max-w-2xl p-6">
             <h2 className="text-base font-semibold">Services you offer</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Recommendations are scored against what you can actually deliver.
+              Quick list of service names. Once you have offer cards, Rover recommends only confirmed offers from the Offers tab.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               {SERVICES.map((s) => (
