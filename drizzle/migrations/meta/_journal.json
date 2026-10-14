@@ -113,6 +113,13 @@
       "when": 1791932148498,
       "tag": "0015_scoring_weights_claim_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1791952235016,
+      "tag": "0016_offers",
+      "breakpoints": true
     }
   ]
 }
