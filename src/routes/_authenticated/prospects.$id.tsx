@@ -42,6 +42,7 @@ import { CHANNELS, STATUSES, type AnalysisReport } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CrmPanel } from "@/components/crm-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -339,6 +340,7 @@ function ProspectDetail() {
            </section>}
            {!report && <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
              {report && <section className="mt-5"><h2 className="mb-3 font-semibold">Key opportunities</h2><div className="grid gap-3 md:grid-cols-3">{report.top_opportunities.slice(0, 3).map((o, i) => <div key={i} className="border border-border p-4"><EvidenceBadge type={o.evidence && analysis?.website_fetched ? "inferred" : "unknown"} /><h3 className="mt-2 font-semibold">{o.title}</h3><p className="mt-1 text-sm text-muted-foreground">{o.description}</p>{o.evidence && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence}</details>}</div>)}</div></section>}
+           <CrmPanel prospect={prospect} onChanged={refresh} />
            {report && <div className="mt-5 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("outreach")}><Mail className="size-4" /> Review outreach</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div>}
          </TabsContent>
          <TabsContent value="research" className="mt-0">

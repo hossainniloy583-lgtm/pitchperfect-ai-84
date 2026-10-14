@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { usePlan } from "@/components/plan-gate";
 import { toggleStar } from "@/lib/agency.functions";
 import { exportCsv, exportXlsx } from "@/lib/export-sheets";
+import { exportPipelineCsv } from "@/lib/crm.functions";
+import { CsvImport } from "@/components/csv-import";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -131,6 +133,7 @@ function ProspectsPage() {
       subtitle={`${data?.length ?? 0} businesses in your database`}
       actions={
         <>
+        <CsvImport enabled={can("sheet_export")} onLocked={() => upsell("CSV import", "Pro")} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" disabled={!rows.length}>
@@ -147,6 +150,19 @@ function ProspectsPage() {
               onSelect={() => (can("sheet_export") ? exportCsv(rows) : upsell("Google Sheets export", "Pro"))}
             >
               <FileSpreadsheet className="size-4" /> Google Sheets (.csv)
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={async () => {
+                if (!can("sheet_export")) { upsell("Full pipeline export", "Pro"); return; }
+                try {
+                  const { csv } = await exportPipelineCsv();
+                  const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
+                  Object.assign(document.createElement("a"), { href: url, download: "rover-pipeline.csv" }).click();
+                  URL.revokeObjectURL(url);
+                } catch { toast.error("Export failed"); }
+              }}
+            >
+              <FileSpreadsheet className="size-4" /> Full pipeline with contacts & deals (.csv)
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

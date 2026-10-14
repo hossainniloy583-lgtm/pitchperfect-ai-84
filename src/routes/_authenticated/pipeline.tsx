@@ -9,6 +9,7 @@ import { LockedPage, usePlan } from "@/components/plan-gate";
 import { listProspects, updateProspect } from "@/lib/prospects.functions";
 import { STATUSES } from "@/lib/prospectiq";
 import { nextAction } from "@/lib/next-action";
+import { stageStats } from "@/lib/crm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { z } from "zod";
@@ -67,7 +68,18 @@ function Board({ workspace }: { workspace?: string }) {
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   const boardData = workspace ? (data ?? []).filter((p) => p.workspace_id === workspace) : (data ?? []);
 
+  const stats = stageStats(boardData);
   return (
+    <>
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8" aria-label="Stage analytics">
+      {stats.map((s) => (
+        <div key={s.stage} className="surface p-2.5">
+          <p className="truncate text-[11px] font-medium text-muted-foreground uppercase">{s.stage}</p>
+          <p className="text-lg font-semibold tabular-nums">{s.count}</p>
+          <p className="text-[11px] text-muted-foreground">{s.conversion == null ? "—" : `${s.conversion}% move on`}{s.avgDays != null ? ` · ${s.avgDays}d avg` : ""}</p>
+        </div>
+      ))}
+    </div>
     <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
       <div className="flex min-w-max gap-3">
         {STATUSES.map((stage) => {
@@ -115,7 +127,8 @@ function Board({ workspace }: { workspace?: string }) {
                     <p className="mt-1 truncate text-xs text-muted-foreground">
                        {p.recommended_service ?? p.top_opportunity ?? p.industry}
                     </p>
-                     <p className="mt-2 text-xs text-primary">Next: {nextAction(p)}</p>
+                     <p className="mt-2 text-xs text-primary">Next: {p.next_action ?? nextAction(p)}</p>
+                     {(p.owner_label || p.next_action_due) && <p className="mt-1 text-xs text-muted-foreground">{[p.owner_label, p.next_action_due && `due ${p.next_action_due.slice(0, 10)}`].filter(Boolean).join(" · ")}</p>}
                      <div className="mt-2 flex items-center justify-between">
                       <ScoreBadge score={p.opportunity_score} />
                     </div>
@@ -127,5 +140,6 @@ function Board({ workspace }: { workspace?: string }) {
         })}
       </div>
     </div>
+    </>
   );
 }

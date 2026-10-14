@@ -65,3 +65,14 @@ Source of truth for phase work. Verify against real files; do not trust chat his
 - Verified: 68/68 unit tests (14 new, AI provider mocked only in tests), typecheck clean, Timeline renders on an existing mission (pre-Phase-6 missions show steps but no recorded actions).
 - NOT RUN: live mission with new traces (AI credits), cross-account trace read (policy inspected), background runner on published site.
 - Risks: per-agent budget 6 AI calls/mission may be tight for long revision loops (escalates to user); token counts depend on provider reporting; cost in currency not available from provider, shown as tokens.
+
+## Phase 7 — Channel-aware outreach and safe delivery (2026-10-14) — ON HOLD
+- No code changes. Owner decisions recorded: Gmail per-user mailbox, 50/day cap, max 3 follow-ups, real sending behind an OFF flag pending legal review. Gmail client connection was declined, so provider sending is blocked.
+
+## Phase 8 — Operational pipeline, CRM, tasks and meeting handoff (2026-10-14)
+- Migration: drizzle/migrations/0018_pipeline_crm_entities.sql — additive prospect columns (owner_label, next_action, next_action_due, outcome, outcome_reason, stage_changed_at), agency_tasks (completed_at, kind), new tables contacts, deals (one per prospect), import_runs; owner-only SELECT RLS, writes via service role in server fns. Rollback: revert code; columns/tables stay unused.
+- Files: new src/lib/crm.ts, src/lib/crm.functions.ts, src/components/crm-panel.tsx, src/components/csv-import.tsx, src/lib/__tests__/crm.test.ts; edited src/lib/prospects.functions.ts (new fields, stage_changed_at), src/lib/agency.functions.ts (kind, completed_at), routes prospects.$id.tsx (CRM card on Overview), prospects.index.tsx (Import + full pipeline export), pipeline.tsx (stage counts/conversion/avg days, owner/next action on cards).
+- Verified: typecheck clean; vitest 78/78 (10 new: CSV round-trip, formula-injection guard, mapping/validation, unknown stage rejected, dedupe/idempotent keys, same-file-twice, stage analytics, .ics); browser: CRM card renders on a real prospect, no page errors.
+- NOT RUN: live import commit and export click-through, pipeline analytics screenshot (page still loading at capture), second-tenant isolation (policy inspected only), task kind selector UI (server supports it; Agency page UI unchanged).
+- Not built: team roles (still deferred — "owner" is a label), CRM sync (no provider access), calendar invites (user downloads .ics only).
+- Risks: import runs row-by-row (max 2,000 rows), slow for large files; contact match on re-import is by exact name.
