@@ -25,10 +25,16 @@ async function aiJson<T>(opts: {
   schemaName: string;
   schema: Record<string, unknown>;
   webSearch?: boolean;
+  timeoutMs?: number;
+  onUsage?: (u: { input: number; output: number }) => void;
 }): Promise<T> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new AgentError("config", "AI is not configured.");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 120_000);
+  try {
   const res = await fetch(AI_URL, {
+    signal: ctrl.signal,
     method: "POST",
     headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
     body: JSON.stringify({
@@ -68,8 +74,9 @@ async function aiJson<T>(opts: {
       const payload = line.slice(5).trim();
       if (!payload || payload === "[DONE]") continue;
       try {
-        const ev = JSON.parse(payload) as { type?: string; delta?: string };
+        const ev = JSON.parse(payload) as { type?: string; delta?: string; response?: { usage?: { input_tokens?: number; output_tokens?: number } } };
         if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
+        if (ev.type === "response.completed" && ev.response?.usage) opts.onUsage?.({ input: ev.response.usage.input_tokens ?? 0, output: ev.response.usage.output_tokens ?? 0 });
       } catch {
         /* partial frame */
       }
@@ -78,9 +85,17 @@ async function aiJson<T>(opts: {
   try {
     const s = text.indexOf("{");
     const e = text.lastIndexOf("}");
+    if (s < 0 || e <= s) throw new Error("no json");
     return JSON.parse(text.slice(s, e + 1)) as T;
   } catch {
     throw new AgentError("parse", "The agent returned an unreadable result.");
+  }
+  } catch (err) {
+    if (err instanceof AgentError) throw err;
+    if ((err as Error)?.name === "AbortError") throw new AgentError("timeout", "The AI step took too long and was stopped.");
+    throw new AgentError("ai", "The AI service is unavailable right now.");
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -359,9 +374,8 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
   const nowIso = new Date().toISOString();
   const { data: all } = await db.from("agent_tasks").select("*").eq("mission_id", missionId).order("position");
   const doneIds = new Set((all ?? []).filter((t) => t.status === "completed" || t.status === "skipped").map((t) => t.id));
-  const task = pickNextTask(all ?? [], doneIds, nowIso);
-  if (!task) {
-    // Nothing left: is anything still running elsewhere?
+  const runnable = pickRunnable(all ?? [], doneIds, nowIso);
+  if (!runnable.length) {
     const live = (all ?? []).some((t) => t.status === "running" || t.status === "queued");
     if (live) return { state: "running" };
     await finishMission(userId, missionId, mission.prospect_id);
@@ -369,10 +383,37 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
   }
   // Claim atomically so refreshes / double ticks never run a task twice.
   const expires = new Date(Date.now() + CLAIM_MS).toISOString();
-  const { data: claimed } = await db.from("agent_tasks").update({ status: "running", claim_expires_at: expires })
-    .eq("id", task.id).or(`status.eq.queued,and(status.eq.running,claim_expires_at.lt.${nowIso})`).select("id");
-  if (!claimed?.length) return { state: "running" };
+  const mine: typeof runnable = [];
+  for (const t of runnable) {
+    const { data: claimed } = await db.from("agent_tasks").update({ status: "running", claim_expires_at: expires, attempts: (t.attempts ?? 0) + 1 })
+      .eq("id", t.id).or(`status.eq.queued,and(status.eq.running,claim_expires_at.lt.${nowIso})`).select("id");
+    if (claimed?.length) mine.push({ ...t, attempts: (t.attempts ?? 0) + 1 });
+  }
+  if (!mine.length) return { state: "running" };
+  const results = await Promise.allSettled(mine.map((t) => runOne(userId, mission, t)));
+  const states = results.map((r) => (r.status === "fulfilled" ? r.value.state : "needs_input"));
+  for (const st of ["paused", "needs_input", "retry"]) if (states.includes(st)) return { state: st };
+  return { state: "running" };
+}
 
+type MissionRow = { id: string; prospect_id: string; goal: string; verify_rounds: number };
+type TaskRow = { id: string; agent: string; instruction: string; attempts: number };
+
+async function trace(row: { userId: string; missionId: string; taskId?: string; agent: string; tool: string; decision?: "allowed" | "blocked"; rule?: string; attempt?: number; started: number; result: string; error_code?: string | null; tokens?: { input: number; output: number } | null; sources?: number }) {
+  const db = await admin();
+  const { data } = await db.from("agent_traces").insert({
+    user_id: row.userId, mission_id: row.missionId, task_id: row.taskId ?? null, agent: row.agent, tool: row.tool,
+    decision: row.decision ?? "allowed", rule: row.rule ?? null, attempt: row.attempt ?? 1,
+    started_at: new Date(row.started).toISOString(), duration_ms: Date.now() - row.started,
+    tokens_in: row.tokens?.input ?? null, tokens_out: row.tokens?.output ?? null,
+    result: row.result, error_code: row.error_code ?? null, source_count: row.sources ?? 0,
+  }).select("id").maybeSingle();
+  return data?.id as string | undefined;
+}
+
+async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promise<{ state: string }> {
+  const db = await admin();
+  const missionId = mission.id;
   const agent = task.agent as AgentId;
   const def = AGENTS[agent];
   try {
