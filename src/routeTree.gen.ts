@@ -35,6 +35,7 @@ import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenti
 import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authenticated/prospects.new'
 import { Route as ApiPublicAgentsRunnerRouteImport } from './routes/api/public/agents-runner'
 import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
+import { Route as ApiPublicDeskRunnerRouteImport } from './routes/api/public/desk-runner'
 import { Route as AuthenticatedProspectsIdAgentsMissionIdRouteImport } from './routes/_authenticated/prospects_.$id.agents.$missionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -169,6 +170,11 @@ const ApiPublicDemoRoute = ApiPublicDemoRouteImport.update({
   path: '/api/public/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicDeskRunnerRoute = ApiPublicDeskRunnerRouteImport.update({
+  id: '/api/public/desk-runner',
+  path: '/api/public/desk-runner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProspectsIdAgentsMissionIdRoute =
   AuthenticatedProspectsIdAgentsMissionIdRouteImport.update({
     id: '/prospects_/$id/agents/$missionId',
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
+  '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -229,6 +236,7 @@ export interface FileRoutesByTo {
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
+  '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -259,6 +267,7 @@ export interface FileRoutesById {
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
+  '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/_authenticated/prospects_/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -289,6 +298,7 @@ export interface FileRouteTypes {
     | '/prospects/new'
     | '/api/public/agents-runner'
     | '/api/public/demo'
+    | '/api/public/desk-runner'
     | '/prospects/'
     | '/prospects/$id/agents/$missionId'
   fileRoutesByTo: FileRoutesByTo
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/prospects/new'
     | '/api/public/agents-runner'
     | '/api/public/demo'
+    | '/api/public/desk-runner'
     | '/prospects'
     | '/prospects/$id/agents/$missionId'
   id:
@@ -346,6 +357,7 @@ export interface FileRouteTypes {
     | '/_authenticated/prospects/new'
     | '/api/public/agents-runner'
     | '/api/public/demo'
+    | '/api/public/desk-runner'
     | '/_authenticated/prospects/'
     | '/_authenticated/prospects_/$id/agents/$missionId'
   fileRoutesById: FileRoutesById
@@ -364,6 +376,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   ApiPublicAgentsRunnerRoute: typeof ApiPublicAgentsRunnerRoute
   ApiPublicDemoRoute: typeof ApiPublicDemoRoute
+  ApiPublicDeskRunnerRoute: typeof ApiPublicDeskRunnerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -550,6 +563,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/desk-runner': {
+      id: '/api/public/desk-runner'
+      path: '/api/public/desk-runner'
+      fullPath: '/api/public/desk-runner'
+      preLoaderRoute: typeof ApiPublicDeskRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/prospects_/$id/agents/$missionId': {
       id: '/_authenticated/prospects_/$id/agents/$missionId'
       path: '/prospects/$id/agents/$missionId'
@@ -612,6 +632,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   ApiPublicAgentsRunnerRoute: ApiPublicAgentsRunnerRoute,
   ApiPublicDemoRoute: ApiPublicDemoRoute,
+  ApiPublicDeskRunnerRoute: ApiPublicDeskRunnerRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
