@@ -12,6 +12,7 @@ import { nextAction } from "@/lib/next-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WorkDeskQueue } from "@/components/work-desk";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -72,6 +73,7 @@ function Dashboard() {
       }
     >
       <FindLeadsBar />
+      <WorkDeskQueue />
 
        <section className="mt-5 border-b border-border pb-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-primary">Action center</p><h2 className="mt-1 text-xl font-semibold">What should I do next?</h2><p className="mt-1 text-sm text-muted-foreground">{due.length ? `${due.length} follow-up${due.length === 1 ? " is" : "s are"} due.` : outreachReady ? `${outreachReady} prospects are ready for outreach.` : needsReview ? `${needsReview} prospects need research.` : "You're all caught up. Find your next prospect."}</p></div><Button asChild size="sm">{due.length || outreachReady || needsReview ? <Link to="/prospects">Review prospects<ArrowRight className="size-4" /></Link> : <Link to="/leads" search={{}}>Discover leads<ArrowRight className="size-4" /></Link>}</Button></div>
          <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="border-l-2 border-warning bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Follow-ups due</span><strong className="ml-2 tabular-nums">{due.length}</strong></div><div className="border-l-2 border-primary bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Need research</span><strong className="ml-2 tabular-nums">{needsReview}</strong></div><div className="border-l-2 border-success bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Ready to contact</span><strong className="ml-2 tabular-nums">{outreachReady}</strong></div></div>
