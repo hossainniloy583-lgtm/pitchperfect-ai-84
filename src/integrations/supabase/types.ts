@@ -732,6 +732,30 @@ export type Database = {
           },
         ]
       }
+      daily_briefs: {
+        Row: {
+          brief_date: string
+          created_at: string
+          items: Json
+          timezone: string
+          user_id: string
+        }
+        Insert: {
+          brief_date: string
+          created_at?: string
+          items?: Json
+          timezone: string
+          user_id: string
+        }
+        Update: {
+          brief_date?: string
+          created_at?: string
+          items?: Json
+          timezone?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       deals: {
         Row: {
           created_at: string
@@ -781,6 +805,69 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      desk_alerts: {
+        Row: {
+          alert_key: string
+          dismissed: boolean
+          first_seen_at: string
+          kind: string
+          last_shown_at: string
+          prospect_id: string | null
+          snoozed_until: string | null
+          user_id: string
+        }
+        Insert: {
+          alert_key: string
+          dismissed?: boolean
+          first_seen_at?: string
+          kind: string
+          last_shown_at?: string
+          prospect_id?: string | null
+          snoozed_until?: string | null
+          user_id: string
+        }
+        Update: {
+          alert_key?: string
+          dismissed?: boolean
+          first_seen_at?: string
+          kind?: string
+          last_shown_at?: string
+          prospect_id?: string | null
+          snoozed_until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      desk_settings: {
+        Row: {
+          daily_check_budget: number
+          monthly_check_budget: number
+          paused: boolean
+          quiet_days: number
+          timezone: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          daily_check_budget?: number
+          monthly_check_budget?: number
+          paused?: boolean
+          quiet_days?: number
+          timezone?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          daily_check_budget?: number
+          monthly_check_budget?: number
+          paused?: boolean
+          quiet_days?: number
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       entitlement_overrides: {
         Row: {
@@ -1487,6 +1574,159 @@ export type Database = {
           window_start?: string
         }
         Relationships: []
+      }
+      signal_monitors: {
+        Row: {
+          approved_at: string
+          cadence_days: number
+          created_at: string
+          id: string
+          kinds: string[]
+          last_flags: Json
+          last_hash: string | null
+          last_run_at: string | null
+          next_run_at: string
+          prospect_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          approved_at?: string
+          cadence_days?: number
+          created_at?: string
+          id?: string
+          kinds?: string[]
+          last_flags?: Json
+          last_hash?: string | null
+          last_run_at?: string | null
+          next_run_at?: string
+          prospect_id: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          approved_at?: string
+          cadence_days?: number
+          created_at?: string
+          id?: string
+          kinds?: string[]
+          last_flags?: Json
+          last_hash?: string | null
+          last_run_at?: string | null
+          next_run_at?: string
+          prospect_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signal_monitors_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      signal_runs: {
+        Row: {
+          checked_at: string | null
+          created_at: string
+          detail: string | null
+          id: string
+          monitor_id: string
+          run_date: string
+          source_url: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          checked_at?: string | null
+          created_at?: string
+          detail?: string | null
+          id?: string
+          monitor_id: string
+          run_date: string
+          source_url?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          checked_at?: string | null
+          created_at?: string
+          detail?: string | null
+          id?: string
+          monitor_id?: string
+          run_date?: string
+          source_url?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signal_runs_monitor_id_fkey"
+            columns: ["monitor_id"]
+            isOneToOne: false
+            referencedRelation: "signal_monitors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      signals: {
+        Row: {
+          checked_at: string
+          confidence: string
+          created_at: string
+          dedupe_key: string
+          excerpt: string | null
+          id: string
+          kind: string
+          prospect_id: string
+          source_url: string
+          status: string
+          summary: string
+          user_id: string
+        }
+        Insert: {
+          checked_at: string
+          confidence?: string
+          created_at?: string
+          dedupe_key: string
+          excerpt?: string | null
+          id?: string
+          kind: string
+          prospect_id: string
+          source_url: string
+          status?: string
+          summary: string
+          user_id: string
+        }
+        Update: {
+          checked_at?: string
+          confidence?: string
+          created_at?: string
+          dedupe_key?: string
+          excerpt?: string | null
+          id?: string
+          kind?: string
+          prospect_id?: string
+          source_url?: string
+          status?: string
+          summary?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signals_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subscriptions: {
         Row: {

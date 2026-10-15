@@ -134,6 +134,13 @@
       "when": 1791959038585,
       "tag": "0018_pipeline_crm_entities",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792043082455,
+      "tag": "0019_desk_signals_scheduler",
+      "breakpoints": true
     }
   ]
 }
