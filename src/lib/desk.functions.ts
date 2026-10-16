@@ -7,7 +7,7 @@ async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
-const domainOf = (w?: string | null) => (w ?? "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+const domainOf = (w?: string | null) => (w ?? "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0] ?? "";
 
 /** Work Desk: factual morning brief + prioritized next-best-action queue with alert suppression. */
 export const getDesk = createServerFn({ method: "POST" })
@@ -76,8 +76,9 @@ export const saveDeskSettings = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ timezone: z.string().max(64).optional(), paused: z.boolean().optional(), daily_check_budget: z.number().int().min(0).max(200).optional(), monthly_check_budget: z.number().int().min(0).max(5000).optional(), quiet_days: z.number().int().min(1).max(60).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const db = await admin();
-    const patch = { ...data, ...(data.timezone ? { timezone: safeTimeZone(data.timezone) } : {}), updated_at: new Date().toISOString() };
-    const { error } = await db.from("desk_settings").upsert({ user_id: context.userId, ...patch }, { onConflict: "user_id" });
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
+    const patch = { ...clean, ...(data.timezone ? { timezone: safeTimeZone(data.timezone) } : {}), updated_at: new Date().toISOString() };
+    const { error } = await db.from("desk_settings").upsert({ user_id: context.userId, ...patch } as never, { onConflict: "user_id" });
     if (error) throw new Error("Could not save settings.");
     return { ok: true };
   });
