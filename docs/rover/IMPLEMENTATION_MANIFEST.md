@@ -76,3 +76,12 @@ Source of truth for phase work. Verify against real files; do not trust chat his
 - NOT RUN: live import commit and export click-through, pipeline analytics screenshot (page still loading at capture), second-tenant isolation (policy inspected only), task kind selector UI (server supports it; Agency page UI unchanged).
 - Not built: team roles (still deferred — "owner" is a label), CRM sync (no provider access), calendar invites (user downloads .ics only).
 - Risks: import runs row-by-row (max 2,000 rows), slow for large files; contact match on re-import is by exact name.
+
+## Phase 9 — Recurring agent work and next-best-action desk (2026-10-15)
+- Migration: drizzle/migrations/0019_desk_signals_scheduler.sql — new tables desk_settings, signal_monitors, signal_runs (unique monitor+local date), signals (unique user+dedupe_key), desk_alerts (quiet period/snooze/dismiss), daily_briefs (one per user per local date). Owner-only SELECT RLS; writes via service role in server fns. Rollback: remove the Work Desk section + schedule; tables stay unused.
+- Files: new src/lib/desk.ts (pure queue/alert/budget/signal rules), src/lib/desk.server.ts (monitor runner), src/lib/desk.functions.ts, src/routes/api/public/desk-runner.ts (cron-secret auth), src/components/work-desk.tsx, src/lib/__tests__/desk.test.ts; edited routes dashboard.tsx (queue above action center), prospects.$id.tsx (Watch website button).
+- Schedule: managed HTTP schedule `desk-signal-monitors-daily`, 03:00 UTC once a day.
+- Verified: typecheck clean; vitest 93/93 (15 new: provenance on every item, opt-out, deleted prospect, false-positive, quiet period, snooze, pause/daily/monthly caps, unknown time zone, date-noise not a change, baseline-only first check, stable dedupe). Runner rejects unauthenticated calls (401).
+- NOT RUN: scheduled run on the published site (needs publish), signed-in browser click-through, second-tenant isolation (policy inspected only).
+- Not built: job-change signals (need a people-data provider such as Apollo); AI-written call briefs from the desk (desk links to the prospect where existing Meeting prep / Draft proposal missions run, charged once via the ledger).
+- Risks: keyword-based hiring/announcement detection is English-only; homepage-only check can miss careers subpages.
