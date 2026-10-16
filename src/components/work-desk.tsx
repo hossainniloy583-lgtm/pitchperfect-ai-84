@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { getDesk, saveDeskSettings, snoozeDeskItem, markSignal, setSignalMonitor, checkSignalsNow } from "@/lib/desk.functions";
 import type { QueueItem } from "@/lib/desk";
 
-const tz = () => (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined);
+const tz = () => (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC");
 
 export function WorkDeskQueue() {
   const qc = useQueryClient();
@@ -33,7 +33,7 @@ export function WorkDeskQueue() {
           <p className="text-xs font-semibold uppercase text-primary">Morning brief{data?.brief ? ` · ${data.brief.brief_date}` : ""}</p>
           <h2 className="mt-1 text-xl font-semibold">Next best actions</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {isLoading ? "Building today's brief…" : items.length ? `${items.length} suggestion${items.length === 1 ? "" : "s"} from your own records${brief?.counts?.new_signal ? ` and ${brief.counts.new_signal} website signal(s)` : ""}. Rover prepares; you decide and send.` : "Nothing needs you right now."}
+            {isLoading ? "Building today's brief…" : items.length ? `${items.length} suggestion${items.length === 1 ? "" : "s"} from your own records${brief?.counts?.["new_signal"] ? ` and ${brief.counts["new_signal"]} website signal(s)` : ""}. Rover prepares; you decide and send.` : "Nothing needs you right now."}
             {data?.settings.paused ? " Watching is paused." : ""}
           </p>
         </div>
