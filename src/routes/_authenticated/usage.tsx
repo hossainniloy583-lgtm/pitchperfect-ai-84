@@ -17,6 +17,8 @@ export const Route = createFileRoute("/_authenticated/usage")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Usage — Rover" },
       { property: "og:description", content: "Track your monthly analysis usage and plan limits." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: UsagePage,

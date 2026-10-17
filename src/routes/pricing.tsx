@@ -16,6 +16,8 @@ export const Route = createFileRoute("/pricing")({
         property: "og:description",
         content: "Start free with 10 prospect analyses. Plans from $12/month.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PricingPage,

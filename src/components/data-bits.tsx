@@ -10,7 +10,7 @@ export function ScoreBadge({ score }: { score: number | null | undefined }) {
     score >= 80
       ? "bg-success/12 text-success border-success/25"
       : score >= 60
-        ? "bg-warning/15 text-warning border-warning/30"
+        ? "bg-accent text-primary border-border"
         : "bg-muted text-muted-foreground border-border";
   return (
     <span
@@ -29,8 +29,8 @@ const statusTone: Record<string, string> = {
   Reviewed: "bg-secondary text-secondary-foreground",
   "Ready to Contact": "bg-accent text-accent-foreground",
   Contacted: "bg-accent text-accent-foreground",
-  Replied: "bg-warning/15 text-warning",
-  "Meeting Booked": "bg-warning/15 text-warning",
+  Replied: "bg-accent text-primary",
+  "Meeting Booked": "bg-success/12 text-success",
   Qualified: "bg-success/12 text-success",
   Won: "bg-success/12 text-success",
   Lost: "bg-destructive/10 text-destructive",
@@ -55,7 +55,7 @@ export function PriorityBadge({ priority }: { priority: string | null | undefine
     priority === "High"
       ? "bg-success text-success-foreground"
       : priority === "Medium"
-        ? "bg-warning text-warning-foreground"
+        ? "bg-accent text-primary"
         : "bg-secondary text-secondary-foreground";
   return <Badge className={tone}>{priority} Opportunity</Badge>;
 }

@@ -12,6 +12,8 @@ export const Route = createFileRoute("/auth/callback")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Signing you in — Rover" },
       { property: "og:description", content: "Completing your Rover sign-in." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: CallbackPage,

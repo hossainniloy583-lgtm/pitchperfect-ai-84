@@ -30,3 +30,8 @@
 - [x] Work Desk "Needs your decision" inbox across prospects (menu renamed only)
 - [x] Approval version invalidation, task dependencies and claim expiry (columns added, logic pending)
 - [ ] Close-the-tab background test on published site (blocked: needs publish + AI credits)
+
+## App shell redesign
+- [ ] Apply requested app palette, Geist typography and flat surfaces
+- [ ] Replace sidebar, add workspace switcher and Verifier court navigation
+- [ ] Check authenticated desktop and mobile navigation and page overflow

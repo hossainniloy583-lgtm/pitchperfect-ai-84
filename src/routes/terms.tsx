@@ -16,6 +16,8 @@ export const Route = createFileRoute("/terms")({
         content:
           "The terms that govern your use of Rover, including accounts, plan limits, acceptable use and billing.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Terms,

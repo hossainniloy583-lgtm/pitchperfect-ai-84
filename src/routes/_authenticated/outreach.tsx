@@ -20,6 +20,8 @@ export const Route = createFileRoute("/_authenticated/outreach")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Outreach — Rover" },
       { property: "og:description", content: "Every personalized message written for your prospects." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: OutreachPage,
@@ -43,25 +45,25 @@ function OutreachPage() {
     <AppShell title="Outreach" subtitle="Messages generated from your prospect reports">
       <div className="mb-5 flex flex-wrap gap-2">
         {[{ key: "all", label: "All" }, ...CHANNELS].map((c) => (
-          <button
+          <Button
             key={c.key}
             type="button"
             aria-pressed={channel === c.key}
             onClick={() => setChannel(c.key)}
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+              "rounded-lg border px-3.5 py-1.5 text-sm font-medium transition-colors",
               channel === c.key
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card hover:bg-secondary",
             )}
           >
             {c.label}
-          </button>
+          </Button>
         ))}
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-40 w-full" />
           ))}
@@ -78,14 +80,14 @@ function OutreachPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {rows.map((m) => {
             const label = CHANNELS.find((c) => c.key === m.channel)?.label ?? m.channel;
             const prospect = (m as { prospects?: { business_name: string } | null }).prospects;
             return (
-              <article key={m.id} className="surface flex flex-col p-5">
+              <article key={m.id} className="surface flex min-w-0 flex-col p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <Link
                       to="/prospects/$id"
                       params={{ id: m.prospect_id }}

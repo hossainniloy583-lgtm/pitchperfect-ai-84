@@ -14,6 +14,8 @@
 @theme inline {
   --font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --color-data: var(--data);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -380,4 +382,76 @@ html.lenis-on body { overscroll-behavior: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ethereal-orb, .ethereal-rays, .ethereal-mote, .text-shimmer { animation: none !important; }
+}
+
+/* Authenticated workspace: exact Rover shell palette; public pages retain their theme. */
+.app-theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --background: oklch(0.9757541 0.0057398 264.53258);
+  --foreground: oklch(0.2200486 0.0533167 260.04008);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.3704963 0.1482268 259.63322);
+  --primary-foreground: var(--card);
+  --data: oklch(0.5805589 0.2289441 263.86266);
+  --secondary: var(--background);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--background);
+  --muted-foreground: oklch(0.5349864 0.0453418 260.04857);
+  --accent: oklch(0.9638608 0.0169471 267.79176);
+  --accent-foreground: var(--primary);
+  --border: oklch(0.9328361 0.0133031 262.37818);
+  --input: var(--border);
+  --ring: var(--data);
+  --success: oklch(0.5272986 0.1371025 150.06928);
+  --success-foreground: var(--card);
+  --warning: oklch(0.6658398 0.1574222 58.31834);
+  --warning-foreground: var(--card);
+  --destructive: oklch(0.5003360 0.1820512 29.51272);
+  --destructive-foreground: var(--card);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--card);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--primary);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--data);
+  --chart-1: var(--data);
+  --chart-2: var(--success);
+  --chart-3: var(--primary);
+  --chart-4: var(--muted-foreground);
+  --chart-5: var(--accent);
+  --agent-verifier: var(--primary);
+  --radius-xl: 1rem;
+  --shadow-card: none;
+  --shadow-elevated: none;
+  font-family: var(--font-sans);
+}
+.app-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+.shell-sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; }
+.shell-mobile-bar { display: none; }
+.shell-label, .app-theme .uppercase { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: 0; }
+.app-theme [class*="tracking-"] { letter-spacing: 0; }
+.app-theme .surface, .app-theme [class~="bg-card"][class~="border"] { border-radius: 16px; border-width: 1px; box-shadow: none; }
+.app-theme .surface:hover { transform: none; box-shadow: none; }
+.app-theme [class*="shadow"] { box-shadow: none; }
+.app-theme .app-aura, .app-theme .glow-frame::before { display: none; }
+.app-theme [class*="bg-gradient"], .app-theme .grid-bg { background-image: none; }
+.app-theme .text-shimmer { background: none; color: var(--primary); animation: none; }
+.app-theme .app-main { overflow-wrap: anywhere; }
+.app-theme [role="tablist"] { max-width: 100%; overflow-x: auto; }
+.app-theme [role="tab"] { flex-shrink: 0; }
+.app-theme [class*="fill-warning"] { fill: var(--primary); color: var(--primary); }
+@media (max-width: 899px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .shell-sidebar { display: none; }
+  .shell-mobile-bar { display: block; }
+}
+@media (max-width: 599px) {
+  .shell-page-header { grid-template-columns: minmax(0, 1fr); }
+  .shell-actions { justify-content: flex-start; }
 }

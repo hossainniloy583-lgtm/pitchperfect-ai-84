@@ -21,6 +21,8 @@ export const Route = createFileRoute("/signup")({
         property: "og:description",
         content: "3 free prospect analyses. No credit card required.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SignupPage,

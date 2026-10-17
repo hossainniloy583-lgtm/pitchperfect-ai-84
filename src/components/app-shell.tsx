@@ -1,44 +1,19 @@
-import { listAgentIdentities } from "@/lib/brain.functions";
-import { setIdentityOverrides } from "@/lib/agents/identity";
-import { BookOpen, Bot } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { LayoutDashboard, Bot, ShieldCheck, KanbanSquare, FolderOpen, Radar, Users, BookOpen, Settings, ChevronDown, Menu, LogOut, CreditCard, Gauge, Briefcase, MessageSquareQuote, Building2, Check, ArrowUpRight, Lock } from "lucide-react";
+import { listAgentIdentities } from "@/lib/brain.functions";
+import { setIdentityOverrides } from "@/lib/agents/identity";
 import { listCompletionNotices } from "@/lib/agents.functions";
-import {
-  LayoutDashboard,
-  Users,
-  Sparkles,
-  MessageSquareQuote,
-  Settings,
-  Gauge,
-  Menu,
-  LogOut,
-  CreditCard,
-  Radar,
-  UserRound,
-  ChevronsLeft,
-  ChevronsRight,
-  KanbanSquare,
-  Briefcase,
-  Lock,
-  ChevronDown,
-} from "lucide-react";
+import { getAgencyData } from "@/lib/agency.functions";
 import { hasFeature, type Feature } from "@/lib/plans";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyContext } from "@/lib/profile.functions";
 import { getLeadUsage } from "@/lib/leads.functions";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Logo } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
@@ -52,278 +27,63 @@ export function useMyContext() {
 }
 
 const mainNav = [
-  { to: "/dashboard", label: "Work Desk", icon: LayoutDashboard },
-  { to: "/leads", label: "Discover", icon: Radar },
-  { to: "/prospects", label: "Prospects", icon: Users },
-  { to: "/pipeline", label: "Clients / Pipeline", icon: KanbanSquare, feature: "pipeline" },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/team", label: "Rover Teams", icon: Bot },
+  { to: "/verifier", label: "Verifier court", icon: ShieldCheck },
+  { to: "/pipeline", label: "Pipeline", icon: KanbanSquare, feature: "pipeline" },
+  { to: "/prospects", label: "Workspace", icon: FolderOpen },
 ] as const;
-
-const secondaryNav = [
+const tools = [
+  { to: "/leads", label: "Discover", icon: Radar },
   { to: "/knowledge", label: "Knowledge", icon: BookOpen },
-  { to: "/team", label: "Team", icon: Bot },
+  { to: "/outreach", label: "Outreach drafts", icon: MessageSquareQuote },
+  { to: "/agency", label: "Agency", icon: Briefcase, feature: "agency_workflow" },
+  { to: "/usage", label: "Usage", icon: Gauge },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-export function AppShell({
-  children,
-  title,
-  subtitle,
-  actions,
-}: {
-  children: ReactNode;
-  title?: string;
-  subtitle?: string;
-  actions?: ReactNode;
-}) {
-  const [collapsed, setCollapsed] = useState(false);
+export function AppShell({ children, title, subtitle, actions }: { children: ReactNode; title?: string; subtitle?: string; actions?: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const workspaceId = useRouterState({ select: (s) => (s.location.search as { workspace?: string }).workspace });
   const { data } = useMyContext();
   useIdentitySync();
+  const plan = data?.plan ?? "Free";
+  const { data: agency } = useQuery({ queryKey: ["agency"], queryFn: () => getAgencyData(), enabled: hasFeature(plan, "agency_workflow") });
   const { data: leadUsage } = useQuery({ queryKey: ["lead-usage"], queryFn: () => getLeadUsage() });
   const { data: notices } = useQuery({ queryKey: ["mission-notices"], queryFn: () => listCompletionNotices(), refetchInterval: 45_000, refetchIntervalInBackground: false });
   useEffect(() => {
-    for (const m of notices ?? []) {
-      toast.success("Mission completed", {
-        id: `mission-${m.id}`,
-        description: `Rover Team finished "${m.title}". Outputs are waiting for your approval.`,
-        duration: 15_000,
-        action: { label: "Open", onClick: () => navigate({ to: "/prospects/$id/agents/$missionId", params: { id: m.prospect_id, missionId: m.id } }) },
-      });
-    }
+    for (const m of notices ?? []) toast.success("Mission completed", { id: `mission-${m.id}`, description: `Rover Team finished "${m.title}". Outputs are waiting for your approval.`, duration: 15_000, action: { label: "Open", onClick: () => navigate({ to: "/prospects/$id/agents/$missionId", params: { id: m.prospect_id, missionId: m.id } }) } });
   }, [notices, navigate]);
+  useEffect(() => { if (data?.profile && data.profile.onboarded === false && pathname !== "/onboarding") navigate({ to: "/onboarding" }); }, [data, pathname, navigate]);
+  useEffect(() => { setMobileOpen(false); }, [pathname, workspaceId]);
+  const used = data?.usage?.analyses_used ?? 0;
+  const limit = data?.usage?.analysis_limit;
+  const name = data?.profile?.full_name || data?.profile?.email || "Account";
+  const workspaceName = agency?.workspaces.find((w) => w.id === workspaceId)?.name ?? "My workspace";
+  const planNote = data?.planSource === "admin" ? "Admin test access" : data?.planSource === "override" ? "Temporary access" : null;
 
-  useEffect(() => {
-    if (data?.profile && data.profile.onboarded === false && pathname !== "/onboarding") {
-      navigate({ to: "/onboarding" });
-    }
-  }, [data, pathname, navigate]);
+  const switcher = <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" className="h-12 w-full justify-start gap-2.5 rounded-lg border-sidebar-border bg-sidebar text-sidebar-foreground" aria-label="Switch workspace"><span className="grid size-7 shrink-0 place-items-center rounded-md bg-accent text-primary"><Building2 className="size-4" /></span><span className="min-w-0 flex-1 truncate text-left text-sm">{workspaceName}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /></Button></DropdownMenuTrigger><DropdownMenuContent className="app-theme w-64" align="start"><DropdownMenuItem onSelect={() => navigate({ to: "/pipeline", search: {} })}><Building2 className="size-4" /> My workspace{!workspaceId && <Check className="ml-auto size-4" />}</DropdownMenuItem>{agency?.workspaces.map((w) => <DropdownMenuItem key={w.id} onSelect={() => navigate({ to: "/pipeline", search: { workspace: w.id } })}><Building2 className="size-4" /><span className="truncate">{w.name}</span>{workspaceId === w.id && <Check className="ml-auto size-4" />}</DropdownMenuItem>)}<DropdownMenuSeparator /><DropdownMenuItem onSelect={() => navigate({ to: "/agency" })}>Manage workspaces<ArrowUpRight className="ml-auto size-4" /></DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
+  const navigation = <><p className="shell-label mb-3 px-3 text-muted-foreground">Workspace</p><nav className="space-y-1" aria-label="Main navigation">{mainNav.map((item) => <NavItem key={item.to} {...item} pathname={pathname} locked={"feature" in item && !hasFeature(plan, item.feature as Feature)} />)}</nav><p className="shell-label mt-8 mb-3 px-3 text-muted-foreground">Tools & account</p><nav className="space-y-1" aria-label="Tools and account">{tools.map((item) => <NavItem key={item.to} {...item} pathname={pathname} locked={"feature" in item && !hasFeature(plan, item.feature as Feature)} />)}</nav></>;
+  const account = <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" className="h-auto w-full justify-start gap-3 px-2 py-2" aria-label="Account menu"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-medium text-primary">{name.slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-medium">{name}</span><span className="block truncate text-xs text-muted-foreground">{data?.profile?.email}</span></span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /></Button></DropdownMenuTrigger><DropdownMenuContent className="app-theme w-52" align="start"><DropdownMenuItem asChild><Link to="/settings"><Settings className="size-4" />Account settings</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/usage"><CreditCard className="size-4" />Plan & usage</Link></DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem onSelect={async () => { await supabase.auth.signOut(); navigate({ to: "/login" }); }}><LogOut className="size-4" />Log out</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  const sidebar = (
-    <SidebarContent
-      collapsed={collapsed}
-      pathname={pathname}
-      usage={data?.usage}
-      leadUsage={leadUsage}
-      plan={data?.plan ?? "Free"}
-      planNote={data?.planSource && data.planSource !== "subscription" ? (data.planSource === "admin" ? "admin test access" : "temporary") : null}
-      name={data?.profile?.full_name || data?.profile?.email || "Account"}
-      email={data?.profile?.email ?? ""}
-    />
-  );
-
-  return (
-    <div className="flex min-h-screen bg-background">
-      <aside
-        className={cn(
-          "hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:block",
-          collapsed ? "w-[72px]" : "w-60",
-        )}
-      >
-        <div className="sticky top-0 flex h-screen flex-col">{sidebar}</div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur-md sm:px-6">
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="icon" className="lg:hidden" aria-label="Open menu">
-                <Menu className="size-4" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-64 bg-sidebar p-0">
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
-              <div className="flex h-full flex-col">
-                <SidebarContent
-                  collapsed={false}
-                  pathname={pathname}
-                  usage={data?.usage}
-                  leadUsage={leadUsage}
-                  plan={data?.plan ?? "Free"}
-      planNote={data?.planSource && data.planSource !== "subscription" ? (data.planSource === "admin" ? "admin test access" : "temporary") : null}
-                  name={data?.profile?.full_name || data?.profile?.email || "Account"}
-                  email={data?.profile?.email ?? ""}
-                />
-              </div>
-            </SheetContent>
-          </Sheet>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden lg:inline-flex"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={() => setCollapsed((c) => !c)}
-          >
-            {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
-          </Button>
-
-          <div className="min-w-0 flex-1">
-            {title ? (
-              <>
-                <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
-                {subtitle ? (
-                  <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-          {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-        </header>
-
-        <main className="app-main relative flex-1 px-4 py-6 sm:px-6 sm:py-8">
-          <div className="app-aura" aria-hidden />
-          <div key={pathname} className="page-enter relative mx-auto w-full max-w-6xl">
-            {children}
-          </div>
-        </main>
-      </div>
+  return <div className="app-theme app-shell min-h-screen bg-background text-foreground">
+    <aside className="shell-sidebar border-r border-sidebar-border bg-sidebar">
+      <Link to="/dashboard" className="flex h-24 items-center px-6" aria-label="Rover dashboard"><Logo className="h-11" /></Link>
+      <div className="px-4 pb-7">{switcher}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">{navigation}</div>
+      <div className="px-4 pb-4"><div className="rounded-2xl border border-border bg-card p-4"><div className="flex items-center justify-between gap-2"><span className="shell-label text-primary">{plan} plan</span><Link to="/usage" aria-label="View plan usage" className="text-muted-foreground hover:text-primary"><ArrowUpRight className="size-4" /></Link></div>{planNote && <p className="mt-1 text-xs text-muted-foreground">{planNote}</p>}<div className="mt-4 flex items-center justify-between gap-2 text-xs"><span className="text-muted-foreground">Analyses used</span><span className="tabular-nums">{used.toLocaleString()} / {limit?.toLocaleString() ?? "—"}</span></div><Progress value={limit ? Math.min(100, used / limit * 100) : 0} className="mt-2 h-1.5" /><div className="mt-3 flex items-center justify-between gap-2 text-xs"><span className="text-muted-foreground">Lead reveals left</span><span className="tabular-nums">{leadUsage ? Math.max(0, leadUsage.limit - leadUsage.used).toLocaleString() : "—"}</span></div></div><div className="mt-4 border-t border-border pt-3">{account}</div></div>
+    </aside>
+    <div className="shell-main min-w-0">
+      <div className="shell-mobile-bar sticky top-0 z-40 border-b border-border bg-sidebar"><div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3"><Link to="/dashboard" aria-label="Rover dashboard"><Logo className="h-8" /></Link><div className="min-w-0 max-w-64 justify-self-end">{switcher}</div><Button variant="ghost" size="icon" aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileOpen} aria-controls="mobile-navigation" onClick={() => setMobileOpen((v) => !v)}><Menu className="size-5" /></Button></div>{mobileOpen && <div id="mobile-navigation" className="max-h-[70dvh] overflow-y-auto border-t border-border px-4 py-5">{navigation}<div className="mt-5 border-t border-border pt-3">{account}</div><Button asChild variant="outline" className="mt-3 w-full"><Link to="/usage">{plan} plan · View usage</Link></Button></div>}</div>
+      <header className="shell-page-header grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-border px-4 py-6 sm:px-8"><div className="min-w-0"><p className="shell-label mb-2 text-muted-foreground">Rover / {mainNav.find((n) => pathname === n.to)?.label ?? "Workspace"}</p>{title && <h1 className="break-words text-2xl font-semibold leading-tight">{title}</h1>}{subtitle && <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>}</div>{actions && <div className="shell-actions flex max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>}</header>
+      <main className="app-main min-w-0 px-4 py-6 sm:px-8 sm:py-8"><div key={pathname} className="page-enter mx-auto w-full min-w-0 max-w-[1440px]">{children}</div></main>
     </div>
-  );
+  </div>;
 }
 
-function SidebarContent({
-  collapsed,
-  pathname,
-  usage,
-  leadUsage,
-  plan,
-  planNote,
-  name,
-  email,
-}: {
-  collapsed: boolean;
-  pathname: string;
-  usage?: { analyses_used: number; analysis_limit: number } | undefined;
-  leadUsage?: { used: number; limit: number } | undefined;
-  plan: string;
-  planNote?: string | null;
-  name: string;
-  email: string;
-}) {
-  const navigate = useNavigate();
-
-  async function signOut() {
-    await supabase.auth.signOut();
-    navigate({ to: "/login" });
-  }
-
-  const used = usage?.analyses_used ?? 0;
-  const limit = usage?.analysis_limit ?? 10;
-
-  return (
-    <>
-      <div className="flex h-16 items-center gap-2.5 px-4">
-        <Logo className={collapsed ? "h-8" : "h-10"} />
-      </div>
-
-      <nav className="flex-1 space-y-1 px-3" aria-label="Sidebar">
-        {mainNav.map((item) => (
-          <NavItem
-            key={item.to}
-            {...item}
-            locked={"feature" in item ? !hasFeature(plan, item.feature as Feature) : false}
-            collapsed={collapsed}
-            pathname={pathname}
-          />
-        ))}
-        <div className="my-3 h-px bg-sidebar-border" />
-        {secondaryNav.map((item) => (
-          <NavItem key={item.to} {...item} collapsed={collapsed} pathname={pathname} />
-        ))}
-        {!collapsed && <details className="group"><summary className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent"><ChevronDown className="size-4" /> More</summary><div className="ml-3 space-y-1 border-l border-sidebar-border pl-2"><NavItem to="/outreach" label="Outreach drafts" icon={MessageSquareQuote} collapsed={false} pathname={pathname} /><NavItem to="/agency" label="Agency" icon={Briefcase} collapsed={false} pathname={pathname} locked={!hasFeature(plan, "agency_workflow")} /><NavItem to="/usage" label="Usage" icon={Gauge} collapsed={false} pathname={pathname} /></div></details>}
-      </nav>
-
-      {!collapsed && (
-        <div className="mx-3 mb-3 rounded-lg border border-sidebar-border bg-secondary p-3">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium" title={planNote ? `Using ${plan} limits (${planNote}); see Usage for details` : undefined}>{plan} plan{planNote ? ` · ${planNote}` : ""}</span>
-            <span className="text-muted-foreground">
-              {used} / {limit}
-            </span>
-          </div>
-          <Progress value={limit ? (used / limit) * 100 : 0} className="mt-2 h-1.5" />
-           <p className="mt-2 text-xs text-muted-foreground">analyses this month · {Math.max(limit - used, 0)} left</p>
-           <p className="mt-1 text-xs text-muted-foreground">Lead reveals: {leadUsage ? `${Math.max(leadUsage.limit - leadUsage.used, 0)} / ${leadUsage.limit} left` : "loading…"}</p>
-        </div>
-      )}
-
-      <div className="border-t border-sidebar-border p-3">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-             <Button variant="ghost"
-              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent"
-              aria-label="Account menu"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
-                {name.slice(0, 1).toUpperCase()}
-              </span>
-              {!collapsed && (
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{email}</span>
-                </span>
-              )}
-             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-52">
-            <DropdownMenuItem asChild>
-              <Link to="/settings">
-                <UserRound className="size-4" /> Account
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to="/settings">
-                <CreditCard className="size-4" /> Billing
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={signOut}>
-              <LogOut className="size-4" /> Logout
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </>
-  );
-}
-
-function NavItem({
-  to,
-  label,
-  icon: Icon,
-  collapsed,
-  pathname,
-  locked,
-}: {
-  to: string;
-  label: string;
-  locked?: boolean;
-  icon: typeof Users;
-  collapsed: boolean;
-  pathname: string;
-}) {
+function NavItem({ to, label, icon: Icon, pathname, locked }: { to: string; label: string; icon: typeof Users; pathname: string; locked?: boolean }) {
   const active = pathname === to || (to !== "/dashboard" && pathname.startsWith(`${to}/`));
-  return (
-    <Link
-      to={to}
-      title={collapsed ? label : undefined}
-      className={cn(
-        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-        active
-          ? "bg-accent text-accent-foreground"
-          : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
-        collapsed && "justify-center px-2",
-      )}
-    >
-      <Icon className="size-4 shrink-0" aria-hidden />
-      {!collapsed && <span className="flex-1 truncate">{label}</span>}
-      {!collapsed && locked && <Lock className="size-3 shrink-0 opacity-60" aria-label="Upgrade required" />}
-    </Link>
-  );
+  return <Button asChild variant="ghost" className={cn("h-11 w-full justify-start gap-3 rounded-lg px-3 text-sm font-medium", active ? "bg-accent text-primary hover:bg-accent hover:text-primary" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}><Link to={to} aria-current={active ? "page" : undefined}><Icon className="size-[18px] shrink-0" /><span className="min-w-0 flex-1 truncate">{label}</span>{locked && <Lock className="size-3 shrink-0 opacity-60" aria-label="Upgrade required" />}</Link></Button>;
 }
