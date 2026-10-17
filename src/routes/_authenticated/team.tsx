@@ -41,7 +41,7 @@ function TeamPage() {
   const resolve = useAgentIdentities();
   const ids: AgentId[] = ["lead", ...SPECIALISTS];
   return (
-    <AppShell title="Team" subtitle="Your agents — names and photos are cosmetic; their jobs and permissions stay the same">
+    <AppShell title="Rover Teams" subtitle="Your agents — names and photos are cosmetic; their jobs and permissions stay the same">
       <div className="grid gap-4 md:grid-cols-2">
         {ids.map((id) => <AgentCard key={id} id={id} agent={resolve(id)} />)}
       </div>

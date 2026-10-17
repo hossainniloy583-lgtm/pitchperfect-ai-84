@@ -97,7 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700;800&family=Urbanist:wght@400;500;600;700;800&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700;800&family=Urbanist:wght@400;500;600;700;800&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap",
       },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
     ],
@@ -124,6 +124,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
 const APP_PREFIXES = [
   "/dashboard",
+  "/team",
+  "/verifier",
+  "/knowledge",
   "/leads",
   "/pipeline",
   "/agency",

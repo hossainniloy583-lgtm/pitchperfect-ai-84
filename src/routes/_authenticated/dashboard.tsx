@@ -133,7 +133,7 @@ function Dashboard() {
           </p>
           <div className="mt-6 space-y-4">
             <Bar label="High Opportunity" value={high} total={analyzed.length} tone="bg-success" />
-            <Bar label="Medium Opportunity" value={medium} total={analyzed.length} tone="bg-warning" />
+            <Bar label="Medium Opportunity" value={medium} total={analyzed.length} tone="bg-data" />
             <Bar label="Low Opportunity" value={low} total={analyzed.length} tone="bg-muted-foreground/40" />
           </div>
         </div>
