@@ -20,6 +20,8 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Welcome to Rover" },
       { property: "og:description", content: "Set up your workspace in three quick steps." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Onboarding,

@@ -16,6 +16,8 @@ export const Route = createFileRoute("/login")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Sign in — Rover" },
       { property: "og:description", content: "Sign in to your Rover workspace." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LoginPage,

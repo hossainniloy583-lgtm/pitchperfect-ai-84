@@ -32,6 +32,8 @@ export const Route = createFileRoute("/contact")({
         content:
           "Questions about Rover, pricing, support or partnerships? Send us an enquiry and we'll get back to you.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ContactPage,

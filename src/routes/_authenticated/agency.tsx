@@ -30,6 +30,8 @@ export const Route = createFileRoute("/_authenticated/agency")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Agency Workflow — Rover" },
       { property: "og:description", content: "Client workspaces, a task board and branded reports for your agency." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AgencyPage,

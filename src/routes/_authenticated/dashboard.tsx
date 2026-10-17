@@ -22,6 +22,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Overview — Rover" },
       { property: "og:description", content: "Your prospecting overview and recent activity." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Dashboard,
@@ -76,7 +78,7 @@ function Dashboard() {
       <WorkDeskQueue />
 
        <section className="mt-5 border-b border-border pb-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-primary">Action center</p><h2 className="mt-1 text-xl font-semibold">What should I do next?</h2><p className="mt-1 text-sm text-muted-foreground">{due.length ? `${due.length} follow-up${due.length === 1 ? " is" : "s are"} due.` : outreachReady ? `${outreachReady} prospects are ready for outreach.` : needsReview ? `${needsReview} prospects need research.` : "You're all caught up. Find your next prospect."}</p></div><Button asChild size="sm">{due.length || outreachReady || needsReview ? <Link to="/prospects">Review prospects<ArrowRight className="size-4" /></Link> : <Link to="/leads" search={{}}>Discover leads<ArrowRight className="size-4" /></Link>}</Button></div>
-         <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="border-l-2 border-warning bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Follow-ups due</span><strong className="ml-2 tabular-nums">{due.length}</strong></div><div className="border-l-2 border-primary bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Need research</span><strong className="ml-2 tabular-nums">{needsReview}</strong></div><div className="border-l-2 border-success bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Ready to contact</span><strong className="ml-2 tabular-nums">{outreachReady}</strong></div></div>
+         <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className={`border-l-2 ${due.length ? "border-warning" : "border-border"} bg-secondary/40 p-3 text-sm`}><span className="text-muted-foreground">Follow-ups due</span><strong className="ml-2 tabular-nums">{due.length}</strong></div><div className="border-l-2 border-primary bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Need research</span><strong className="ml-2 tabular-nums">{needsReview}</strong></div><div className="border-l-2 border-success bg-secondary/40 p-3 text-sm"><span className="text-muted-foreground">Ready to contact</span><strong className="ml-2 tabular-nums">{outreachReady}</strong></div></div>
          {due.slice(0, 3).map((a) => <Link key={a.id} to="/prospects/$id" params={{ id: a.prospect_id }} className="mt-2 flex items-center gap-2 text-sm text-primary hover:underline"><Clock3 className="size-4" /> {a.prospects?.business_name ?? "Prospect"} · Follow up {a.due_at ? formatDistanceToNow(new Date(a.due_at), { addSuffix: true }) : "now"}</Link>)}
        </section>
 

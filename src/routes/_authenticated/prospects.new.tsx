@@ -31,6 +31,8 @@ export const Route = createFileRoute("/_authenticated/prospects/new")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Analyze a Prospect — Rover" },
       { property: "og:description", content: "Add a business and generate an opportunity report." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: NewProspect,

@@ -30,6 +30,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Settings — Rover" },
       { property: "og:description", content: "Manage your profile, services and plan." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SettingsPage,

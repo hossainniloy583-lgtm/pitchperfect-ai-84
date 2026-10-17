@@ -23,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/pipeline")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Lead Pipeline — Rover" },
       { property: "og:description", content: "Move prospects from first look to won deal on one board." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PipelinePage,

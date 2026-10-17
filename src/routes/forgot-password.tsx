@@ -15,6 +15,8 @@ export const Route = createFileRoute("/forgot-password")({
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Reset your password — Rover" },
       { property: "og:description", content: "Request a password reset link." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ForgotPasswordPage,

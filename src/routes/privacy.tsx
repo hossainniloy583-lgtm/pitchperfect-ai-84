@@ -16,6 +16,8 @@ export const Route = createFileRoute("/privacy")({
         content:
           "How Rover collects, uses and protects your information and the business data we analyze on your behalf.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PrivacyPolicy,
