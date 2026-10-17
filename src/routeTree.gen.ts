@@ -29,6 +29,7 @@ import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/usage'
+import { Route as AuthenticatedVerifierRouteImport } from './routes/_authenticated/verifier'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authenticated/prospects.index'
 import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
@@ -137,6 +138,11 @@ const AuthenticatedUsageRoute = AuthenticatedUsageRouteImport.update({
   path: '/usage',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVerifierRoute = AuthenticatedVerifierRouteImport.update({
+  id: '/verifier',
+  path: '/verifier',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -202,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/verifier': typeof AuthenticatedVerifierRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
@@ -231,6 +238,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/usage': typeof AuthenticatedUsageRoute
+  '/verifier': typeof AuthenticatedVerifierRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/usage': typeof AuthenticatedUsageRoute
+  '/_authenticated/verifier': typeof AuthenticatedVerifierRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
@@ -293,6 +302,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/team'
     | '/usage'
+    | '/verifier'
     | '/auth/callback'
     | '/prospects/$id'
     | '/prospects/new'
@@ -322,6 +332,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/team'
     | '/usage'
+    | '/verifier'
     | '/auth/callback'
     | '/prospects/$id'
     | '/prospects/new'
@@ -352,6 +363,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/team'
     | '/_authenticated/usage'
+    | '/_authenticated/verifier'
     | '/auth/callback'
     | '/_authenticated/prospects/$id'
     | '/_authenticated/prospects/new'
@@ -521,6 +533,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUsageRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/verifier': {
+      id: '/_authenticated/verifier'
+      path: '/verifier'
+      fullPath: '/verifier'
+      preLoaderRoute: typeof AuthenticatedVerifierRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -591,6 +610,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedUsageRoute: typeof AuthenticatedUsageRoute
+  AuthenticatedVerifierRoute: typeof AuthenticatedVerifierRoute
   AuthenticatedProspectsIdRoute: typeof AuthenticatedProspectsIdRoute
   AuthenticatedProspectsNewRoute: typeof AuthenticatedProspectsNewRoute
   AuthenticatedProspectsIndexRoute: typeof AuthenticatedProspectsIndexRoute
@@ -608,6 +628,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedUsageRoute: AuthenticatedUsageRoute,
+  AuthenticatedVerifierRoute: AuthenticatedVerifierRoute,
   AuthenticatedProspectsIdRoute: AuthenticatedProspectsIdRoute,
   AuthenticatedProspectsNewRoute: AuthenticatedProspectsNewRoute,
   AuthenticatedProspectsIndexRoute: AuthenticatedProspectsIndexRoute,
