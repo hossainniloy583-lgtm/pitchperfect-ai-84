@@ -141,6 +141,13 @@
       "when": 1792043082455,
       "tag": "0019_desk_signals_scheduler",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792293545370,
+      "tag": "0020_multi_tenant_workspaces",
+      "breakpoints": true
     }
   ]
 }
