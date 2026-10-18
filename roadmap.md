@@ -32,6 +32,6 @@
 - [ ] Close-the-tab background test on published site (blocked: needs publish + AI credits)
 
 ## App shell redesign
-- [ ] Apply requested app palette, Geist typography and flat surfaces
-- [ ] Replace sidebar, add workspace switcher and Verifier court navigation
-- [ ] Check authenticated desktop and mobile navigation and page overflow
+- [x] Apply requested app palette, Geist typography and flat surfaces
+- [x] Replace sidebar, add workspace switcher and Verifier court navigation
+- [x] Check authenticated desktop and mobile navigation and page overflow
