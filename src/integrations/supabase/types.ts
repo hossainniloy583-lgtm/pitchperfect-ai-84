@@ -935,6 +935,56 @@ export type Database = {
         }
         Relationships: []
       }
+      invites: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          created_by: string
+          email: string
+          expires_at: string
+          id: string
+          org_id: string
+          revoked_at: string | null
+          role: string
+          space_ids: string[]
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          created_by: string
+          email: string
+          expires_at?: string
+          id?: string
+          org_id: string
+          revoked_at?: string | null
+          role: string
+          space_ids: string[]
+          token: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          created_by?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          org_id?: string
+          revoked_at?: string | null
+          role?: string
+          space_ids?: string[]
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invites_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lead_chat_messages: {
         Row: {
           chat_id: string
@@ -1205,6 +1255,41 @@ export type Database = {
           },
         ]
       }
+      members: {
+        Row: {
+          created_at: string
+          credit_limit_month: number | null
+          email: string
+          org_id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credit_limit_month?: number | null
+          email: string
+          org_id: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credit_limit_month?: number | null
+          email?: string
+          org_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "members_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offers: {
         Row: {
           created_at: string
@@ -1263,6 +1348,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      orgs: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
       }
       outreach_messages: {
         Row: {
@@ -1728,6 +1834,195 @@ export type Database = {
           },
         ]
       }
+      space_activity: {
+        Row: {
+          actor_id: string
+          created_at: string
+          detail: string
+          id: string
+          org_id: string
+          space_id: string | null
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          detail: string
+          id?: string
+          org_id: string
+          space_id?: string | null
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          detail?: string
+          id?: string
+          org_id?: string
+          space_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_activity_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "space_activity_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
+      space_docs: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          org_id: string
+          space_id: string
+          title: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          org_id: string
+          space_id: string
+          title: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          org_id?: string
+          space_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_docs_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
+      space_members: {
+        Row: {
+          created_at: string
+          org_id: string
+          space_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          org_id: string
+          space_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          org_id?: string
+          space_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_members_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+          {
+            foreignKeyName: "space_members_org_id_user_id_fkey"
+            columns: ["org_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["org_id", "user_id"]
+          },
+        ]
+      }
+      space_tasks: {
+        Row: {
+          created_at: string
+          created_by: string
+          due_date: string | null
+          id: string
+          org_id: string
+          space_id: string
+          status: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          due_date?: string | null
+          id?: string
+          org_id: string
+          space_id: string
+          status?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          due_date?: string | null
+          id?: string
+          org_id?: string
+          space_id?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "space_tasks_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
+      spaces: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          org_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          org_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spaces_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscriptions: {
         Row: {
           created_at: string
@@ -1913,6 +2208,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_workspace_invite: { Args: { _token: string }; Returns: string }
       consume_rate_limit: {
         Args: {
           _action: string
@@ -1921,6 +2217,21 @@ export type Database = {
           _window_seconds: number
         }
         Returns: Json
+      }
+      create_workspace_invite: {
+        Args: {
+          _email: string
+          _org: string
+          _role: string
+          _spaces: string[]
+          _token: string
+        }
+        Returns: string
+      }
+      create_workspace_org: { Args: { _name: string }; Returns: string }
+      create_workspace_space: {
+        Args: { _kind: string; _name: string; _org: string }
+        Returns: string
       }
       has_role: {
         Args: {
@@ -1941,11 +2252,17 @@ export type Database = {
         }
         Returns: Json
       }
+      revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       settle_usage: {
         Args: { _id: string; _reason?: string; _status: string }
         Returns: string
       }
       wake_agent_runner: { Args: never; Returns: undefined }
+      workspace_access: {
+        Args: { _org: string; _space: string }
+        Returns: boolean
+      }
+      workspace_role: { Args: { _org: string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
