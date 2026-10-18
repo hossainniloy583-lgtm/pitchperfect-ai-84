@@ -1,5 +1,11 @@
 # Roadmap
 
+## Multi-tenant workspaces
+- [ ] Add organizations, role memberships, spaces and atomic seven-day invitations with scoped access policies
+- [ ] Build Workspace Tasks, Docs, Members and Activity; join page and invite form
+- [ ] Wire invitation emails — blocked until a sender domain is configured
+- [ ] Test authenticated workspace flow and cross-org / guest isolation
+
 - [x] Reduce landing animation and scrolling work without changing its appearance
 - [ ] Protected real-AI landing conversation is implemented; live verification blocked by AI Gateway 402 (insufficient workspace credits)
 
