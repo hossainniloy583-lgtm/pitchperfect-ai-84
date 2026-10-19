@@ -331,7 +331,7 @@ export function AppShell({
             <Link to="/dashboard" aria-label="Rover dashboard">
               <Logo className="h-8" />
             </Link>
-            <div className="min-w-0 max-w-64 justify-self-end">{switcher}</div>
+            <div className="w-full min-w-0 max-w-64 justify-self-end">{switcher}</div>
             <Button
               variant="ghost"
               size="icon"
