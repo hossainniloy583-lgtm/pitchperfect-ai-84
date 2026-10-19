@@ -3,10 +3,17 @@ import { inviteExpiresAt, mayInvite, validateInviteSpaces } from "../workspaces"
 
 describe("workspace access", () => {
   it("invitations last exactly seven days", () => {
-    expect(inviteExpiresAt(new Date("2026-10-18T03:16:00Z")).toISOString()).toBe("2026-10-25T03:16:00.000Z");
+    expect(inviteExpiresAt(new Date("2026-10-18T03:16:00Z")).toISOString()).toBe(
+      "2026-10-25T03:16:00.000Z",
+    );
   });
   it("guests cannot join two client spaces", () => {
-    expect(() => validateInviteSpaces("guest", [{ id: "a", kind: "client" }, { id: "b", kind: "client" }])).toThrow();
+    expect(() =>
+      validateInviteSpaces("guest", [
+        { id: "a", kind: "client" },
+        { id: "b", kind: "client" },
+      ]),
+    ).toThrow();
   });
   it("guests cannot join a team space", () => {
     expect(() => validateInviteSpaces("guest", [{ id: "a", kind: "team" }])).toThrow();

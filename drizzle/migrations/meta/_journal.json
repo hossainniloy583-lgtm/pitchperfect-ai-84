@@ -148,6 +148,13 @@
       "when": 1792293545370,
       "tag": "0020_multi_tenant_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1792391961924,
+      "tag": "0021_workspace_explicit_privileges",
+      "breakpoints": true
     }
   ]
 }
