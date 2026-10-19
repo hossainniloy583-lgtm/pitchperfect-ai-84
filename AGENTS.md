@@ -9,13 +9,13 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Lead finder: AI (openai/gpt-6-astra via Responses, streamed server-side) turns chat into Apollo search filters in src/lib/leads.server.ts; lead rows and reveal credits are written only via service role so users cannot fake contact data or credits.
+- Lead search plans stream server-side; only service-role writes may persist provider contacts and reveal usage, preventing forged contact data or credits.
 - The public landing demo streams bounded AI conversations through a same-origin public server route with fail-closed IP/global limits; it has no live-search or account-data tools, so examples cannot be mistaken for verified leads.
 
 - Plan features live in src/lib/plans.ts (client-safe) and are enforced server-side via src/lib/entitlements.server.ts; admins (user_roles) resolve to Agency — so locks can't be bypassed from the browser and admins can test everything.
 - Lead finder source chain: Apollo first, then AI web research (gpt-6-astra + web_search tool) over public data; web leads use synthetic `web:<domain>` ids in apollo_person_id and `source` column on leads; web reveal uses webRevealLead, never fabricated contacts.
 - Site scrolling uses Lenis with its bundled CSS and autoRaf; reveal targets are hidden only after hydration and observer registration, so server-rendered content remains visible and reduced-motion users are unaffected.
-- Prospect workspace unifies research, outreach and activity; src/lib/workflow.functions.ts logs owner-scoped activities (migration 0003) and dashboard follow-ups. src/lib/next-action.ts provides next actions.
+- Prospect workspace uses owner-scoped research, outreach, activities and next-action rules to keep the workflow connected.
 - Agency AI context lives in profiles.ai_context and user_services metadata (migration 0004). Do not expose unrevealed contact emails. Discover single-lead fast-track analyzes before opening the workspace; pipeline supports client workspace filtering.
 - Rover Team (src/lib/agents/*, agents.functions.ts, migration 0007): a registry defines agents; the orchestrator runs one claimed task per tick, driven by the open mission page, and writes with the service role, so the browser cannot forge agent output and new agents are added as config.
 - Rover Team background runs: a DB trigger wakes /api/public/agents-runner (private token in agent_runner_config) when a mission enters running, and the runner re-wakes itself only while work remains — no idle polling, and it never starts missions itself.
@@ -28,4 +28,5 @@
 - Pipeline CRM (src/lib/crm.ts pure rules, crm.functions.ts): contacts/deals/import_runs are written only by server fns with the service role after an ownership check; CSV import matches by Rover id → domain → name+city and never overwrites with blanks, so re-imports are idempotent.
 - Work Desk (src/lib/desk.ts pure rules, desk.server.ts, desk.functions.ts, migration 0019): queue items must carry source/time/value; signal checks only run for user-approved monitors, once per monitor per local day, within per-account budgets, from a daily managed schedule — so alerts never repeat inside the quiet period and nothing is charged or sent.
 
-- Authenticated presentation is scoped through `.app-theme` in AppShell, keeping public marketing styling independent; workspace selection uses the existing pipeline workspace search filter, never a permissions override.
+- AppShell uses `.app-theme`; personal pipeline filters never confer permissions. Shared Workspace uses separate org/space RLS, leaving legacy records private to avoid silent sharing.
+- Org roles never reuse platform roles; authenticated RPCs guard membership and one-client guest access. Join tokens are hashed, email-bound, seven-day and atomically redeemed; URL fragments prevent referrer leakage.

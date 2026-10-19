@@ -124,6 +124,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 const APP_PREFIXES = [
   "/dashboard",
+  "/workspace",
   "/team",
   "/verifier",
   "/knowledge",
