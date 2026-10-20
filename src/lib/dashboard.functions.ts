@@ -1,0 +1,133 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { AGENTS } from "@/lib/agents/registry";
+import {
+  CHANNELS, RANGES, bucketWeekly, contactInfo, funnel, inWindow, isReplied, kpis, opportunityMix, rangeWindow, replyAt, topCounts, weekBuckets, weekStart,
+  type DashActivity, type DashProspect, type RangeDays,
+} from "@/lib/dashboard";
+
+const DAY = 86_400_000;
+
+export const getDashboardAnalytics = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { rangeDays: number; workspaceId?: string | null }) => {
+    if (!RANGES.includes(input.rangeDays as RangeDays)) throw new Error("Unknown range.");
+    return { rangeDays: input.rangeDays as RangeDays, workspaceId: input.workspaceId ?? null };
+  })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    let pq = supabase
+      .from("prospects")
+      .select("id, created_at, status, opportunity_score, stage_changed_at, industry, country, recommended_service")
+      .eq("user_id", userId);
+    if (data.workspaceId) pq = pq.eq("workspace_id", data.workspaceId);
+    const { data: prospectRows, error } = await pq;
+    if (error) throw new Error("Could not load your analytics.");
+    const prospects = (prospectRows ?? []) as DashProspect[];
+    const ids = new Set(prospects.map((p) => p.id));
+
+    const [actsRes, analysesRes, missionsRes, usageRes] = await Promise.all([
+      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).in("kind", ["sent", "outreach", "stage"]),
+      supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
+      supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId),
+      supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
+    ]);
+    const acts = ((actsRes.data ?? []) as DashActivity[]).filter((a) => ids.has(a.prospect_id));
+
+    const now = Date.now();
+    const earliest = prospects.length ? Math.min(...prospects.map((p) => Date.parse(p.created_at))) : now;
+    const { start, end, prevStart } = rangeWindow(data.rangeDays, now, earliest);
+
+    const info = prospects.map((p) => ({ p, contact: contactInfo(p, acts), reply: replyAt(p, acts) }));
+    const period = (s: number, e: number) => {
+      const cohort = prospects.filter((p) => inWindow(p.created_at, s, e));
+      const contacted = info.filter((i) => inWindow(i.contact.at, s, e));
+      const replied = contacted.filter((i) => isReplied(i.p.status)).length;
+      return { cohort, contacted, k: kpis(cohort, contacted.length, replied) };
+    };
+    const cur = period(start, end);
+    const hasEarlier = prevStart != null && prospects.some((p) => Date.parse(p.created_at) < start);
+    const prev = hasEarlier ? period(prevStart!, start - 1).k : null;
+
+    const buckets = weekBuckets(start, end);
+    const weekly = (() => {
+      const added = bucketWeekly(cur.cohort.map((p) => p.created_at), buckets);
+      const contacted = bucketWeekly(info.map((i) => (inWindow(i.contact.at, start, end) ? i.contact.at : null)), buckets);
+      const replies = bucketWeekly(info.map((i) => (inWindow(i.reply, start, end) ? i.reply : null)), buckets);
+      const avgScore = buckets.map((w) => {
+        const s = cur.cohort.filter((p) => p.opportunity_score != null && weekStart(Date.parse(p.created_at)) === w).map((p) => p.opportunity_score!);
+        return s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null;
+      });
+      return buckets.map((w, i) => ({ week: new Date(w).toISOString().slice(0, 10), added: added[i]!, contacted: contacted[i]!, replies: replies[i]!, avgScore: avgScore[i]! }));
+    })();
+
+    const channelMap = new Map<string, { sent: number; replies: number }>();
+    for (const i of cur.contacted) {
+      if (!i.contact.channel) continue;
+      const c = channelMap.get(i.contact.channel) ?? { sent: 0, replies: 0 };
+      c.sent++;
+      if (isReplied(i.p.status)) c.replies++;
+      channelMap.set(i.contact.channel, c);
+    }
+    const channels = CHANNELS.filter((c) => channelMap.has(c)).map((c) => ({ channel: c, ...channelMap.get(c)! }));
+
+    const services = (() => {
+      const top = topCounts(cur.cohort.map((p) => p.recommended_service), 6, false);
+      return top.map((t) => {
+        const s = cur.cohort.filter((p) => p.recommended_service?.trim() === t.label && p.opportunity_score != null).map((p) => p.opportunity_score!);
+        return { ...t, avgScore: s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null };
+      });
+    })();
+
+    // Rover Team work on missions for prospects in this range.
+    const cohortIds = new Set(cur.cohort.map((p) => p.id));
+    const missionIds = (missionsRes.data ?? []).filter((m) => cohortIds.has(m.prospect_id)).map((m) => m.id);
+    let teamWork = { agents: [] as { agent: string; name: string; tasks: number }[], checked: 0, sentBack: 0 };
+    if (missionIds.length) {
+      const [tasksRes, artsRes] = await Promise.all([
+        supabase.from("agent_tasks").select("agent, mission_id").eq("user_id", userId).eq("status", "completed").in("mission_id", missionIds.slice(0, 500)),
+        supabase.from("agent_artifacts").select("verdict, status").eq("user_id", userId).in("mission_id", missionIds.slice(0, 500)),
+      ]);
+      const per = new Map<string, number>();
+      for (const t of tasksRes.data ?? []) per.set(t.agent, (per.get(t.agent) ?? 0) + 1);
+      const arts = artsRes.data ?? [];
+      teamWork = {
+        agents: [...per.entries()]
+          .map(([agent, tasks]) => ({ agent, name: (AGENTS as Record<string, { name: string }>)[agent]?.name ?? agent, tasks }))
+          .sort((a, b) => b.tasks - a.tasks),
+        checked: arts.filter((a) => a.verdict != null).length,
+        sentBack: arts.filter((a) => a.verdict === "REVISION REQUIRED" || a.status === "rejected" || a.status === "revise").length,
+      };
+    }
+
+    // Activity heatmap: last 12 full weeks ending this week.
+    const heatStart = weekStart(now) - 11 * 7 * DAY;
+    const days = Array.from({ length: 84 }, (_, i) => ({ date: new Date(heatStart + i * DAY).toISOString().slice(0, 10), created: 0, analyses: 0, contacted: 0, replied: 0 }));
+    const bump = (iso: string | null, key: "created" | "analyses" | "contacted" | "replied") => {
+      if (!iso) return;
+      const i = Math.floor((Date.parse(iso) - heatStart) / DAY);
+      if (i >= 0 && i < 84) days[i]![key]++;
+    };
+    prospects.forEach((p) => bump(p.created_at, "created"));
+    (analysesRes.data ?? []).filter((a) => ids.has(a.prospect_id)).forEach((a) => bump(a.created_at, "analyses"));
+    info.forEach((i) => { bump(i.contact.at, "contacted"); bump(i.reply, "replied"); });
+
+    const unloggedContacted = cur.contacted.filter((i) => !i.contact.channel).length;
+
+    return {
+      rangeDays: data.rangeDays,
+      kpis: cur.k,
+      previous: prev,
+      weekly,
+      funnel: funnel(cur.cohort),
+      opportunityMix: opportunityMix(cur.cohort),
+      channels,
+      unloggedContacted,
+      industries: topCounts(cur.cohort.map((p) => p.industry), 5, true),
+      countries: topCounts(cur.cohort.map((p) => p.country), 7, false),
+      services,
+      teamWork,
+      activity: days,
+      usage: usageRes.data ?? null,
+    };
+  });

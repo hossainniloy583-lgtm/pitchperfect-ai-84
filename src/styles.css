@@ -426,6 +426,10 @@ html.lenis-on body { overscroll-behavior: none; }
   --chart-4: var(--muted-foreground);
   --chart-5: var(--accent);
   --agent-verifier: var(--primary);
+  --cat-1: #2a78d6; --cat-2: #eb6834; --cat-3: #1baf7a; --cat-4: #eda100; --cat-5: #e87ba4; --cat-other: #aeb4c4;
+  --tier-high: #104281; --tier-medium: #2a78d6; --tier-low: #86b6ef;
+  --funnel-from: #0d366b; --funnel-to: #3987e5;
+  --heat-0: #eef1f6; --heat-1: #cde2fb; --heat-2: #9ec5f4; --heat-3: #6da7ec; --heat-4: #3987e5; --heat-5: #256abf; --heat-6: #184f95;
   --radius-xl: 1rem;
   --shadow-card: none;
   --shadow-elevated: none;
