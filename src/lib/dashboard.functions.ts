@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AGENTS } from "@/lib/agents/registry";
 import {
-  CHANNELS, RANGES, bucketWeekly, contactInfo, funnel, inWindow, isReplied, kpis, opportunityMix, rangeWindow, replyAt, topCounts, weekBuckets, weekStart,
+  normalizeCategory, periodContacts, periodFunnel, CHANNELS, RANGES, bucketWeekly, contactInfo, funnel, inWindow, isReplied, kpis, opportunityMix, rangeWindow, replyAt, topCounts, weekBuckets, weekStart,
   type DashActivity, type DashProspect, type RangeDays,
 } from "@/lib/dashboard";
 
@@ -18,7 +18,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     let pq = supabase
       .from("prospects")
-      .select("id, created_at, status, opportunity_score, stage_changed_at, industry, country, recommended_service")
+      .select("id, created_at, updated_at, status, opportunity_score, stage_changed_at, industry, country, recommended_service")
       .eq("user_id", userId);
     if (data.workspaceId) pq = pq.eq("workspace_id", data.workspaceId);
     const { data: prospectRows, error } = await pq;
@@ -27,7 +27,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const ids = new Set(prospects.map((p) => p.id));
 
     const [actsRes, analysesRes, missionsRes, usageRes] = await Promise.all([
-      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).in("kind", ["sent", "outreach", "stage"]),
+      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).in("kind", ["contact", "sent", "outreach", "stage"]),
       supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
       supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId),
       supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
@@ -41,7 +41,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const info = prospects.map((p) => ({ p, contact: contactInfo(p, acts), reply: replyAt(p, acts) }));
     const period = (s: number, e: number) => {
       const cohort = prospects.filter((p) => inWindow(p.created_at, s, e));
-      const contacted = info.filter((i) => inWindow(i.contact.at, s, e));
+      const contacted = periodContacts(prospects, acts, s, e);
       const replied = contacted.filter((i) => isReplied(i.p.status)).length;
       return { cohort, contacted, k: kpis(cohort, contacted.length, replied) };
     };
@@ -74,7 +74,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const services = (() => {
       const top = topCounts(cur.cohort.map((p) => p.recommended_service), 6, false);
       return top.map((t) => {
-        const s = cur.cohort.filter((p) => p.recommended_service?.trim() === t.label && p.opportunity_score != null).map((p) => p.opportunity_score!);
+        const s = cur.cohort.filter((p) => normalizeCategory(p.recommended_service) === t.label && p.opportunity_score != null).map((p) => p.opportunity_score!);
         return { ...t, avgScore: s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null };
       });
     })();
@@ -119,12 +119,12 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
       kpis: cur.k,
       previous: prev,
       weekly,
-      funnel: funnel(cur.cohort),
+      funnel: periodFunnel(prospects, acts, start, end),
       opportunityMix: opportunityMix(cur.cohort),
       channels,
       unloggedContacted,
       industries: topCounts(cur.cohort.map((p) => p.industry), 5, true),
-      countries: topCounts(cur.cohort.map((p) => p.country), 7, false),
+      countries: topCounts(cur.cohort.map((p) => p.country), 7, false, false),
       services,
       teamWork,
       activity: days,

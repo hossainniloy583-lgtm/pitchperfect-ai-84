@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellOff, Clock3, ExternalLink, Pause, Play, Radar, Settings2, X } from "lucide-react";
+import { MoreHorizontal, BellOff, Clock3, ExternalLink, Pause, Play, Radar, Settings2, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import type { QueueItem } from "@/lib/desk";
 
 const tz = () => (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC");
 
-export function WorkDeskQueue() {
+export function WorkDeskQueue({ compact = false, counts, decisions = [] }: { compact?: boolean; counts?: { followUps: number; research: number; ready: number }; decisions?: { id: string; title: string; prospect: string; prospect_id: string; mission_id: string }[] }) {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["desk"], queryFn: () => getDesk({ data: { timezone: tz() } }) });
   const refresh = () => qc.invalidateQueries({ queryKey: ["desk"] });
@@ -25,6 +25,21 @@ export function WorkDeskQueue() {
     if (i.kind === "new_signal" && days === 0) await markSignal({ data: { id: i.key.split(":")[1]!, status: "false_positive" } });
     refresh();
   };
+
+  if (compact) {
+    const visible = items.slice(0, decisions.length ? 2 : 3);
+    return <div>
+      <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div className="min-w-0"><p className="font-mono text-[10px] uppercase text-muted-foreground">Morning brief{data?.brief ? ` · ${data.brief.brief_date}` : ""}</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground"><span>Follow-ups <strong className="ml-1 text-foreground">{counts?.followUps ?? 0}</strong></span><span>Need research <strong className="ml-1 text-foreground">{counts?.research ?? 0}</strong></span><span>Ready <strong className="ml-1 text-foreground">{counts?.ready ?? 0}</strong></span></div></div>
+        {data && <Popover><PopoverTrigger asChild><Button size="icon" variant="ghost" aria-label="Watching and desk settings" className="size-8"><MoreHorizontal className="size-4"/></Button></PopoverTrigger><PopoverContent className="w-80"><DeskSettings s={data.settings} watched={data.watched.length} lastCheck={data.lastCheck} onSaved={refresh}/></PopoverContent></Popover>}
+      </div>
+      <ul className="divide-y divide-border">
+        {decisions[0] && <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-sm"><div className="min-w-0"><p className="truncate font-medium" title={decisions[0].title}>{decisions[0].title}</p><p className="truncate text-xs text-muted-foreground">{decisions[0].prospect}</p></div><div className="flex items-center gap-2"><span className="rounded-md bg-warning/10 px-2 py-1 text-[11px] text-warning">Decision{decisions.length > 1 ? ` · ${decisions.length}` : ""}</span><Button asChild size="sm" variant="ghost"><Link to="/prospects/$id/agents/$missionId" params={{id:decisions[0].prospect_id,missionId:decisions[0].mission_id}}>Open</Link></Button></div></li>}
+        {visible.map(i => <li key={i.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-sm"><div className="min-w-0"><p className="truncate font-medium" title={`${i.title} · ${i.why_now}`}>{i.title}</p><p className="truncate text-xs text-muted-foreground" title={`${i.prospect} · ${i.source.label} · ${i.observed_at}`}>{i.prospect}</p></div><div className="flex shrink-0 items-center gap-1"><span className="max-w-24 truncate rounded-md bg-secondary px-2 py-1 text-[11px] text-muted-foreground" title={i.value}>{i.value.replace('/100','')}</span><Button asChild size="sm" variant="ghost">{i.action === "open_mission" && i.mission_id ? <Link to="/prospects/$id/agents/$missionId" params={{id:i.prospect_id,missionId:i.mission_id}}>Open</Link> : <Link to="/prospects/$id" params={{id:i.prospect_id}}>Open</Link>}</Button></div></li>)}
+      </ul>
+      {!visible.length && !decisions.length && <p className="py-5 text-sm text-muted-foreground">{isLoading ? "Building today's brief…" : "Nothing needs your decision right now."}</p>}
+    </div>;
+  }
 
   return (
     <section className="mt-5 border-b border-border pb-5">
