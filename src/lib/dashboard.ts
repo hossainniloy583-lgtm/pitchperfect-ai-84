@@ -146,10 +146,10 @@ export function delta(current: number | null, previous: number | null | undefine
   return current - previous;
 }
 
-export function topCounts(values: (string | null | undefined)[], n: number, withOther: boolean) {
+export function topCounts(values: (string | null | undefined)[], n: number, withOther: boolean, category = true) {
   const map = new Map<string, number>();
   for (const v of values) {
-    const k = normalizeCategory(v);
+    const k = category ? normalizeCategory(v) : (v?.trim().toLowerCase().replace(/\s+/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase()) ?? "");
     if (!k) continue;
     map.set(k, (map.get(k) ?? 0) + 1);
   }
@@ -167,8 +167,10 @@ export function pluralize(count: number, word: string) {
 export function normalizeCategory(raw: string | null | undefined) {
   const value = raw?.trim().toLowerCase().replace(/\s+/g, " ");
   if (!value) return "";
-  // Canonical plural keys merge industry/service singular and plural variants.
-  return inflect.plural(value).replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const singular = inflect.singular(value);
+  // Countable industries use a plural label; mass-noun service names stay natural.
+  const label = /\b(restaurant|cafe|practice|agency|gym|hotel|clinic|salon|store|company)$/.test(singular) ? inflect.plural(singular) : singular;
+  return label.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
 export function distributionInsight(items: { label: string; count: number }[], category: string) {

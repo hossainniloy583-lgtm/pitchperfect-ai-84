@@ -124,7 +124,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
       channels,
       unloggedContacted,
       industries: topCounts(cur.cohort.map((p) => p.industry), 5, true),
-      countries: topCounts(cur.cohort.map((p) => p.country), 7, false),
+      countries: topCounts(cur.cohort.map((p) => p.country), 7, false, false),
       services,
       teamWork,
       activity: days,

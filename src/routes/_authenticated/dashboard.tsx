@@ -88,7 +88,7 @@ function Dashboard() {
       {!a ? (
         <div className="dash-kpis dash-card mt-6">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div>
       ) : (
-        <div className={cn("mt-6 space-y-6 transition-opacity", (isFetching && isPlaceholderData) && "opacity-60")}>
+        <div className={cn("mt-6 space-y-6 transition-opacity", isFetching && "opacity-60")}>
           <div className="dash-kpis dash-card !p-0">
             <Kpi label="Prospects added" value={a.kpis.added} prev={a.previous?.added} prior={prior} spark={a.weekly.map((w) => w.added)} hint={`${a.kpis.high} high opportunities (80+)`} />
             <Kpi label="Avg opportunity score" value={a.kpis.avgScore} prev={a.previous?.avgScore} prior={prior} spark={a.weekly.map((w) => w.avgScore)} hint={a.kpis.added ? `${Math.round((a.kpis.analyzed / a.kpis.added) * 100)}% of prospects analyzed` : "No prospects in range"} />
@@ -116,11 +116,11 @@ function Dashboard() {
             </Card>
 
             {(() => {
-              const items = a.channels.map((c, i) => ({ label: c.channel, value: c.sent, color: CAT[["Email", "WhatsApp", "Instagram", "LinkedIn"].indexOf(c.channel)] ?? CAT[i] ?? OTHER }));
+              const items = [...a.channels.map((c, i) => ({ label: c.channel, value: c.sent, color: CAT[["Email", "WhatsApp", "Instagram", "LinkedIn"].indexOf(c.channel)] ?? CAT[i] ?? OTHER })), ...(a.unloggedContacted ? [{ label: "Not logged", value: a.unloggedContacted, color: OTHER }] : [])];
               const best = a.channels.filter((c) => c.sent >= 3).sort((x, y) => y.replies / y.sent - x.replies / x.sent)[0];
               return (
                 <Card title="Outreach by channel" span="dash-s4" table={items.length ? <DataTable head={["Channel", "Sent", "Replies"]} rows={a.channels.map((c) => [c.channel, c.sent, c.replies])} /> : undefined}
-                  insight={best ? `${best.channel} has the best reply rate (${Math.round((best.replies / best.sent) * 100)}%).` : undefined}>
+                  insight={a.unloggedContacted ? `${pluralize(a.unloggedContacted, "prospect")} contacted without a logged channel.` : best && a.channels.filter((c) => c.sent >= 3 && c.replies / c.sent === best.replies / best.sent).length === 1 ? `${best.channel} has the best reply rate (${Math.round((best.replies / best.sent) * 100)}%).` : undefined}>
                   {items.length ? <Donut items={items} /> : <Empty>{a.unloggedContacted ? `${a.unloggedContacted} prospect${a.unloggedContacted === 1 ? " is" : "s are"} marked Contacted, but no channel was logged. ` : ""}Channel stats appear once Rover records how each message was sent.</Empty>}
                 </Card>
               );
@@ -129,7 +129,7 @@ function Dashboard() {
             {(() => {
               const f = a.funnel; const found = f[0]?.count ?? 0;
               let drop: { from: string; to: string; rate: number } | null = null;
-              for (let i = 1; i < f.length; i++) { const prev = f[i - 1]!.count; if (!prev) continue; const rate = Math.round((f[i]!.count / prev) * 100); if (!drop || rate < drop.rate) drop = { from: f[i - 1]!.stage, to: f[i]!.stage, rate }; }
+              for (let i = 1; i < f.length; i++) { const previous = f[i - 1]; const current = f[i]; if (!previous?.count || !current) continue; const rate = Math.round(current.count / previous.count * 100); if (!drop || rate < drop.rate) drop = { from: previous.stage, to: current.stage, rate }; }
               return (
                 <Card title="Pipeline" span="dash-s7" table={found ? <DataTable head={["Stage", "Reached"]} rows={f.map((s) => [s.stage, s.count])} /> : undefined} insight={found && drop ? `Biggest drop: ${drop.from} → ${drop.to} (${drop.rate}% move on)` : undefined}>
                   {found ? (
