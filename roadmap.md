@@ -1,5 +1,10 @@
 # Roadmap
 
+## Dashboard repair and restyle
+- [ ] Fix layout, tooltip/heatmap rendering and modern dashboard-only styling
+- [ ] Unify contact-date rules and category aggregation; add regression tests
+- [ ] Verify signed-in charts, range selection and narrow layouts
+
 ## Multi-tenant workspaces
 - [x] Add organizations, role memberships, spaces and atomic seven-day invitations with scoped access policies
 - [x] Build Workspace Tasks, Docs, Members and Activity; join page and invite form
