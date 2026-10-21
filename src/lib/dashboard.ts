@@ -1,3 +1,5 @@
+import inflect from "pluralize";
+
 // Pure, client-safe aggregation helpers for the analytics dashboard.
 // Every number is derived from real rows passed in; nothing is estimated.
 
@@ -147,7 +149,7 @@ export function delta(current: number | null, previous: number | null | undefine
 export function topCounts(values: (string | null | undefined)[], n: number, withOther: boolean) {
   const map = new Map<string, number>();
   for (const v of values) {
-    const k = v?.trim();
+    const k = normalizeCategory(v);
     if (!k) continue;
     map.set(k, (map.get(k) ?? 0) + 1);
   }
@@ -156,4 +158,50 @@ export function topCounts(values: (string | null | undefined)[], n: number, with
   const rest = sorted.slice(n).reduce((a, [, c]) => a + c, 0);
   if (withOther && rest > 0) top.push({ label: "Other", count: rest });
   return top;
+}
+
+export function pluralize(count: number, word: string) {
+  return `${count} ${inflect(word, count)}`;
+}
+
+export function normalizeCategory(raw: string | null | undefined) {
+  const value = raw?.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!value) return "";
+  // Canonical plural keys merge industry/service singular and plural variants.
+  return inflect.plural(value).replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
+
+export function distributionInsight(items: { label: string; count: number }[], category: string) {
+  const total = items.reduce((n, i) => n + i.count, 0);
+  const first = items[0];
+  if (!first || !total) return undefined;
+  if (items.filter((i) => i.count === first.count).length > 1) {
+    return `Your ${pluralize(total, "prospect")} are spread across ${pluralize(items.length, category)}.`;
+  }
+  return `${first.label} · ${pluralize(first.count, "prospect")} · ${Math.round(first.count / total * 100)}%.`;
+}
+
+export function periodContacts(prospects: DashProspect[], acts: DashActivity[], start: number, end: number) {
+  return prospects.map((p) => ({ p, contact: contactInfo(p, acts), reply: replyAt(p, acts) }))
+    .filter((i) => inWindow(i.contact.at, start, end));
+}
+
+export function periodFunnel(prospects: DashProspect[], acts: DashActivity[], start: number, end: number) {
+  const contacts = periodContacts(prospects, acts, start, end);
+  const cohort = prospects.filter((p) => inWindow(p.created_at, start, end));
+  const result = funnel(cohort);
+  for (let i = 3; i < result.length; i++) {
+    const row = result[i];
+    if (row) row.count = funnel(contacts.map((c) => c.p))[i]?.count ?? 0;
+  }
+  // Include older prospects that progressed in this period in the reached stages.
+  const reached = new Map([...cohort, ...contacts.map((c) => c.p)].map((p) => [p.id, p]));
+  const earlier = funnel([...reached.values()]);
+  for (let i = 0; i < 3; i++) { const row = result[i]; if (row) row.count = earlier[i]?.count ?? 0; }
+  return result;
+}
+
+export function trimTrend<T extends { added: number; contacted: number }>(rows: T[]) {
+  const first = rows.findIndex((r) => r.added || r.contacted);
+  return rows.slice(first < 0 ? Math.max(0, rows.length - 6) : Math.min(first, Math.max(0, rows.length - 6)));
 }
