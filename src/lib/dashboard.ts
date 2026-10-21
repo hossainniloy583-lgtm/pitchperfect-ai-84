@@ -16,6 +16,7 @@ export type DashProspect = {
   status: string;
   opportunity_score: number | null;
   stage_changed_at?: string | null;
+  updated_at?: string | null;
   industry?: string | null;
   country?: string | null;
   recommended_service?: string | null;
@@ -42,11 +43,9 @@ export function normalizeChannel(raw: string | null | undefined): (typeof CHANNE
 export function contactInfo(p: DashProspect, acts: DashActivity[]): { at: string | null; channel: (typeof CHANNELS)[number] | null } {
   if (!isContacted(p.status)) return { at: null, channel: null };
   const mine = acts.filter((a) => a.prospect_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const sent = mine.find((a) => a.kind === "sent" || a.kind === "outreach");
+  const sent = mine.find((a) => ["sent", "contact", "outreach"].includes(a.kind));
   if (sent) return { at: sent.created_at, channel: normalizeChannel(sent.channel) };
-  const stage = mine.find((a) => a.kind === "stage" && /contacted/i.test(a.detail ?? ""));
-  if (stage) return { at: stage.created_at, channel: null };
-  return { at: p.stage_changed_at ?? null, channel: null };
+  return { at: p.stage_changed_at ?? p.updated_at ?? null, channel: null };
 }
 
 export function replyAt(p: DashProspect, acts: DashActivity[]): string | null {
