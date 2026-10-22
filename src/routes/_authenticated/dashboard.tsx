@@ -54,7 +54,7 @@ function Dashboard() {
   const { data: prospects, isLoading } = useQuery({ queryKey: ["prospects"], queryFn: () => listProspects() });
   const { data: followUps } = useQuery({ queryKey: ["action-center"], queryFn: () => listActionCenter() });
   const { data: decisions } = useQuery({ queryKey: ["pending-decisions"], queryFn: () => listPendingDecisions() });
-  const { data: a, isFetching, isPlaceholderData } = useQuery({
+  const { data: a, isFetching } = useQuery({
     queryKey: ["dashboard-analytics", range],
     queryFn: () => getDashboardAnalytics({ data: { rangeDays: range } }),
     placeholderData: keepPreviousData,
@@ -150,10 +150,10 @@ function Dashboard() {
             </Card>
 
             {(() => {
-              const total = a.industries.reduce((x, y) => x + y.count, 0); const top = a.industries[0];
+              const total = a.industries.reduce((x, y) => x + y.count, 0);
               return (
                 <Card title="Industry mix" span="dash-s4" table={total ? <DataTable head={["Industry", "Prospects"]} rows={a.industries.map((i) => [i.label, i.count])} /> : undefined} insight={distributionInsight(a.industries, "industry")}>
-                  {total ? <Donut items={a.industries.map((i, idx) => ({ label: i.label, value: i.count, color: i.label === "Other" ? OTHER : CAT[idx % CAT.length] ?? OTHER }))} /> : <Empty>Industries appear once prospects are added in this range.</Empty>}
+                  {total ? <Donut items={a.industries.map((i) => ({ label: i.label, value: i.count, color: i.label === "Other" ? OTHER : CAT[[...i.label.toLowerCase()].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % CAT.length] ?? OTHER }))} /> : <Empty>Industries appear once prospects are added in this range.</Empty>}
                 </Card>
               );
             })()}
@@ -166,7 +166,7 @@ function Dashboard() {
 
             {(() => {
               const days = a.activity.map((d) => ({ date: d.date, total: d.created + d.analyses + d.contacted + d.replied }));
-              const busiest = days.reduce((x, y) => (y.total > x.total ? y : x), days[0]!);
+              const busiest = days.reduce((x, y) => (y.total > x.total ? y : x), { date: "", total: 0 });
               return (
                 <Card title="Activity" span="dash-s7" table={<DataTable head={["Date", "Added", "Analyses", "Contacted", "Replied"]} rows={a.activity.filter((d) => d.created + d.analyses + d.contacted + d.replied).map((d) => [d.date, d.created, d.analyses, d.contacted, d.replied])} />}
                   insight={busiest?.total ? `Busiest day: ${new Date(busiest.date + "T00:00:00Z").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })} (${busiest.total} events).` : undefined}>
