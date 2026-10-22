@@ -1567,6 +1567,7 @@ export type Database = {
           country: string | null
           created_at: string
           facebook: string | null
+          follow_up_step: number
           id: string
           industry: string
           instagram: string | null
@@ -1596,6 +1597,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           facebook?: string | null
+          follow_up_step?: number
           id?: string
           industry: string
           instagram?: string | null
@@ -1625,6 +1627,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           facebook?: string | null
+          follow_up_step?: number
           id?: string
           industry?: string
           instagram?: string | null
