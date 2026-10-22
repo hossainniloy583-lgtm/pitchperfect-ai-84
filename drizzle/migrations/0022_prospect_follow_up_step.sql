@@ -1,0 +1,2 @@
+ALTER TABLE public.prospects ADD COLUMN follow_up_step smallint NOT NULL DEFAULT 0;
+COMMENT ON COLUMN public.prospects.follow_up_step IS 'Follow-up sequence position (0 = none, 1-4 = follow-up steps) for pipeline next-step automation.';
