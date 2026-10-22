@@ -53,9 +53,9 @@ export function contactInfo(p: DashProspect, acts: DashActivity[]): { at: string
 export function replyAt(p: DashProspect, acts: DashActivity[]): string | null {
   if (!isReplied(p.status)) return null;
   const stage = acts
-    .filter((a) => a.prospect_id === p.id && a.kind === "stage" && /replied/i.test(a.detail ?? ""))
+    .filter((a) => a.prospect_id === p.id && (a.kind === "reply" || (a.kind === "stage" && /replied/i.test(a.detail ?? ""))))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
-  return stage?.created_at ?? p.stage_changed_at ?? null;
+  return stage?.created_at ?? p.stage_changed_at ?? p.updated_at ?? null;
 }
 
 export function rangeWindow(rangeDays: RangeDays, now: number, earliest?: number) {
@@ -90,7 +90,7 @@ export function bucketWeekly(times: (string | null)[], buckets: number[]) {
     if (!iso) continue;
     const w = weekStart(Date.parse(iso));
     const i = buckets.indexOf(w);
-    if (i >= 0) counts[i]!++;
+    if (i >= 0) counts[i] = (counts[i] ?? 0) + 1;
   }
   return counts;
 }
@@ -104,17 +104,17 @@ export function funnel(prospects: DashProspect[]) {
   const counts = FUNNEL_STAGES.map(() => 0);
   for (const p of prospects) {
     let rank = STATUS_RANK[p.status] ?? 0;
-    if (rank < 1 && p.opportunity_score != null) rank = 1;
+  if (rank < 1 && p.opportunity_score != null) rank = 1;
     for (let i = 0; i <= rank; i++) {
       // Analyzed requires a score unless the prospect has clearly moved past it.
-      counts[i]!++;
+      counts[i] = (counts[i] ?? 0) + 1;
     }
   }
-  return FUNNEL_STAGES.map((stage, i) => ({ stage, count: counts[i]! }));
+  return FUNNEL_STAGES.map((stage, i) => ({ stage, count: counts[i] ?? 0 }));
 }
 
 export function opportunityMix(prospects: DashProspect[]) {
-  const scored = prospects.filter((p) => p.opportunity_score != null).map((p) => p.opportunity_score!);
+  const scored = prospects.flatMap((p) => p.opportunity_score == null ? [] : [p.opportunity_score]);
   return {
     high: scored.filter((s) => s >= 80).length,
     medium: scored.filter((s) => s >= 60 && s < 80).length,

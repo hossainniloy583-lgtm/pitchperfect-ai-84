@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distributionInsight, normalizeCategory, periodContacts, periodFunnel, pluralize, trimTrend, bucketWeekly, contactInfo, delta, funnel, kpis, opportunityMix, weekBuckets, weekStart, type DashProspect } from "../dashboard";
+import { topCounts, replyAt, distributionInsight, normalizeCategory, periodContacts, periodFunnel, pluralize, trimTrend, bucketWeekly, contactInfo, delta, funnel, kpis, opportunityMix, weekBuckets, weekStart, type DashProspect } from "../dashboard";
 
 const p = (id: string, status: string, score: number | null, created = "2026-10-01T10:00:00Z"): DashProspect => ({ id, status, opportunity_score: score, created_at: created });
 
@@ -66,6 +66,14 @@ describe("consistent contacts", () => {
 });
 
 describe("grouping and small counts", () => {
+  it("preserves country and mass-noun service labels", () => {
+    expect(topCounts(["Bangladesh", " bangladesh ", "United Kingdom"], 7, false, false)).toEqual([{ label: "Bangladesh", count: 2 }, { label: "United Kingdom", count: 1 }]);
+    expect(normalizeCategory("Social Media Managements")).toBe("Social Media Management");
+  });
+  it("uses recorded replies rather than later stage dates", () => {
+    const row = { ...p("a", "Won", 90), stage_changed_at: "2026-10-20T00:00:00Z" };
+    expect(replyAt(row, [{ prospect_id: "a", kind: "reply", channel: "email", detail: null, created_at: "2026-10-05T00:00:00Z" }])).toBe("2026-10-05T00:00:00Z");
+  });
   it("merges case and singular/plural variants", () => {
     expect(normalizeCategory(" Restaurant ")).toBe("Restaurants");
     expect(normalizeCategory("restaurants")).toBe("Restaurants");

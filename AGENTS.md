@@ -28,5 +28,5 @@
 - Pipeline CRM (src/lib/crm.ts pure rules, crm.functions.ts): contacts/deals/import_runs are written only by server fns with the service role after an ownership check; CSV import matches by Rover id → domain → name+city and never overwrites with blanks, so re-imports are idempotent.
 - Work Desk (src/lib/desk.ts pure rules, desk.server.ts, desk.functions.ts, migration 0019): queue items must carry source/time/value; signal checks only run for user-approved monitors, once per monitor per local day, within per-account budgets, from a daily managed schedule — so alerts never repeat inside the quiet period and nothing is charged or sent.
 
-- AppShell uses `.app-theme`; personal pipeline filters never confer permissions. Shared Workspace uses separate org/space RLS, leaving legacy records private to avoid silent sharing.
+- AppShell uses `.app-theme`; dashboard styles are container-scoped and aggregation helpers tested. Pipeline filters confer no permissions; Shared Workspace has separate org/space RLS, leaving legacy records private.
 - Org roles never reuse platform roles; authenticated RPCs guard membership and one-client guest access. Join tokens are hashed, email-bound, seven-day and atomically redeemed; URL fragments prevent referrer leakage.

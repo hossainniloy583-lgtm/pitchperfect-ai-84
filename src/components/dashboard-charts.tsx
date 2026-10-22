@@ -16,7 +16,7 @@ export function Card({ title, span, children, table, insight, className }: { tit
   {asTable && table ? table : children}
  </section>;
 }
-export function Empty({ children }: { children: ReactNode }) { return <div className="py-7 text-sm leading-relaxed text-muted-foreground">{children}</div>; }
+export function Empty({ children }: { children: ReactNode }) { return <div className="rounded-lg border border-dashed border-border p-5 text-sm leading-relaxed text-muted-foreground">{children}</div>; }
 export function DataTable({ head, rows }: { head: string[]; rows: (string | number)[][] }) { return <div className="max-h-64 overflow-auto"><table className="w-full whitespace-nowrap text-sm"><thead><tr className="border-b border-border text-left text-xs text-muted-foreground">{head.map(h => <th key={h} className="py-2 pr-3 font-medium">{h}</th>)}</tr></thead><tbody>{rows.map((r,i) => <tr key={i} className="border-b border-border last:border-0">{r.map((c,j) => <td key={j} className="py-2 pr-3 tabular-nums">{c}</td>)}</tr>)}</tbody></table></div>; }
 function TipBox({ value, label }: { value: ReactNode; label: ReactNode }) { return <span data-tip role="tooltip" className="rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs"><strong className="tabular-nums">{value}</strong> <span className="text-muted-foreground">{label}</span></span>; }
 export function HBars({ items, color }: { items: { label: string; value: number; tip?: string; color?: string }[]; color?: string }) {
