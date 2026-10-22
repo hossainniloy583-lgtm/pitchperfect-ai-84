@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { AGENTS } from "@/lib/agents/registry";
+import { resolveAgent, type IdentityOverride } from "@/lib/agents/identity";
 import {
   normalizeCategory, periodContacts, periodFunnel, CHANNELS, RANGES, bucketWeekly, contactInfo, funnel, inWindow, isReplied, kpis, opportunityMix, rangeWindow, replyAt, topCounts, weekBuckets, weekStart,
   type DashActivity, type DashProspect, type RangeDays,
@@ -26,12 +26,14 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const prospects = (prospectRows ?? []) as DashProspect[];
     const ids = new Set(prospects.map((p) => p.id));
 
-    const [actsRes, analysesRes, missionsRes, usageRes] = await Promise.all([
-      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).in("kind", ["contact", "sent", "outreach", "stage"]),
+    const [actsRes, analysesRes, missionsRes, usageRes, identitiesRes] = await Promise.all([
+      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).in("kind", ["contact", "sent", "outreach", "stage", "reply"]),
       supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
       supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId),
       supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
+      supabase.from("agent_identity_overrides").select("agent_id,display_name,role_label,enabled").eq("user_id", userId),
     ]);
+    if ([actsRes, analysesRes, missionsRes, usageRes, identitiesRes].some((r) => r.error)) throw new Error("Could not load your analytics. Please retry.");
     const acts = ((actsRes.data ?? []) as DashActivity[]).filter((a) => ids.has(a.prospect_id));
 
     const now = Date.now();
@@ -47,7 +49,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     };
     const cur = period(start, end);
     const hasEarlier = prevStart != null && prospects.some((p) => Date.parse(p.created_at) < start);
-    const prev = hasEarlier ? period(prevStart!, start - 1).k : null;
+    const prev = hasEarlier && prevStart != null ? period(prevStart, start - 1).k : null;
 
     const buckets = weekBuckets(start, end);
     const weekly = (() => {
@@ -55,10 +57,10 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
       const contacted = bucketWeekly(info.map((i) => (inWindow(i.contact.at, start, end) ? i.contact.at : null)), buckets);
       const replies = bucketWeekly(info.map((i) => (inWindow(i.reply, start, end) ? i.reply : null)), buckets);
       const avgScore = buckets.map((w) => {
-        const s = cur.cohort.filter((p) => p.opportunity_score != null && weekStart(Date.parse(p.created_at)) === w).map((p) => p.opportunity_score!);
+        const s = cur.cohort.filter((p) => p.opportunity_score != null && weekStart(Date.parse(p.created_at)) === w).flatMap((p) => p.opportunity_score == null ? [] : [p.opportunity_score]);
         return s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null;
       });
-      return buckets.map((w, i) => ({ week: new Date(w).toISOString().slice(0, 10), added: added[i]!, contacted: contacted[i]!, replies: replies[i]!, avgScore: avgScore[i]! }));
+      return buckets.map((w, i) => ({ week: new Date(w).toISOString().slice(0, 10), added: added[i] ?? 0, contacted: contacted[i] ?? 0, replies: replies[i] ?? 0, avgScore: avgScore[i] ?? null }));
     })();
 
     const channelMap = new Map<string, { sent: number; replies: number }>();
@@ -69,12 +71,12 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
       if (isReplied(i.p.status)) c.replies++;
       channelMap.set(i.contact.channel, c);
     }
-    const channels = CHANNELS.filter((c) => channelMap.has(c)).map((c) => ({ channel: c, ...channelMap.get(c)! }));
+    const channels = CHANNELS.filter((c) => channelMap.has(c)).map((c) => ({ channel: c, ...(channelMap.get(c) ?? { sent: 0, replies: 0 }) }));
 
     const services = (() => {
       const top = topCounts(cur.cohort.map((p) => p.recommended_service), 6, false);
       return top.map((t) => {
-        const s = cur.cohort.filter((p) => normalizeCategory(p.recommended_service) === t.label && p.opportunity_score != null).map((p) => p.opportunity_score!);
+        const s = cur.cohort.filter((p) => normalizeCategory(p.recommended_service) === t.label && p.opportunity_score != null).flatMap((p) => p.opportunity_score == null ? [] : [p.opportunity_score]);
         return { ...t, avgScore: s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null };
       });
     })();
@@ -93,7 +95,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
       const arts = artsRes.data ?? [];
       teamWork = {
         agents: [...per.entries()]
-          .map(([agent, tasks]) => ({ agent, name: (AGENTS as Record<string, { name: string }>)[agent]?.name ?? agent, tasks }))
+          .map(([agent, tasks]) => ({ agent, name: resolveAgent(agent, Object.fromEntries((identitiesRes.data ?? []).map((o) => [o.agent_id, { ...o, avatar_url: null } satisfies IdentityOverride]))).name, tasks }))
           .sort((a, b) => b.tasks - a.tasks),
         checked: arts.filter((a) => a.verdict != null).length,
         sentBack: arts.filter((a) => a.verdict === "REVISION REQUIRED" || a.status === "rejected" || a.status === "revise").length,
@@ -106,7 +108,8 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const bump = (iso: string | null, key: "created" | "analyses" | "contacted" | "replied") => {
       if (!iso) return;
       const i = Math.floor((Date.parse(iso) - heatStart) / DAY);
-      if (i >= 0 && i < 84) days[i]![key]++;
+      const day = days[i];
+      if (day) day[key]++;
     };
     prospects.forEach((p) => bump(p.created_at, "created"));
     (analysesRes.data ?? []).filter((a) => ids.has(a.prospect_id)).forEach((a) => bump(a.created_at, "analyses"));
