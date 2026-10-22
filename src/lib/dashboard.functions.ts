@@ -31,7 +31,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
       supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
       supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId),
       supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
-      supabase.from("agent_identity_overrides").select("agent_id,display_name,role_label,avatar_url,enabled").eq("user_id", userId),
+      supabase.from("agent_identity_overrides").select("agent_id,display_name,role_label,enabled").eq("user_id", userId),
     ]);
     if ([actsRes, analysesRes, missionsRes, usageRes, identitiesRes].some((r) => r.error)) throw new Error("Could not load your analytics. Please retry.");
     const acts = ((actsRes.data ?? []) as DashActivity[]).filter((a) => ids.has(a.prospect_id));
@@ -95,7 +95,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
       const arts = artsRes.data ?? [];
       teamWork = {
         agents: [...per.entries()]
-          .map(([agent, tasks]) => ({ agent, name: resolveAgent(agent, Object.fromEntries((identitiesRes.data ?? []).map((o) => [o.agent_id, o as IdentityOverride]))).name, tasks }))
+          .map(([agent, tasks]) => ({ agent, name: resolveAgent(agent, Object.fromEntries((identitiesRes.data ?? []).map((o) => [o.agent_id, { ...o, avatar_url: null } satisfies IdentityOverride]))).name, tasks }))
           .sort((a, b) => b.tasks - a.tasks),
         checked: arts.filter((a) => a.verdict != null).length,
         sentBack: arts.filter((a) => a.verdict === "REVISION REQUIRED" || a.status === "rejected" || a.status === "revise").length,
