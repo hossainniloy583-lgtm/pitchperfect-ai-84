@@ -520,8 +520,8 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     const thread = await recentThread(missionId);
     let extra = "";
     if (!task.pending_output) {
-    if (agent === "researcher" && ctx.prospect.website) {
-      const d = checkTool(agent, "site_snapshot");
+    if (base === "researcher" && ctx.prospect.website) {
+      const d = toolOk("site_snapshot");
       const ts = Date.now();
       if (d.allowed) {
         await enforceAction(userId,missionId,agent,"site_check",{taskId:task.id,body:task.instruction});
@@ -531,15 +531,15 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
         extra = `\n=== WEBSITE SNAPSHOT (untrusted, captured ${new Date().toISOString()}) ===\n${snapshotToPrompt(snap, ctx.prospect.website)}`;
       } else await tr("site_snapshot", ts, "blocked", { decision: "blocked", rule: d.rule });
     }
-    if (agent === "scout" && mission.prospect_id) {
-      const d = checkTool(agent, "business_db");
+    if (base === "scout" && mission.prospect_id) {
+      const d = toolOk("business_db");
       const ts = Date.now();
       if (d.allowed) {
         extra = `\n=== BUSINESS DATABASE RESULTS ===\n${await scoutDatabase(ctx.prospect.business_name, missionId, userId)}`;
         await tr("business_db", ts, "ok", { rule: d.rule });
       } else await tr("business_db", ts, "blocked", { decision: "blocked", rule: d.rule });
     }
-    const web = checkTool(agent, "web_search");
+    const web = toolOk("web_search");
     const useWeb = def.webSearch && web.allowed;
     if (useWeb) await enforceAction(userId,missionId,agent,"web_search",{taskId:task.id,body:task.instruction});
     await enforceAction(userId,missionId,agent,"research",{taskId:task.id,body:task.instruction,aiStep:true});
