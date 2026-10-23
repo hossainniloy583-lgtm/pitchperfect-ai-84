@@ -197,6 +197,13 @@
       "when": 1792787505728,
       "tag": "0027_team_routines_events_and_record_creation",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1792787592905,
+      "tag": "0028_team_record_atomic_persistence",
+      "breakpoints": true
     }
   ]
 }

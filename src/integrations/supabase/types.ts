@@ -2664,6 +2664,21 @@ export type Database = {
         Returns: Json
       }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
+      save_team_prospect: {
+        Args: {
+          _city: string
+          _citykey: string
+          _country: string
+          _industry: string
+          _key: string
+          _mission: string
+          _name: string
+          _namekey: string
+          _user: string
+          _website: string
+        }
+        Returns: Json
+      }
       settle_usage: {
         Args: { _id: string; _reason?: string; _status: string }
         Returns: string
