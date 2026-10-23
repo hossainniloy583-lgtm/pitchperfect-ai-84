@@ -210,7 +210,7 @@ export const setBuiltinRule = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
     const { validateOverride } = await import("./verify/rules");
-    const clean = validateOverride(data.rule, data); // throws for locked rules or lowering
+    const clean = validateOverride(data.rule, { ...(data.enabled !== undefined ? { enabled: data.enabled } : {}), ...(data.severity ? { severity: data.severity } : {}) }); // throws for locked rules or lowering
     const vs = await import("./verify/verify.server");
     const cur = await vs.loadRulebook(context.supabase, context.userId);
     const snap = await vs.bumpRulebook(context.userId, { ...cur.overrides, [data.rule]: { ...cur.overrides[data.rule], ...clean } });
@@ -278,21 +278,21 @@ export const saveProof = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "write");
     const { validateProof, PROOF_FILE_TYPES, PROOF_MAX_BYTES } = await import("./verify/rules");
-    const clean = validateProof(data);
+    const clean = validateProof({ kind: data.kind, title: data.title, detail: data.detail ?? null, metric: data.metric ?? null, source_url: data.source_url ?? null });
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     let file_path: string | null = null;
     if (data.file_path) {
       // Only files in the caller's own folder, of an allowed type and size.
       const parts = data.file_path.split("/");
       if (parts.length !== 2 || parts[0] !== userId || !/^[\w.-]{1,120}$/.test(parts[1]!)) throw new Error("Invalid file.");
-      const { data: list } = await db.storage.from("proof").list(userId, { search: parts[1] });
+      const { data: list } = await db.storage.from("proof").list(userId, { search: parts[1]! });
       const obj = (list ?? []).find((o) => o.name === parts[1]);
       const meta = (obj?.metadata ?? {}) as { mimetype?: string; size?: number };
       if (!obj || !PROOF_FILE_TYPES.includes(meta.mimetype ?? "") || (meta.size ?? 0) > PROOF_MAX_BYTES) { if (obj) await db.storage.from("proof").remove([data.file_path]); throw new Error("Files must be PNG, JPEG, WebP or PDF, up to 10 MB."); }
       file_path = data.file_path;
     }
     if (data.workspace_id) {
-      const { data: ws } = await supabase.from("workspaces").select("id").eq("id", data.workspace_id).eq("user_id", userId).maybeSingle();
+      const { data: ws } = await supabase.from("client_workspaces").select("id").eq("id", data.workspace_id).eq("user_id", userId).maybeSingle();
       if (!ws) throw new Error("Workspace not found.");
     }
     const { data: row, error } = await db.from("proof_items").insert({ user_id: userId, ...clean, file_path, workspace_id: data.workspace_id ?? null, verified_at: clean.source_url || file_path ? new Date().toISOString() : null }).select("id").single();
