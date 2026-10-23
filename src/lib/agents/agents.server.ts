@@ -402,7 +402,7 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
   if (!mine.length) return { state: "running" };
   const results = await Promise.allSettled(mine.map((t) => runOne(userId, mission, t)));
   const states = results.map((r) => (r.status === "fulfilled" ? r.value.state : "needs_input"));
-  for (const st of ["paused", "needs_input", "retry"]) if (states.includes(st)) return { state: st };
+  for (const st of ["paused", "budget_reached", "waiting_approval", "needs_input", "retry"]) if (states.includes(st)) return { state: st };
   return { state: "running" };
 }
 
@@ -437,7 +437,8 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     if ((used ?? 0) >= pol.aiBudget) throw new AgentError("budget", `${def.name} reached its limit of ${pol.aiBudget} AI steps for this mission.`);
 
     const optedOut = await prospectOptedOut(userId, mission.prospect_id);
-    await enforceAction(userId,missionId,agent,agent === "writer" || agent === "manager" ? "draft_create" : "research", { taskId: task.id, body: task.instruction, optedOut });
+    if (optedOut && ["writer","manager"].includes(agent)) await enforceAction(userId,missionId,agent,"draft_create",{taskId:task.id,body:task.instruction,optedOut:true});
+    await enforceAction(userId,missionId,agent,"research",{taskId:task.id,body:task.instruction});
     const ctx = await buildContext(userId, mission.prospect_id, missionId);
     const thread = await recentThread(missionId);
     let extra = "";
@@ -452,7 +453,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
         extra = `\n=== WEBSITE SNAPSHOT (untrusted, captured ${new Date().toISOString()}) ===\n${snapshotToPrompt(snap, ctx.prospect.website)}`;
       } else await tr("site_snapshot", ts, "blocked", { decision: "blocked", rule: d.rule });
     }
-    if (agent === "scout") {
+    if (agent === "scout" && mission.prospect_id) {
       const d = checkTool(agent, "business_db");
       const ts = Date.now();
       if (d.allowed) {
@@ -498,6 +499,8 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     const aiTrace = await tr("ai", tAi, "ok", { tokens: tokens as { input: number; output: number } | null, sources: sourceIds.length, rule: useWeb ? "web_search allowed" : `${agent}.tools` });
 
     let blockedNote = "";
+    const {data:currentMission}=await db.from("agent_missions").select("status").eq("id",missionId).maybeSingle();
+    if(currentMission?.status!=="running") throw new GuardrailStop("paused","mission_stopped");
     if (out.artifact && agent !== "verifier") {
       const kind = out.artifact.kind;
       const d = checkArtifact(agent, kind);
@@ -614,6 +617,10 @@ export async function handleUserMessage(userId: string, missionId: string, text:
   const ctx = await buildContext(userId, mission.prospect_id, missionId);
   const thread = await recentThread(missionId);
 
+  if (!mission.prospect_id) {
+    await planMission(userId,missionId,null,text);
+    return;
+  }
   await enforceAction(userId,missionId,"lead","research",{aiStep:true});
   if (mission.kind === "chat") {
     const r = await aiJson<{ reply: string }>({
