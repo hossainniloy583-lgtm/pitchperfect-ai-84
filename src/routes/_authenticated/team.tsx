@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AppShell } from "@/components/app-shell";
+import { TeamHQ } from "@/components/team-hq";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -14,16 +14,16 @@ import { resetAgentIdentity, saveAgentIdentity } from "@/lib/brain.functions";
 export const Route = createFileRoute("/_authenticated/team")({
   head: () => ({
     meta: [
-      { title: "Team — Rover" },
-      { name: "description", content: "Agent Studio: rename your Rover agents and set their profile photos." },
+      { title: "Team HQ — Rover" },
+      { name: "description", content: "Your Rover sales team, account-wide missions, approvals, rules and notebooks." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Team — Rover" },
+      { property: "og:title", content: "Team HQ — Rover" },
       { property: "og:description", content: "Customize your Rover agent team." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: TeamPage,
+  component: TeamHQ,
 });
 
 const JOBS: Record<AgentId, string> = {
@@ -37,15 +37,15 @@ const JOBS: Record<AgentId, string> = {
 };
 const ALLOWED = ["image/png", "image/jpeg", "image/webp"];
 
-function TeamPage() {
+export function AgentStudio() {
   const resolve = useAgentIdentities();
   const ids: AgentId[] = ["lead", ...SPECIALISTS];
   return (
-    <AppShell title="Rover Teams" subtitle="Your agents — names and photos are cosmetic; their jobs and permissions stay the same">
+    <>
       <div className="grid gap-4 md:grid-cols-2">
         {ids.map((id) => <AgentCard key={id} id={id} agent={resolve(id)} />)}
       </div>
-    </AppShell>
+    </>
   );
 }
 
