@@ -206,6 +206,9 @@ export const artifactAction = createServerFn({ method: "POST" })
 
     if (data.action === "edit") {
       if (!data.body?.trim()) throw new Error("Draft cannot be empty.");
+      // Learning: store the before/after so the authoring agent can learn the user's style.
+      const { recordDraftEdit } = await import("./agents/learning.server");
+      await recordDraftEdit(userId, m.id, art.agent, art.id, art.body, data.body.trim(), m.prospect_id);
       // Any edit bumps the version, so an approval made against older content is rejected.
       await db.from("agent_artifacts").update({ body: data.body.trim(), approval_version: art.approval_version + 1, ...(art.status === "approved" ? { status: "pending" } : {}) }).eq("id", art.id);
       if (art.verdict === "REVISION REQUIRED") {
