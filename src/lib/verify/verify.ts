@@ -1,5 +1,6 @@
 // Verifier Court pure rules. Client-safe; the server is the only writer.
 import { splitSentences, type ClaimIssue } from "../claim-check";
+import { BUILTIN_RULES } from "./rules";
 import { excerptInSource, type EvidenceItem } from "../evidence";
 
 export const SOURCE_KINDS = ["mission_artifact", "outreach_message", "routine_output", "playbook_output", "proposal", "action_approval"] as const;
@@ -29,7 +30,7 @@ export const RULE_LABEL: Record<string, string> = {
   ai_inference_as_fact: "Verifier: inference stated as fact",
   ai_other: "Verifier note",
 };
-export const ruleLabel = (rule: string) => RULE_LABEL[rule] ?? rule.replace(/_/g, " ");
+export const ruleLabel = (rule: string) => RULE_LABEL[rule] ?? BUILTIN_RULES.find((r) => r.id === rule)?.name ?? (rule.startsWith("custom:") ? "Your custom rule" : rule.replace(/_/g, " "));
 
 /** sha256 hex of the exact checked body (Web Crypto works in browser, Node and Workers). */
 export async function bodyHash(body: string) {
