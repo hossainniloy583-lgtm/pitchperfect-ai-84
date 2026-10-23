@@ -222,6 +222,11 @@ export const artifactAction = createServerFn({ method: "POST" })
     }
     if (data.action === "reject") {
       await db.from("agent_artifacts").update({ status: "rejected" }).eq("id", art.id).eq("status", "pending");
+      // Learning: a rejection reason feeds the authoring agent's notebook.
+      if (data.note?.trim()) {
+        const { learnFromRejection } = await import("./agents/learning.server");
+        await learnFromRejection(userId, m.id, art.agent, data.note, art.id, m.prospect_id);
+      }
       return { ok: true };
     }
     if (data.action === "revise") {
