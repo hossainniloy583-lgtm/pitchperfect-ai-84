@@ -13,6 +13,7 @@ import { Switch } from "./ui/switch";
 import { AGENTS, useAgentIdentities } from "@/lib/agents/registry";
 import { ACTIONS, LEVELS, effectiveLevel, lockReason, type Level } from "@/lib/agents/guardrails";
 import { getTeamHQ, saveTeamRules, saveAgentNote, deleteAgentNote, decideAgentAction } from "@/lib/team.functions";
+import { getPlaybooks } from "@/lib/playbooks.functions";
 import { createMission, getMission, controlMission, sendMissionMessage, artifactAction, tickMission } from "@/lib/agents.functions";
 import { AgentStudio } from "./agent-studio";
 import { CustomAgentsPanel } from "./custom-agents-panel";
@@ -98,8 +99,9 @@ function LeadChat({data}:{data:HQ}) {
 }
 function Approvals({data}:{data:HQ}) {
   const action=useServerFn(artifactAction),decide=useServerFn(decideAgentAction),control=useServerFn(controlMission),qc=useQueryClient();
-  const [editing,setEditing]=useState<string>(),[body,setBody]=useState("");
-  async function run(fn:()=>Promise<unknown>){try{await fn();await qc.invalidateQueries({queryKey:["team-hq"]});setEditing(undefined);}catch(e){toast.error((e as Error).message);}}
+  const [editing,setEditing]=useState<string>(),[body,setBody]=useState(""),[rejecting,setRejecting]=useState<string>(),[reason,setReason]=useState("");
+  async function run(fn:()=>Promise<unknown>){try{await fn();await qc.invalidateQueries({queryKey:["team-hq"]});setEditing(undefined);setRejecting(undefined);setReason("");}catch(e){toast.error((e as Error).message);}}
+  const rejectBox=(id:string,fn:(reason:string)=>Promise<unknown>)=>rejecting===id?<div className="mt-2 space-y-2"><Input aria-label="Rejection reason (optional)" placeholder="Why? (optional — the agent learns from this)" maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/><div className="flex gap-1"><Button size="sm" variant="destructive" onClick={()=>run(()=>fn(reason))}>Confirm reject</Button><Button size="sm" variant="ghost" onClick={()=>{setRejecting(undefined);setReason("");}}>Cancel</Button></div></div>:null;
   const plans=data.missions.filter(m=>m.status==="awaiting_plan");
   return <section className="surface p-5"><h2 className="font-semibold">Waiting on you <span className="text-muted-foreground">{data.artifacts.length+data.approvals.length+plans.length}</span></h2><div className="mt-4 max-h-[520px] space-y-4 overflow-y-auto">{!data.artifacts.length&&!data.approvals.length&&!plans.length&&<p className="text-sm text-muted-foreground">No decisions waiting.</p>}
     {plans.map(m=><div key={m.id} className="border-b border-border pb-3"><p className="text-sm font-medium">{m.title}</p><p className="text-xs text-warning">Plan approval</p><div className="mt-2 flex gap-2"><Button size="sm" disabled={data.settings.paused} onClick={()=>run(()=>control({data:{id:m.id,action:"start"}}))}>Approve</Button><Button size="sm" variant="outline" onClick={()=>run(()=>control({data:{id:m.id,action:"stop"}}))}>Reject</Button></div></div>)}
