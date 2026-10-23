@@ -13,7 +13,7 @@ function friendly(err: unknown): never {
 async function ownMission(supabase: any, userId: string, id: string) {
   const { data } = await supabase.from("agent_missions").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
   if (!data) throw new Error("Mission not found.");
-  return data as { id: string; prospect_id: string; status: string; kind: string; goal: string; title: string; plan: { steps?: { agent: string; instruction: string }[]; billable?: string[]; agents?: string[] }; created_at: string };
+  return data as { id: string; prospect_id: string | null; status: string; kind: string; goal: string; title: string; plan: { steps?: { agent: string; instruction: string }[]; billable?: string[]; agents?: string[] }; created_at: string };
 }
 
 export const listMissions = createServerFn({ method: "POST" })
@@ -38,15 +38,17 @@ export const listMissions = createServerFn({ method: "POST" })
 
 export const createMission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { prospectId: string; goal: string; kind: "mission" | "chat" }) =>
-    z.object({ prospectId: uuid, goal: z.string().trim().min(2).max(1500), kind: z.enum(["mission", "chat"]) }).parse(d),
+  .inputValidator((d: { prospectId: string | null; goal: string; kind: "mission" | "chat" }) =>
+    z.object({ prospectId: uuid.nullable(), goal: z.string().trim().min(2).max(1500), kind: z.enum(["mission", "chat"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, data.kind === "chat" ? "agent_chat" : "agent_mission");
-    const { data: p } = await supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", userId).maybeSingle();
-    if (!p) throw new Error("Prospect not found.");
+    if (data.prospectId) {
+      const { data: p } = await supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", userId).maybeSingle();
+      if (!p) throw new Error("Prospect not found.");
+    }
     if (data.kind === "mission") {
       const { getEntitlement } = await import("./entitlements.server");
       const { hasFeature } = await import("./plans");
@@ -165,7 +167,7 @@ export const controlMission = createServerFn({ method: "POST" })
         if (m.status === "running") { await setStatus("paused"); await log("Paused. Finished work is kept; queued steps wait until you resume. You can change instructions now."); }
         break;
       case "resume":
-        if (m.status === "paused" || m.status === "needs_input") { await setStatus("running"); await log("Resuming the mission."); }
+        if (["paused", "needs_input", "budget_reached"].includes(m.status)) { await setStatus("running"); await log("Resuming the mission."); }
         break;
       case "stop":
         await db.from("agent_tasks").update({ status: "cancelled" }).eq("mission_id", m.id).in("status", ["queued", "waiting"]);
@@ -227,9 +229,16 @@ export const artifactAction = createServerFn({ method: "POST" })
       await lead(`Sending "${art.title}" back to the team for a revision.`);
       return { ok: true };
     }
+    if (!m.prospect_id && ["mark_sent","reveal"].includes(data.action)) throw new Error("Open a prospect mission for this action.");
+    if (["approve","mark_sent","reveal"].includes(data.action)) {
+      if (!isApprovalCurrent(art.approval_version,data.version)) throw new Error("Review the latest output version first.");
+      const { prospectOptedOut }=await import("./agents/guardrails.server");
+      if (["outreach","follow_up"].includes(art.kind) && await prospectOptedOut(userId,m.prospect_id)) throw new Error("This prospect is opted out or do-not-contact.");
+    }
     if (data.action === "mark_sent") {
       const { canApprove: gateSend } = await import("./agents/policy");
       if (!gateSend(art.verdict).allowed) throw new Error(gateSend(art.verdict).rule);
+      if (!m.prospect_id) throw new Error("Prospect required.");
       await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: m.prospect_id, kind: "sent", channel: d.channel ?? "email", detail: `Sent: ${art.title}` });
       const { data: p } = await supabase.from("prospects").select("status").eq("id", m.prospect_id).maybeSingle();
       if (p && ["New", "Reviewed", "Ready to Contact"].includes(p.status)) await supabase.from("prospects").update({ status: "Contacted" }).eq("id", m.prospect_id);
@@ -237,7 +246,7 @@ export const artifactAction = createServerFn({ method: "POST" })
       return { ok: true };
     }
     if (data.action === "reveal") {
-      if (art.kind !== "contact") throw new Error("Only contacts can be revealed.");
+      if (art.kind !== "contact" || !m.prospect_id) throw new Error("Only prospect contacts can be revealed.");
       const { chargeOnce, UsageError } = await import("./usage.server");
       try {
       return await chargeOnce(userId, "lead_reveal", `agent_reveal:${art.id}`, art.id, async () => {
@@ -269,6 +278,7 @@ export const artifactAction = createServerFn({ method: "POST" })
     if (!isApprovalCurrent(art.approval_version, data.version)) throw new Error("This draft changed since you opened it. Review the latest version, then approve.");
     const { data: claimed } = await db.from("agent_artifacts").update({ status: "approved" }).eq("id", art.id).eq("status", "pending").eq("approval_version", art.approval_version).select("id");
     if (!claimed?.length) return { ok: true };
+    if (!m.prospect_id) return { ok: true };
     const body = art.body.slice(0, 3900);
     if (art.kind === "outreach" || art.kind === "follow_up") {
       const { getEntitlement } = await import("./entitlements.server");

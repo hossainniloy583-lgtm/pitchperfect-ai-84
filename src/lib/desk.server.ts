@@ -31,6 +31,7 @@ export async function runMonitor(monitorId: string, nowIso = new Date().toISOStr
   const { data: m } = await db.from("signal_monitors").select("*").eq("id", monitorId).maybeSingle();
   if (!m || m.status !== "active") return { monitor_id: monitorId, outcome: "cancelled", signals: 0 };
   const s = await loadSettings(m.user_id);
+  if (s.agents_paused) return {monitor_id:m.id,outcome:"paused",signals:0};
   const today = localDate(nowIso, s.timezone);
   const nextDay = new Date(Date.parse(nowIso) + 86_400_000).toISOString();
   const decision = budgetDecision({ paused: s.paused, daily: s.daily_check_budget, monthly: s.monthly_check_budget, ...(await usage(m.user_id, today)) });
