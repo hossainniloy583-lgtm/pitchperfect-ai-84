@@ -120,9 +120,3 @@ export const PLAYBOOK_TEMPLATES: { name: string; description: string; steps: Pla
     ],
   },
 ];
-// Fix template 1: add strategist step properly (kept simple above to avoid empty steps).
-PLAYBOOK_TEMPLATES[0]!.steps.push({ agent_id: "strategist", instruction: "Assess fit for social-media services and recommend an offer from my confirmed services." });
-PLAYBOOK_TEMPLATES[0]!.steps.push({ agent_id: "writer", instruction: "Draft a personalized social-media pitch email tied to the evidence. Never send it." });
-
-export { CLONABLE_BASES };
-export type { CustomAgentLike };
