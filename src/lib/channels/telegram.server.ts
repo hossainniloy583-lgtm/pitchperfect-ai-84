@@ -7,7 +7,6 @@ import { localDate } from "../desk";
 import { agentSettings } from "../agents/guardrails.server";
 import { enforceRateLimit } from "../rate-limit.server";
 async function db(){return (await import("@/integrations/supabase/client.server")).supabaseAdmin;}
-type DB=Awaited<ReturnType<typeof db>>;
 type Link={id:string;user_id:string;external_chat_id:string;mission_id:string|null};
 const chat=z.object({id:z.number().int().safe(),type:z.string().max(30),username:z.string().max(64).optional()});
 export const updateSchema=z.object({update_id:z.number().int().nonnegative().safe(),message:z.object({chat,text:z.string().max(2000).optional()}).optional(),callback_query:z.object({id:z.string().max(128),data:z.string().max(64).optional(),from:z.object({id:z.number().int().safe()}),message:z.object({chat}).optional()}).optional()});
@@ -105,6 +104,23 @@ export async function deliverTelegramNotifications() {
     if(settings.paused||quietNow(new Date(),settings.timezone,link.quiet_hours as {start:string;end:string}))continue;
     if(row.kind==="daily_brief") {const {data:b}=await sb.from("daily_briefs").select("items").eq("user_id",row.user_id).eq("brief_date",localDate(new Date().toISOString(),settings.timezone)).maybeSingle();if(!(b?.items as {manager?:boolean}|null)?.manager)continue;}
     const {data:claimed}=await sb.from("channel_notifications").update({claim_until:new Date(Date.now()+60000).toISOString()}).eq("id",row.id).is("delivered_at",null).or(`claim_until.is.null,claim_until.lt.${new Date().toISOString()}`).select("id");if(!claimed?.length)continue;
-    try {await sendTelegram(link.external_chat_id,notificationText(row.kind));await sb.from("channel_notifications").update({delivered_at:new Date().toISOString()}).eq("id",row.id);delivered++;}catch{ /* Retry later without logging bodies or credentials. */ }
+    try {
+      let business="",destination=`${APP_URL}/team`;
+      if(row.target_id){
+        let missionId:string|null=null;
+        if(row.kind==="mission_finished"||row.kind==="budget_reached")missionId=row.target_id;
+        else if(row.kind==="waiting"){
+          const [artifact,action,mission]=await Promise.all([sb.from("agent_artifacts").select("mission_id").eq("id",row.target_id).eq("user_id",row.user_id).maybeSingle(),sb.from("agent_action_approvals").select("mission_id").eq("id",row.target_id).eq("user_id",row.user_id).maybeSingle(),sb.from("agent_missions").select("id").eq("id",row.target_id).eq("user_id",row.user_id).maybeSingle()]);
+          missionId=artifact.data?.mission_id??action.data?.mission_id??mission.data?.id??null;
+        }
+        if(missionId){
+          const {data:m}=await sb.from("agent_missions").select("prospect_id").eq("id",missionId).eq("user_id",row.user_id).maybeSingle();
+          destination=`${APP_URL}/team?mission=${missionId}`;
+          if(m?.prospect_id){const {data:p}=await sb.from("prospects").select("business_name").eq("id",m.prospect_id).eq("user_id",row.user_id).maybeSingle();business=p?.business_name??"";destination=`${APP_URL}/prospects/${m.prospect_id}/agents/${missionId}`;}
+        }
+      }
+      await sendTelegram(link.external_chat_id,notificationText(row.kind,business),{inline_keyboard:[[{text:"Open in Rover",url:destination}]]});
+      await sb.from("channel_notifications").update({delivered_at:new Date().toISOString()}).eq("id",row.id);delivered++;
+    }catch{ /* Retry later without logging bodies or credentials. */ }
   }return {delivered};
 }
