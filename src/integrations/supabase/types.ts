@@ -184,6 +184,36 @@ export type Database = {
           },
         ]
       }
+      agent_draft_edits: {
+        Row: {
+          after_body: string
+          agent_id: string
+          artifact_id: string | null
+          before_body: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          after_body: string
+          agent_id: string
+          artifact_id?: string | null
+          before_body: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          after_body?: string
+          agent_id?: string
+          artifact_id?: string | null
+          before_body?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       agent_events: {
         Row: {
           chain_depth: number
@@ -315,6 +345,7 @@ export type Database = {
           id: string
           kind: string
           plan: Json
+          playbook_id: string | null
           prospect_id: string | null
           routine_id: string | null
           status: string
@@ -333,6 +364,7 @@ export type Database = {
           id?: string
           kind?: string
           plan?: Json
+          playbook_id?: string | null
           prospect_id?: string | null
           routine_id?: string | null
           status?: string
@@ -351,6 +383,7 @@ export type Database = {
           id?: string
           kind?: string
           plan?: Json
+          playbook_id?: string | null
           prospect_id?: string | null
           routine_id?: string | null
           status?: string
@@ -383,6 +416,8 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          learned_from_id: string | null
+          learned_from_kind: string | null
           pinned: boolean
           source: string
           updated_at: string
@@ -393,6 +428,8 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          learned_from_id?: string | null
+          learned_from_kind?: string | null
           pinned?: boolean
           source?: string
           updated_at?: string
@@ -403,10 +440,60 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          learned_from_id?: string | null
+          learned_from_kind?: string | null
           pinned?: boolean
           source?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      agent_playbooks: {
+        Row: {
+          applies_to: Json
+          archived: boolean
+          created_at: string
+          description: string
+          id: string
+          last_used_at: string | null
+          name: string
+          source_mission_id: string | null
+          steps: Json
+          updated_at: string
+          used_count: number
+          user_id: string
+          version: number
+        }
+        Insert: {
+          applies_to?: Json
+          archived?: boolean
+          created_at?: string
+          description?: string
+          id?: string
+          last_used_at?: string | null
+          name: string
+          source_mission_id?: string | null
+          steps?: Json
+          updated_at?: string
+          used_count?: number
+          user_id: string
+          version?: number
+        }
+        Update: {
+          applies_to?: Json
+          archived?: boolean
+          created_at?: string
+          description?: string
+          id?: string
+          last_used_at?: string | null
+          name?: string
+          source_mission_id?: string | null
+          steps?: Json
+          updated_at?: string
+          used_count?: number
+          user_id?: string
+          version?: number
         }
         Relationships: []
       }
@@ -423,6 +510,7 @@ export type Database = {
           max_runs_per_day: number
           name: string
           next_run_at: string | null
+          playbook_id: string | null
           schedule: Json
           scope: Json
           status: string
@@ -442,6 +530,7 @@ export type Database = {
           max_runs_per_day?: number
           name: string
           next_run_at?: string | null
+          playbook_id?: string | null
           schedule?: Json
           scope?: Json
           status?: string
@@ -461,6 +550,7 @@ export type Database = {
           max_runs_per_day?: number
           name?: string
           next_run_at?: string | null
+          playbook_id?: string | null
           schedule?: Json
           scope?: Json
           status?: string
@@ -1013,6 +1103,51 @@ export type Database = {
           },
         ]
       }
+      custom_agents: {
+        Row: {
+          avatar_path: string | null
+          base_agent: string
+          color: string
+          created_at: string
+          enabled: boolean
+          id: string
+          job: string
+          name: string
+          role: string
+          slug: string
+          tools: Json
+          user_id: string
+        }
+        Insert: {
+          avatar_path?: string | null
+          base_agent: string
+          color: string
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          job?: string
+          name: string
+          role: string
+          slug: string
+          tools?: Json
+          user_id: string
+        }
+        Update: {
+          avatar_path?: string | null
+          base_agent?: string
+          color?: string
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          job?: string
+          name?: string
+          role?: string
+          slug?: string
+          tools?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_briefs: {
         Row: {
           brief_date: string
@@ -1129,6 +1264,7 @@ export type Database = {
           brief_time: string
           daily_ai_cap: number | null
           daily_check_budget: number
+          learning_off: Json
           monthly_ai_cap: number | null
           monthly_check_budget: number
           paused: boolean
@@ -1145,6 +1281,7 @@ export type Database = {
           brief_time?: string
           daily_ai_cap?: number | null
           daily_check_budget?: number
+          learning_off?: Json
           monthly_ai_cap?: number | null
           monthly_check_budget?: number
           paused?: boolean
@@ -1161,6 +1298,7 @@ export type Database = {
           brief_time?: string
           daily_ai_cap?: number | null
           daily_check_budget?: number
+          learning_off?: Json
           monthly_ai_cap?: number | null
           monthly_check_budget?: number
           paused?: boolean
@@ -1712,6 +1850,50 @@ export type Database = {
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      playbook_versions: {
+        Row: {
+          applies_to: Json
+          created_at: string
+          description: string
+          id: string
+          name: string
+          playbook_id: string
+          steps: Json
+          user_id: string
+          version: number
+        }
+        Insert: {
+          applies_to: Json
+          created_at?: string
+          description: string
+          id?: string
+          name: string
+          playbook_id: string
+          steps: Json
+          user_id: string
+          version: number
+        }
+        Update: {
+          applies_to?: Json
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          playbook_id?: string
+          steps?: Json
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "playbook_versions_playbook_id_fkey"
+            columns: ["playbook_id"]
+            isOneToOne: false
+            referencedRelation: "agent_playbooks"
             referencedColumns: ["id"]
           },
         ]
