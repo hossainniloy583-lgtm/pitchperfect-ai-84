@@ -18,7 +18,7 @@ export function canSummarizeOutcomes(closedOrReplies: number): boolean {
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE = /(?:\+?\d[\d\s().-]{6,}\d)/g;
-const NAMED_CONTACT = /\b(?:contact|owner|manager|person|decision[- ]?maker|name)\s*[:\-–]\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}/gi;
+const NAMED_CONTACT = /\b(?:[Cc]ontact|[Oo]wner|[Mm]anager|[Pp]erson|[Dd]ecision[- ]?maker|[Nn]ame)\s*[:\-–]\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}/g;
 const HONORIFIC = /\b(?:Mr|Ms|Mrs|Dr)\.\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?/g;
 
 /** Strip personal data (emails, phones, named people) from learned-note text. */

@@ -25,7 +25,7 @@ export function impliedKinds(instruction: string): string[] {
   if (/proposal/.test(t)) kinds.add("proposal");
   if (/account brief|call prep|discovery call|meeting prep|agenda/.test(t)) kinds.add("account_brief");
   if (/handoff/.test(t)) kinds.add("handoff");
-  if (/contact|decision[- ]?maker/.test(t)) kinds.add("contact");
+  if (/decision[- ]?maker|(?:find|verify|identify).{0,24}contact|contact (?:info|details)/.test(t)) kinds.add("contact");
   if (/research|analy[sz]e|signal/.test(t)) kinds.add("research");
   if (/opportunit|qualif|fit/.test(t)) kinds.add("opportunity");
   return [...kinds];
