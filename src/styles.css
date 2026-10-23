@@ -461,6 +461,32 @@ html.lenis-on body { overscroll-behavior: none; }
 }
 
 /* Dashboard-only analytics layout; shell and other pages remain unchanged. */
+.pipeline-view, .pipeline-panel, .pipeline-dialog {
+  --pipeline-overdue: #FCEDEA;
+  --pipeline-column: #EFF1F5;
+  --pipeline-dashed: #D3D9E4;
+  --pipeline-won-zone: #EEF8F2;
+  --pipeline-lost-zone: #FDF1EE;
+  --pipeline-cold-ink: #A2550B;
+  --pipeline-tick: #B4BDCF;
+  --pipeline-success-soft: #E8F5EE;
+  --pipeline-hover-border: #CDD4E2;
+  --pipeline-cold-border: #F0DCC0;
+  --pipeline-cold: #FFFCF7;
+  --pipeline-track: #F0F2F5;
+  --pipeline-step-border: #E3E7EF;
+  --pipeline-step-done: #7E9BD6;
+  --pipeline-draft-border: #DCE6FB;
+  --pipeline-draft: #F2F6FF;
+  --pipeline-lost-border: #F1C9C1;
+  --pipeline-won-border: #BFE3CF;
+}
+@media (max-width: 559px) {
+  .pipeline-today-row { grid-template-columns: 22px minmax(0,1fr) auto; gap: 8px; }
+  .pipeline-today-row > :nth-child(3) { grid-column: 2; grid-row: 2; }
+  .pipeline-today-row > :nth-child(4) { grid-column: 3; grid-row: 1 / span 2; }
+  .pipeline-closed-row { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+}
 .app-theme:has(.dashboard-view) .app-main { background: var(--dash-ground, #F7F8FA); }
 .dashboard-view { --dash-ground: #F7F8FA; --border: #ECEEF2; --dash-track: #F0F2F5; container: dashboard / inline-size; max-width: 1240px; margin-inline: auto; overflow-wrap: normal; }
 .dash-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 24px 20px; }

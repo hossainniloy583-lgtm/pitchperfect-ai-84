@@ -13,11 +13,21 @@ import {
   winRate,
   completeNextStepRules,
   nurtureNext,
+  stageChangePatch,
 } from "../pipeline";
 
 const NOW = new Date("2026-10-22T12:00:00Z").getTime(); // Thursday
 const iso = (daysAgo: number) => new Date(NOW - daysAgo * 86_400_000).toISOString();
 const inDays = (n: number) => new Date(NOW + n * 86_400_000).toISOString();
+
+describe("server-owned follow-up reset", () => {
+  it("resets progression to zero when the status changes", () => {
+    expect(stageChangePatch("Contacted", "Replied", NOW)).toEqual({ follow_up_step: 0, stage_changed_at: new Date(NOW).toISOString() });
+  });
+  it("preserves progression when the status does not change", () => {
+    expect(stageChangePatch("Contacted", "Contacted", NOW)).toEqual({});
+  });
+});
 
 describe("phase grouping", () => {
   it("maps every open status into exactly one phase", () => {

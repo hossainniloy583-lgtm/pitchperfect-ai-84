@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getEntitlement } from "@/lib/entitlements.server";
 import { hasFeature } from "@/lib/plans";
+import { stageChangePatch } from "@/lib/pipeline";
 
 export const listProspects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -145,15 +146,17 @@ export const updateProspect = createServerFn({ method: "POST" })
       "outcome",
       "outcome_reason",
     ];
-    const patch: Record<string, string | null> = {};
+    const patch: Record<string, string | number | null> = {};
     for (const [k, v] of Object.entries(data.patch)) if (allowed.includes(k)) patch[k] = typeof v === "string" ? v.slice(0, 2000) : v;
-    if ("outcome" in patch && patch["outcome"] && !["won", "lost", "no_decision"].includes(patch["outcome"])) throw new Error("Unknown outcome.");
-    if (patch["next_action_due"] && Number.isNaN(Date.parse(patch["next_action_due"]))) throw new Error("Invalid due date.");
+    if (typeof patch["outcome"] === "string" && patch["outcome"] && !["won", "lost", "no_decision"].includes(patch["outcome"])) throw new Error("Unknown outcome.");
+    if (typeof patch["next_action_due"] === "string" && patch["next_action_due"] && Number.isNaN(Date.parse(patch["next_action_due"]))) throw new Error("Invalid due date.");
     const previous = typeof patch["status"] === "string"
       ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).maybeSingle()
       : null;
 
-    if (typeof patch["status"] === "string" && previous?.data?.status !== patch["status"]) patch["stage_changed_at"] = new Date().toISOString();
+    if (typeof patch["status"] === "string" && previous?.data) {
+      Object.assign(patch, stageChangePatch(previous.data.status, patch["status"]));
+    }
     const { error } = await context.supabase
       .from("prospects")
       .update(patch as never)
