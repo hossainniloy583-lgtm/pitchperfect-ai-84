@@ -38,8 +38,8 @@ export const listMissions = createServerFn({ method: "POST" })
 
 export const createMission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { prospectId: string | null; goal: string; kind: "mission" | "chat" }) =>
-    z.object({ prospectId: uuid.nullable(), goal: z.string().trim().min(2).max(1500), kind: z.enum(["mission", "chat"]) }).parse(d),
+  .inputValidator((d: { prospectId: string | null; goal: string; kind: "mission" | "chat"; playbookId?: string }) =>
+    z.object({ prospectId: uuid.nullable(), goal: z.string().trim().min(2).max(1500), kind: z.enum(["mission", "chat"]), playbookId: uuid.optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
