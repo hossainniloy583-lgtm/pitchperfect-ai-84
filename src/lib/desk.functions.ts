@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { alertState, buildQueue, localDate, safeTimeZone, type QueueItem } from "./desk";
+import { alertState, buildQueue, localDate, safeTimeZone, optedOut as isOptedOut, type QueueItem } from "./desk";
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -35,8 +35,7 @@ export const getDesk = createServerFn({ method: "POST" })
       sb.from("signal_monitors").select("prospect_id,status,last_run_at,next_run_at").eq("user_id", userId).limit(1000),
     ]);
     const prospects = p.data ?? [];
-    const dnc = (f.data ?? []).map((x) => `${x.label} ${x.value}`.toLowerCase());
-    const optedOut = new Set(prospects.filter((x) => x.outcome === "opted_out" || dnc.some((t) => t.includes(x.business_name.toLowerCase()) || (domainOf(x.website) && t.includes(domainOf(x.website))))).map((x) => x.id));
+    const optedOut = new Set(prospects.filter(x=>isOptedOut(x,f.data??[])).map(x=>x.id));
     const now = new Date().toISOString();
     const queue = buildQueue({ prospects, activities: a.data ?? [], missions: m.data ?? [], deals: d.data ?? [], analyses: an.data ?? [], signals: (s.data ?? []) as never, optedOut }, now);
 
