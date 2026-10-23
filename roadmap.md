@@ -1,10 +1,12 @@
 # Roadmap
 
 ## Rover Team HQ — Phase A
-- [ ] Add and enforce action guardrails, owner-only settings/approvals/notebooks, atomic budgets and global pause
-- [ ] Extend existing missions to account scope and preserve per-prospect workflows
-- [ ] Build Team HQ roster/chat/approvals/activity/usage, Rules and Manage agents notebooks
-- [ ] Run full tests, check automatic type/build results, verify authenticated desktop/mobile and ownership isolation
+- [x] Add enforced action guardrails, owner-only approvals/notebooks, atomic budgets and global pause
+- [x] Extend existing missions to account scope; preserve per-prospect workflows and approval-gated CRM writes
+- [x] Build Team HQ roster/chat/approvals/activity/usage, Rules and Manage agents notebooks
+- [x] Full suite 149 passed; authenticated 1280px/390px, saved pause/notebooks, real cited Lead replies, foreign notebook invisibility and denied direct writes verified
+- [ ] Full account-wide specialist/background execution and exact-output approval click-through — not yet exercised end-to-end
+- [ ] Account-wide automated prospect creation/update — intentionally not enabled; outputs remain internal pending human review
 
 ## Pipeline redesign completion
 - [x] Install supplied Board/List/Today layout, side panel and lost dialog without redesigning other pages

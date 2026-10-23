@@ -31,3 +31,7 @@
 
 - AppShell uses `.app-theme`; dashboard styles are container-scoped and aggregation helpers tested. Pipeline filters confer no permissions; Shared Workspace has separate org/space RLS, leaving legacy records private.
 - Org roles never reuse platform roles; authenticated RPCs guard membership and one-client guest access. Join tokens are hashed, email-bound, seven-day and atomically redeemed; URL fragments prevent referrer leakage.
+- Team HQ extends existing missions with nullable prospect scope; account context excludes client workspaces, and only explicit human prospect actions may persist CRM changes, avoiding cross-client context leakage.
+- Agent guardrails are enforced before planner/chat/summary/tool/output actions; atomic step reservations enforce plan-capped budgets, settings fail closed, and global pause gates both mission ticks and signal monitors.
+- Agent action approval binds the exact staged output body; pending_output is server-owned and reused after approval without another model rewrite, preserving the reviewed version.
+- Agent notebooks are owner-readable and server-written, with database-enforced caps and fenced untrusted prompt context; detailed guard decisions use guard_decision while legacy trace enums remain compatible.
