@@ -952,7 +952,7 @@ function DetailSheet({
     <Sheet open={!!row} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
         side="right"
-        className="app-theme pipeline-panel flex w-full flex-col gap-[22px] overflow-y-auto p-6 text-foreground min-[900px]:max-w-[440px] max-[899px]:max-w-none"
+        className="app-theme pipeline-panel flex w-full flex-col gap-[22px] overflow-y-auto p-6 text-foreground sm:max-w-[440px] max-[899px]:max-w-none"
       >
         {row && (
           <>
