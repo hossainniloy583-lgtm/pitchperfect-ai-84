@@ -81,8 +81,9 @@ export const PLAYBOOK_TEMPLATES: { name: string; description: string; steps: Pla
     steps: [
       { agent_id: "scout", instruction: "Find the owner or marketing decision-maker and verify available contact information with sources." },
       { agent_id: "researcher", instruction: "Research the restaurant's current social media and website presence. Separate observed, inferred and unknown findings with evidence links." },
-      { agent_id: "strategist, ", instruction: "" },
-    ].filter((s) => s.instruction) as PlaybookStep[],
+      { agent_id: "strategist", instruction: "Assess fit for social-media services and recommend an offer from my confirmed services." },
+      { agent_id: "writer", instruction: "Draft a personalized social-media pitch email tied to the evidence. Never send it." },
+    ],
   },
   {
     name: "Branding proposal",
