@@ -26,14 +26,16 @@ export const listDocket = createServerFn({ method: "POST" })
     await Promise.race([Promise.allSettled(todo.slice(0, 6).map((f) => f())), new Promise((r) => setTimeout(r, 4000))]);
 
     const { data, error } = await supabase.from("verifications")
-      .select("id,source_kind,source_id,prospect_id,mission_id,kind,title,verdict,status,rounds,author_agent,checked_at,decided_at,prospects(business_name),verification_findings(severity,resolved)")
+      .select("id,source_kind,source_id,prospect_id,mission_id,kind,title,verdict,status,rounds,author_agent,checked_at,decided_at,verification_findings(severity,resolved)")
       .eq("user_id", userId).neq("status", "superseded").order("checked_at", { ascending: false }).limit(200);
-    if (error) throw new Error("Could not load the docket.");
+    if (error) { console.error("docket", error.message); throw new Error("Could not load the docket."); }
+    const pids = [...new Set((data ?? []).map((v) => v.prospect_id).filter(Boolean))] as string[];
+    const names = new Map((pids.length ? (await supabase.from("prospects").select("id,business_name").in("id", pids)).data ?? [] : []).map((p) => [p.id, p.business_name]));
     const today = new Date(); today.setUTCHours(0, 0, 0, 0);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows = (data ?? []).map((v: any) => {
       const open = (v.verification_findings ?? []).filter((f: { resolved: string }) => f.resolved === "open");
-      return { id: v.id as string, source_kind: v.source_kind as SourceKind, title: v.title as string, prospect: (v.prospects?.business_name ?? null) as string | null, prospect_id: v.prospect_id as string | null, mission_id: v.mission_id as string | null, verdict: v.verdict as CourtVerdict, status: v.status as string, rounds: v.rounds as number, author_agent: v.author_agent as string | null, checked_at: v.checked_at as string, criticals: open.filter((f: { severity: string }) => f.severity === "critical").length, warnings: open.filter((f: { severity: string }) => f.severity === "warning").length };
+      return { id: v.id as string, source_kind: v.source_kind as SourceKind, title: v.title as string, prospect: (names.get(v.prospect_id) ?? null) as string | null, prospect_id: v.prospect_id as string | null, mission_id: v.mission_id as string | null, verdict: v.verdict as CourtVerdict, status: v.status as string, rounds: v.rounds as number, author_agent: v.author_agent as string | null, checked_at: v.checked_at as string, criticals: open.filter((f: { severity: string }) => f.severity === "critical").length, warnings: open.filter((f: { severity: string }) => f.severity === "warning").length };
     });
     const checkedToday = rows.filter((r) => r.checked_at >= today.toISOString());
     return { rows, stats: { checkedToday: checkedToday.length, passedToday: checkedToday.filter((r) => r.verdict === "pass").length } };
