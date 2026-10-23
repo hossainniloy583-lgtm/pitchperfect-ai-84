@@ -225,6 +225,13 @@
       "when": 1792789792111,
       "tag": "0031_phase_c_playbooks_learning_custom_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792791565771,
+      "tag": "0032_telegram_channels",
+      "breakpoints": true
     }
   ]
 }

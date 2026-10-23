@@ -974,6 +974,166 @@ export type Database = {
           },
         ]
       }
+      channel_callbacks: {
+        Row: {
+          confirmed: boolean
+          consumed_at: string | null
+          expires_at: string
+          id: string
+          link_id: string
+          operation: string
+          signature: string
+          target_id: string | null
+          target_kind: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          confirmed?: boolean
+          consumed_at?: string | null
+          expires_at?: string
+          id: string
+          link_id: string
+          operation: string
+          signature: string
+          target_id?: string | null
+          target_kind: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          confirmed?: boolean
+          consumed_at?: string | null
+          expires_at?: string
+          id?: string
+          link_id?: string
+          operation?: string
+          signature?: string
+          target_id?: string | null
+          target_kind?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_callbacks_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "channel_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_link_codes: {
+        Row: {
+          code_hash: string
+          consumed_at: string | null
+          expires_at: string
+          user_id: string
+        }
+        Insert: {
+          code_hash: string
+          consumed_at?: string | null
+          expires_at?: string
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          consumed_at?: string | null
+          expires_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      channel_links: {
+        Row: {
+          channel: string
+          external_chat_id: string
+          id: string
+          last_seen_at: string | null
+          linked_at: string
+          mission_id: string | null
+          muted: boolean
+          notifications: Json
+          quiet_hours: Json
+          revoked_at: string | null
+          user_id: string
+          username: string | null
+        }
+        Insert: {
+          channel?: string
+          external_chat_id: string
+          id?: string
+          last_seen_at?: string | null
+          linked_at?: string
+          mission_id?: string | null
+          muted?: boolean
+          notifications?: Json
+          quiet_hours?: Json
+          revoked_at?: string | null
+          user_id: string
+          username?: string | null
+        }
+        Update: {
+          channel?: string
+          external_chat_id?: string
+          id?: string
+          last_seen_at?: string | null
+          linked_at?: string
+          mission_id?: string | null
+          muted?: boolean
+          notifications?: Json
+          quiet_hours?: Json
+          revoked_at?: string | null
+          user_id?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
+      channel_notifications: {
+        Row: {
+          claim_until: string | null
+          created_at: string
+          dedupe_key: string
+          delivered_at: string | null
+          id: string
+          kind: string
+          link_id: string
+          target_id: string | null
+          user_id: string
+        }
+        Insert: {
+          claim_until?: string | null
+          created_at?: string
+          dedupe_key: string
+          delivered_at?: string | null
+          id?: string
+          kind: string
+          link_id: string
+          target_id?: string | null
+          user_id: string
+        }
+        Update: {
+          claim_until?: string | null
+          created_at?: string
+          dedupe_key?: string
+          delivered_at?: string | null
+          id?: string
+          kind?: string
+          link_id?: string
+          target_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_notifications_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "channel_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_workspaces: {
         Row: {
           color: string
@@ -2629,6 +2789,36 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_unknown_chats: {
+        Row: {
+          chat_hash: string
+          created_at: string
+        }
+        Insert: {
+          chat_hash: string
+          created_at?: string
+        }
+        Update: {
+          chat_hash?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      telegram_updates: {
+        Row: {
+          received_at: string
+          update_id: number
+        }
+        Insert: {
+          received_at?: string
+          update_id: number
+        }
+        Update: {
+          received_at?: string
+          update_id?: number
+        }
+        Relationships: []
+      }
       usage_ledger: {
         Row: {
           billing_period: string
@@ -2822,6 +3012,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      redeem_telegram_link: {
+        Args: { _chat: string; _hash: string; _username: string }
+        Returns: string
       }
       reserve_agent_step: {
         Args: {
