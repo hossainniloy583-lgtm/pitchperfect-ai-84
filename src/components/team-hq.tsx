@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { Switch } from "./ui/switch";
 import { AGENTS, useAgentIdentities } from "@/lib/agents/registry";
 import { ACTIONS, LEVELS, effectiveLevel, lockReason, type Level } from "@/lib/agents/guardrails";
 import { getTeamHQ, saveTeamRules, saveAgentNote, deleteAgentNote, decideAgentAction } from "@/lib/team.functions";
-import { createMission, getMission, controlMission, sendMissionMessage, artifactAction } from "@/lib/agents.functions";
+import { createMission, getMission, controlMission, sendMissionMessage, artifactAction, tickMission } from "@/lib/agents.functions";
 import { AgentStudio } from "./agent-studio";
 import { cn } from "@/lib/utils";
 type HQ = Awaited<ReturnType<typeof getTeamHQ>>;
@@ -48,9 +48,18 @@ function Roster({data}:{data:HQ}) {
 function LeadChat({data}:{data:HQ}) {
   const accounts=data.missions.filter(m=>!m.prospect_id),[selected,setSelected]=useState<string>(),[text,setText]=useState(""),[busy,setBusy]=useState(false);
   const id=selected??accounts[0]?.id;
+  const tick=useServerFn(tickMission);
   const get=useServerFn(getMission),create=useServerFn(createMission),send=useServerFn(sendMissionMessage),control=useServerFn(controlMission);
   const {data:room}=useQuery({queryKey:["hq-mission",id],queryFn:()=>id?get({data:{id}}):null,enabled:!!id,refetchInterval:3000});
   const qc=useQueryClient(),resolve=useAgentIdentities();
+  useEffect(()=>{
+    if(!id||room?.mission.status!=="running"||data.settings.paused)return;
+    let live=true;
+    const advance=async()=>{try{await tick({data:{id}});if(live){await qc.invalidateQueries({queryKey:["hq-mission",id]});await qc.invalidateQueries({queryKey:["team-hq"]});}}catch{ /* server reports errors in the mission */ }};
+    void advance();
+    const timer=setInterval(()=>{void advance();},15000);
+    return ()=>{live=false;clearInterval(timer);};
+  },[id,room?.mission.status,data.settings.paused,qc,tick]);
   async function submit(){if(!text.trim()||busy)return;setBusy(true);try{
     if(id)await send({data:{id,text}});else{const r=await create({data:{prospectId:null,goal:text,kind:"mission"}});setSelected(r.id);}
     setText("");await qc.invalidateQueries({queryKey:["team-hq"]});await qc.invalidateQueries({queryKey:["hq-mission"]});
