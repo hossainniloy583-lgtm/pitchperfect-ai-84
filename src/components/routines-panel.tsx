@@ -15,7 +15,7 @@ import {AGENTS,useAgentIdentities} from "@/lib/agents/registry";
 import {localDate} from "@/lib/desk";
 type Data=Awaited<ReturnType<typeof getRoutines>>;
 type Routine=Data["routines"][number];
-type Form={id?:string;name:string;agent_id:string;instruction:string;trigger_kind:"schedule"|"event";schedule:Schedule;event_kind:EventKind;max_runs_per_day:number;status:"active"|"paused";scope:{workspace_id?:string|null;stages?:string[];min_score?:number}};
+type Form={id?:string;name:string;agent_id:string;instruction:string;trigger_kind:"schedule"|"event";schedule:Schedule;event_kind:EventKind;max_runs_per_day:number;status:"active"|"paused";scope:{workspace_id?:string|null;stages?:string[];min_score?:number|undefined}};
 const empty:Form={name:"",agent_id:"manager",instruction:"",trigger_kind:"schedule",schedule:{freq:"daily",time:"08:30",weekday:1},event_kind:"follow_up_due",max_runs_per_day:5,status:"paused",scope:{}};
 function formOf(r:Routine):Form{return {...r,id:r.id,trigger_kind:r.trigger_kind as Form["trigger_kind"],schedule:(r.trigger_kind==="schedule"?r.schedule:empty.schedule) as Schedule,event_kind:(r.event_kind??"follow_up_due") as EventKind,status:r.status==="active"?"active":"paused",scope:r.scope as Form["scope"]};}
 const selectClass="h-10 w-full rounded-md border border-border bg-card px-3 text-sm";

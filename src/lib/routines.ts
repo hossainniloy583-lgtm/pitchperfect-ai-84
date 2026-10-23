@@ -4,7 +4,7 @@ import { normalizeTier } from "./plans";
 import { normalizeDomain, normalizeName } from "./lead-quality";
 export const EVENT_KINDS = ["prospect_analyzed","stage_changed","follow_up_due","reply_logged","signal_detected","deal_going_cold","deal_lost","mission_blocked"] as const;
 export type EventKind = typeof EVENT_KINDS[number];
-export type Schedule = {freq:"daily"|"weekdays"|"weekly";time:string;weekday?:number};
+export type Schedule = {freq:"daily"|"weekdays"|"weekly";time:string;weekday?:number|undefined};
 export const ROUTINE_LIMITS = {Free:0,Starter:2,Pro:10,Agency:30};
 export const RECORD_CAP=25;
 export function routineLimit(plan:string){return ROUTINE_LIMITS[normalizeTier(plan)];}
@@ -21,7 +21,7 @@ export function failureState(current:number,failed:boolean,status:string){const 
 export function runGate(input:{paused:boolean;blocked?:boolean;status:string;usedToday:number;usedMonth:number;daily:number;monthly:number;runsToday:number;max:number}){if(input.paused||input.blocked)return "paused";if(input.status!=="active")return input.status;if(input.usedToday>=input.daily||input.usedMonth>=input.monthly)return "budget_reached";if(input.runsToday>=input.max)return "daily_limit";return "allowed";}
 export function safePayload(payload:Record<string,unknown>){const allowed=["analysis_id","activity_id","signal_id","mission_id","prospect_id","deal_id"];return Object.entries(payload).every(([k,v])=>allowed.includes(k)&&typeof v==="string"&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v));}
 export function autoPlan(actions:Action[],autonomy:Partial<Record<Action,Level>>){return actions.every(a=>["auto","auto_notify"].includes(effectiveLevel(a,autonomy)));}
-export function findDuplicate<T extends {website?:string|null;business_name:string;city?:string|null}>(rows:T[],candidate:T){const domain=normalizeDomain(candidate.website);return (domain?rows.find(p=>normalizeDomain(p.website)===domain):undefined)??rows.find(p=>normalizeName(p.business_name)===normalizeName(candidate.business_name)&&normalizeName(p.city)===normalizeName(candidate.city));}
+export function findDuplicate<T extends {website?:string|null;business_name:string;city?:string|null}>(rows:T[],candidate:{website?:string|null|undefined;business_name:string;city?:string|null|undefined}){const domain=normalizeDomain(candidate.website);return (domain?rows.find(p=>normalizeDomain(p.website)===domain):undefined)??rows.find(p=>normalizeName(p.business_name)===normalizeName(candidate.business_name)&&normalizeName(p.city)===normalizeName(candidate.city));}
 export function capRecords<T>(rows:T[],alreadyCreated:number){return rows.slice(0,Math.max(0,RECORD_CAP-alreadyCreated));}
 export const ROUTINE_TEMPLATES = [
  {name:"Morning follow-ups",agent_id:"manager",instruction:"Build today's due and overdue follow-ups from the supplied pipeline. Draft each follow-up inside Rover for human review. Never send. Cite each prospect record.",trigger_kind:"schedule",schedule:{freq:"daily",time:"08:30"}},
