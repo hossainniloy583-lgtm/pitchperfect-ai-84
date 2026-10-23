@@ -1,5 +1,10 @@
 # Roadmap
 
+## Pipeline redesign completion
+- [ ] Install supplied Board/List/Today layout, side panel and lost dialog without redesigning other pages
+- [ ] Reset follow-up progression server-side on status changes; add regression coverage
+- [ ] Run full tests, inspect automatic type/build results and verify signed-in desktop/mobile layouts
+
 ## Dashboard repair and restyle
 - [x] Fix layout, tooltip/heatmap rendering and modern dashboard-only styling
 - [x] Unify contact-date rules and category aggregation; add regression tests
