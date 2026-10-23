@@ -27,7 +27,7 @@ export async function startRoutine(r:Routine,key:string,prospectId:string|null=n
    const automatic=autoPlan(steps.flatMap(s=>routineActions(s.agent)),b.autonomy);
    const {data:m,error:me}=await sb.from("agent_missions").insert({user_id:r.user_id,prospect_id:prospectId,routine_id:r.id,chain_depth:depth,kind:"mission",goal:r.instruction,title:`Routine: ${r.name}`,status:"planning",plan:{steps,agents:["lead",...steps.map(s=>s.agent)]} as never}).select("id").single();if(me||!m)throw new Error("Could not create routine mission.");
    await sb.from("routine_runs").update({mission_id:m.id,status:automatic?"running":"waiting_approval"}).eq("id",run);
-   await enforceAction(r.user_id,m.id,agent,"research");
+   if(automatic)await enforceAction(r.user_id,m.id,agent,"research");
    const {error:te}=await sb.from("agent_tasks").insert(steps.map((s,i)=>({user_id:r.user_id,mission_id:m.id,agent:s.agent,instruction:s.instruction,position:i+1})));if(te)throw new Error("Could not create routine steps.");
    await sb.from("agent_messages").insert({user_id:r.user_id,mission_id:m.id,agent:"lead",content:automatic?`Routine: ${r.name}. Starting the bounded plan; all planned actions are automatic under your rules. Outputs stay inside Rover for review.`:`Routine: ${r.name}. The plan needs your approval before it starts.`,meta:{kind:"plan",routine_id:r.id}});
    await sb.from("agent_missions").update({status:automatic?"running":"awaiting_plan"}).eq("id",m.id);
