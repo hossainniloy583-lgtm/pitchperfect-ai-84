@@ -247,10 +247,11 @@ export const artifactAction = createServerFn({ method: "POST" })
     }
     if (data.action === "reveal") {
       if (art.kind !== "contact" || !m.prospect_id) throw new Error("Only prospect contacts can be revealed.");
+      const prospectId=m.prospect_id;
       const { chargeOnce, UsageError } = await import("./usage.server");
       try {
       return await chargeOnce(userId, "lead_reveal", `agent_reveal:${art.id}`, art.id, async () => {
-      const { data: p } = await supabase.from("prospects").select("business_name,website").eq("id", m.prospect_id).maybeSingle();
+      const { data: p } = await supabase.from("prospects").select("business_name,website").eq("id", prospectId).maybeSingle();
       const name = (d.contact?.["name"] ?? "").split(" ");
       const { webRevealLead } = await import("./leads.server");
       const found = await webRevealLead({ company_name: p?.business_name ?? null, company_website: p?.website ?? null, company_domain: null, first_name: name[0] ?? null, last_name: name.slice(1).join(" ") || null }).catch(() => null);

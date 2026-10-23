@@ -25,7 +25,7 @@ export async function enforceAction(userId: string, missionId: string, agent: st
     const {data}=await sb.from("agent_action_approvals").select("*").eq("user_id",userId).eq("mission_id",missionId).eq("task_id",opts.taskId).eq("action_type",action).eq("status","approved").eq("body",opts.body??"").order("version",{ascending:false}).limit(1).maybeSingle();
     if(data) approval={version:data.version,approvedVersion:data.version,exactBody:opts.body??"",approvedBody:data.body};
   }
-  const result=decideAction({action,autonomy:settings.autonomy,paused:settings.paused,optedOut:opts.optedOut,approval});
+  const result=decideAction({action,autonomy:settings.autonomy,paused:settings.paused,optedOut:opts.optedOut ?? false,...(approval ? {approval} : {})});
   if(result.decision!=="allowed") {
     await auditAction(userId,missionId,agent,action,result.decision,result.rule,opts.taskId);
     if(result.decision==="waiting_approval" && opts.taskId) {
