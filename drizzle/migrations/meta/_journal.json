@@ -169,6 +169,13 @@
       "when": 1792786211175,
       "tag": "0023_team_hq_guardrails",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1792786687322,
+      "tag": "0024_agent_guard_decisions",
+      "breakpoints": true
     }
   ]
 }

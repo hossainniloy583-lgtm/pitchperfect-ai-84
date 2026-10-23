@@ -515,6 +515,7 @@ export type Database = {
           decision: string
           duration_ms: number | null
           error_code: string | null
+          guard_decision: string | null
           id: string
           mission_id: string
           result: string
@@ -535,6 +536,7 @@ export type Database = {
           decision?: string
           duration_ms?: number | null
           error_code?: string | null
+          guard_decision?: string | null
           id?: string
           mission_id: string
           result: string
@@ -555,6 +557,7 @@ export type Database = {
           decision?: string
           duration_ms?: number | null
           error_code?: string | null
+          guard_decision?: string | null
           id?: string
           mission_id?: string
           result?: string
