@@ -19,7 +19,7 @@ export async function startRoutine(r:Routine,key:string,prospectId:string|null=n
  if(!(active??[]).slice(0,routineLimit(ent.plan)).some(x=>x.id===r.id))return {state:"plan_limit"};
  const {data:identity}=await sb.from("agent_identity_overrides").select("enabled").eq("user_id",r.user_id).eq("agent_id",r.agent_id).maybeSingle();if(identity?.enabled===false)return {state:"agent_disabled"};
  if(prospectId&&await prospectOptedOut(r.user_id,prospectId))return {state:"opted_out"};
- const {data:run,error}=await sb.rpc("claim_routine_run",{_routine:r.id,_key:key,_prospect:prospectId??"",_depth:depth,_day:b.today,_tz:b.timezone});
+ const {data:run,error}=await sb.rpc("claim_routine_run",{_routine:r.id,_key:key,_prospect:prospectId as unknown as string,_depth:depth,_day:b.today,_tz:b.timezone});
  if(error)throw new Error("Could not claim routine run.");if(!run)return {state:"duplicate_or_cooldown"};
  try{
    const agent=r.agent_id as AgentId;
