@@ -162,6 +162,34 @@
       "when": 1792647834013,
       "tag": "0022_prospect_follow_up_step",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1792786211175,
+      "tag": "0023_team_hq_guardrails",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1792786687322,
+      "tag": "0024_agent_guard_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792786821138,
+      "tag": "0025_agent_trace_explicit_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792787032242,
+      "tag": "0026_agent_pending_output",
+      "breakpoints": true
     }
   ]
 }

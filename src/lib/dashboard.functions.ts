@@ -83,7 +83,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
 
     // Rover Team work on missions for prospects in this range.
     const cohortIds = new Set(cur.cohort.map((p) => p.id));
-    const missionIds = (missionsRes.data ?? []).filter((m) => cohortIds.has(m.prospect_id)).map((m) => m.id);
+    const missionIds = (missionsRes.data ?? []).filter((m) => m.prospect_id != null && cohortIds.has(m.prospect_id)).map((m) => m.id);
     let teamWork = { agents: [] as { agent: string; name: string; tasks: number }[], checked: 0, sentBack: 0 };
     if (missionIds.length) {
       const [tasksRes, artsRes] = await Promise.all([

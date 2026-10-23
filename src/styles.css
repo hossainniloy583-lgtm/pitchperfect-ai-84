@@ -446,6 +446,15 @@ html.lenis-on body { overscroll-behavior: none; }
 .app-theme .app-aura, .app-theme .glow-frame::before { display: none; }
 .app-theme [class*="bg-gradient"], .app-theme .grid-bg { background-image: none; }
 .app-theme .text-shimmer { background: none; color: var(--primary); animation: none; }
+.team-hq .mini-rover { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; background: color-mix(in oklab, var(--rover-agent) 12%, var(--card)); color: var(--rover-agent); }
+.team-hq [data-agent="lead"] { --rover-agent: var(--agent-lead); }
+.team-hq [data-agent="scout"] { --rover-agent: var(--agent-scout); }
+.team-hq [data-agent="researcher"] { --rover-agent: var(--agent-researcher); }
+.team-hq [data-agent="strategist"] { --rover-agent: var(--agent-strategist); }
+.team-hq [data-agent="writer"] { --rover-agent: var(--agent-writer); }
+.team-hq [data-agent="manager"] { --rover-agent: var(--agent-manager); }
+.team-hq [data-agent="verifier"] { --rover-agent: var(--agent-verifier); }
+.team-paused { border-top: 3px solid var(--warning); padding-top: 16px; }
 .app-theme .app-main { overflow-wrap: anywhere; }
 .app-theme [role="tablist"] { max-width: 100%; overflow-x: auto; }
 .app-theme [role="tab"] { flex-shrink: 0; }

@@ -64,6 +64,15 @@ export type DeskInput = {
 const OUTREACH_KINDS = new Set<QueueKind>(["warm_reply", "due_follow_up", "top_opportunity", "new_signal", "aging_deal"]);
 const CLOSED = new Set(["Won", "Lost"]);
 
+/** Shared do-not-contact matching used by Work Desk and the agent guard. */
+export function optedOut(p: { business_name: string; website?: string | null; outcome?: string | null }, facts: { label: string; value: string }[]) {
+  const domain=(p.website??"").toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").split("/")[0]??"";
+  return p.outcome === "opted_out" || facts.some(f=>{
+    const text=`${f.label} ${f.value}`.toLowerCase();
+    return (!!p.business_name && text.includes(p.business_name.toLowerCase())) || (!!domain && text.includes(domain));
+  });
+}
+
 export function hasProvenance(i: QueueItem) {
   return !!i.source?.label && !!i.observed_at && !Number.isNaN(Date.parse(i.observed_at)) && !!i.value;
 }

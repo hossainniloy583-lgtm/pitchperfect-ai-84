@@ -74,6 +74,60 @@ export type Database = {
           },
         ]
       }
+      agent_action_approvals: {
+        Row: {
+          action_type: string
+          body: string
+          created_at: string
+          id: string
+          mission_id: string
+          status: string
+          task_id: string | null
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          action_type: string
+          body: string
+          created_at?: string
+          id?: string
+          mission_id: string
+          status?: string
+          task_id?: string | null
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          action_type?: string
+          body?: string
+          created_at?: string
+          id?: string
+          mission_id?: string
+          status?: string
+          task_id?: string | null
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_action_approvals_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_action_approvals_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "agent_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_artifacts: {
         Row: {
           agent: string
@@ -209,7 +263,7 @@ export type Database = {
           id: string
           kind: string
           plan: Json
-          prospect_id: string
+          prospect_id: string | null
           status: string
           summary: Json | null
           title: string
@@ -224,7 +278,7 @@ export type Database = {
           id?: string
           kind?: string
           plan?: Json
-          prospect_id: string
+          prospect_id?: string | null
           status?: string
           summary?: Json | null
           title?: string
@@ -239,7 +293,7 @@ export type Database = {
           id?: string
           kind?: string
           plan?: Json
-          prospect_id?: string
+          prospect_id?: string | null
           status?: string
           summary?: Json | null
           title?: string
@@ -256,6 +310,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      agent_notes: {
+        Row: {
+          agent_id: string
+          body: string
+          created_at: string
+          id: string
+          pinned: boolean
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          body: string
+          created_at?: string
+          id?: string
+          pinned?: boolean
+          source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          pinned?: boolean
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       agent_runner_config: {
         Row: {
@@ -322,6 +409,44 @@ export type Database = {
           },
         ]
       }
+      agent_step_reservations: {
+        Row: {
+          agent: string
+          created_at: string
+          day: string
+          id: string
+          mission_id: string
+          month: string
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          created_at?: string
+          day: string
+          id?: string
+          mission_id: string
+          month: string
+          user_id: string
+        }
+        Update: {
+          agent?: string
+          created_at?: string
+          day?: string
+          id?: string
+          mission_id?: string
+          month?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_step_reservations_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_tasks: {
         Row: {
           agent: string
@@ -334,6 +459,7 @@ export type Database = {
           instruction: string
           last_error_code: string | null
           mission_id: string
+          pending_output: Json | null
           position: number
           status: string
           updated_at: string
@@ -350,6 +476,7 @@ export type Database = {
           instruction: string
           last_error_code?: string | null
           mission_id: string
+          pending_output?: Json | null
           position?: number
           status?: string
           updated_at?: string
@@ -366,6 +493,7 @@ export type Database = {
           instruction?: string
           last_error_code?: string | null
           mission_id?: string
+          pending_output?: Json | null
           position?: number
           status?: string
           updated_at?: string
@@ -383,12 +511,14 @@ export type Database = {
       }
       agent_traces: {
         Row: {
+          action_type: string | null
           agent: string
           attempt: number
           created_at: string
           decision: string
           duration_ms: number | null
           error_code: string | null
+          guard_decision: string | null
           id: string
           mission_id: string
           result: string
@@ -402,12 +532,14 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          action_type?: string | null
           agent: string
           attempt?: number
           created_at?: string
           decision?: string
           duration_ms?: number | null
           error_code?: string | null
+          guard_decision?: string | null
           id?: string
           mission_id: string
           result: string
@@ -421,12 +553,14 @@ export type Database = {
           user_id: string
         }
         Update: {
+          action_type?: string | null
           agent?: string
           attempt?: number
           created_at?: string
           decision?: string
           duration_ms?: number | null
           error_code?: string | null
+          guard_decision?: string | null
           id?: string
           mission_id?: string
           result?: string
@@ -841,7 +975,11 @@ export type Database = {
       }
       desk_settings: {
         Row: {
+          agents_paused: boolean
+          autonomy: Json
+          daily_ai_cap: number | null
           daily_check_budget: number
+          monthly_ai_cap: number | null
           monthly_check_budget: number
           paused: boolean
           quiet_days: number
@@ -850,7 +988,11 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          agents_paused?: boolean
+          autonomy?: Json
+          daily_ai_cap?: number | null
           daily_check_budget?: number
+          monthly_ai_cap?: number | null
           monthly_check_budget?: number
           paused?: boolean
           quiet_days?: number
@@ -859,7 +1001,11 @@ export type Database = {
           user_id: string
         }
         Update: {
+          agents_paused?: boolean
+          autonomy?: Json
+          daily_ai_cap?: number | null
           daily_check_budget?: number
+          monthly_ai_cap?: number | null
           monthly_check_budget?: number
           paused?: boolean
           quiet_days?: number
@@ -2242,6 +2388,17 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      reserve_agent_step: {
+        Args: {
+          _agent: string
+          _daily: number
+          _day: string
+          _mission: string
+          _monthly: number
+          _user: string
+        }
+        Returns: string
       }
       reserve_usage: {
         Args: {

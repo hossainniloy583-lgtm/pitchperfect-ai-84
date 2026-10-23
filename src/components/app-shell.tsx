@@ -123,10 +123,10 @@ export function AppShell({
         action: {
           label: "Open",
           onClick: () =>
-            navigate({
+            m.prospect_id ? navigate({
               to: "/prospects/$id/agents/$missionId",
               params: { id: m.prospect_id, missionId: m.id },
-            }),
+            }) : navigate({to:"/team"}),
         },
       });
   }, [notices, navigate]);

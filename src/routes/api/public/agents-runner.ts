@@ -43,7 +43,7 @@ export const Route = createFileRoute("/api/public/agents-runner")({
             try {
               const r = await runTick(m.user_id, m.id);
               ticks++;
-              if (r.state === "running") still.push(m);
+              if (r.state === "running" || r.state === "retry") still.push(m);
               if (r.state === "completed") await db.from("agent_missions").update({ completion_unseen: true }).eq("id", m.id);
             } catch (err) {
               console.error("[agents-runner] tick failed", m.id, err);

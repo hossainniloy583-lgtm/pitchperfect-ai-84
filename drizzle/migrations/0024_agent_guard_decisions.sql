@@ -1,0 +1,2 @@
+ALTER TABLE public.agent_traces ADD COLUMN guard_decision text;
+COMMENT ON COLUMN public.agent_traces.guard_decision IS 'Detailed guardrail decision; legacy decision/result retain compatible allowed/blocked and ok/blocked values.';

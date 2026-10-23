@@ -1,0 +1,2 @@
+ALTER TABLE public.agent_tasks ADD COLUMN pending_output jsonb;
+COMMENT ON COLUMN public.agent_tasks.pending_output IS 'Server-owned staged agent result retained while exact-output approval waits; reused without regenerating the approved version.';
