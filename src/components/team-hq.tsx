@@ -14,7 +14,7 @@ import { AGENTS, useAgentIdentities } from "@/lib/agents/registry";
 import { ACTIONS, LEVELS, effectiveLevel, lockReason, type Level } from "@/lib/agents/guardrails";
 import { getTeamHQ, saveTeamRules, saveAgentNote, deleteAgentNote, decideAgentAction } from "@/lib/team.functions";
 import { createMission, getMission, controlMission, sendMissionMessage, artifactAction } from "@/lib/agents.functions";
-import { AgentStudio } from "@/routes/_authenticated/team";
+import { AgentStudio } from "./agent-studio";
 import { cn } from "@/lib/utils";
 type HQ = Awaited<ReturnType<typeof getTeamHQ>>;
 const descriptions: Record<string,string> = {research:"Read and analyze Rover records",web_search:"Research public web sources",site_check:"Check a company's website",draft_create:"Prepare a draft inside Rover",note_write:"Remember a preference in a notebook",stage_suggest:"Suggest a pipeline next step",stage_change:"Change a prospect's pipeline stage",task_create:"Create an internal reminder",contact_reveal:"Look up a contact; costs credits",send_message:"Send a message outside Rover",delete_data:"Delete stored records",spend_credits:"Use billable Rover credits",external_post:"Publish content outside Rover"};

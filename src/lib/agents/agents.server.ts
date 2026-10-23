@@ -411,7 +411,7 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
 }
 
 type MissionRow = { id: string; prospect_id: string | null; goal: string; verify_rounds: number };
-type TaskRow = { id: string; agent: string; instruction: string; attempts: number };
+type TaskRow = { id: string; agent: string; instruction: string; attempts: number; pending_output?: unknown };
 
 async function trace(row: { userId: string; missionId: string; taskId?: string; agent: string; tool: string; decision?: "allowed" | "blocked"; rule?: string; attempt?: number; started: number; result: string; error_code?: string | null; tokens?: { input: number; output: number } | null; sources?: number }) {
   const db = await admin();
@@ -438,7 +438,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
   try {
     // Budget: an agent may only make a bounded number of AI calls per mission.
     const { count: used } = await db.from("agent_traces").select("id", { count: "exact", head: true }).eq("mission_id", missionId).eq("agent", agent).eq("tool", "ai").in("result", ["ok", "failed", "timeout"]);
-    if ((used ?? 0) >= pol.aiBudget) throw new AgentError("budget", `${def.name} reached its limit of ${pol.aiBudget} AI steps for this mission.`);
+    if (!task.pending_output && (used ?? 0) >= pol.aiBudget) throw new AgentError("budget", `${def.name} reached its limit of ${pol.aiBudget} AI steps for this mission.`);
 
     const optedOut = await prospectOptedOut(userId, mission.prospect_id);
     if (optedOut && ["writer","manager"].includes(agent)) await enforceAction(userId,missionId,agent,"draft_create",{taskId:task.id,body:task.instruction,optedOut:true});
@@ -446,6 +446,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     const ctx = await buildContext(userId, mission.prospect_id, missionId);
     const thread = await recentThread(missionId);
     let extra = "";
+    if (!task.pending_output) {
     if (agent === "researcher" && ctx.prospect.website) {
       const d = checkTool(agent, "site_snapshot");
       const ts = Date.now();
@@ -469,13 +470,16 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     const useWeb = def.webSearch && web.allowed;
     if (useWeb) await enforceAction(userId,missionId,agent,"web_search",{taskId:task.id,body:task.instruction});
     await enforceAction(userId,missionId,agent,"research",{taskId:task.id,body:task.instruction,aiStep:true});
-    const notebook = await notebookContext(userId,agent);
     if (def.webSearch && !web.allowed) await tr("web_search", Date.now(), "blocked", { decision: "blocked", rule: web.rule });
 
     let tokens: { input: number; output: number } | null = null;
     const tAi = Date.now();
+    }
+    const notebook = await notebookContext(userId,agent);
+    const useWeb = !task.pending_output && def.webSearch && checkTool(agent,"web_search").allowed;
     let out: AgentOut;
-    try {
+    if(task.pending_output) out=task.pending_output as AgentOut;
+    else try {
       out = await aiJson<AgentOut>({
         instructions: `${SHARED_RULES}\n\n${ROLE_PROMPTS[agent]}`,
         input: `${ctx.text}${extra}\n${notebook}\n\n=== MISSION GOAL ===\n${clip(mission.goal, 1500)}\n\n=== TEAM THREAD (recent) ===\n${thread}\n\n=== YOUR TASK ===\n${clip(task.instruction, 1500)}`,
@@ -490,17 +494,21 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
       await tr("ai", tAi, code === "timeout" ? "timeout" : code === "rate_limit" ? "retry" : "failed", { error_code: code });
       throw err;
     }
-    await usage(userId, missionId, agent, "ai");
+    if(!task.pending_output) await usage(userId, missionId, agent, "ai");
     if (useWeb) await usage(userId, missionId, agent, "research");
 
+    if(!task.pending_output) {
+      const {error}=await db.from("agent_tasks").update({pending_output:out as never}).eq("id",task.id).eq("user_id",userId);
+      if(error) throw new AgentError("ai","Could not retain the step output.");
+    }
     let sourceIds: string[] = [];
-    if (out.sources?.length) {
+    if (!task.pending_output && out.sources?.length) {
       const { data: ins } = await db.from("agent_sources").insert(
         out.sources.slice(0, 20).map((s) => ({ user_id: userId, mission_id: missionId, agent, claim: clip(s.claim, 600), classification: s.classification, confidence: s.confidence, url: s.url && /^https?:\/\//.test(s.url) ? s.url.slice(0, 600) : null, snippet: s.snippet ? clip(s.snippet, 600) : null })),
       ).select("id");
       sourceIds = (ins ?? []).map((x) => x.id);
     }
-    const aiTrace = await tr("ai", tAi, "ok", { tokens: tokens as { input: number; output: number } | null, sources: sourceIds.length, rule: useWeb ? "web_search allowed" : `${agent}.tools` });
+    const aiTrace = await tr(task.pending_output ? "cached_output" : "ai", tAi, "ok", { tokens: tokens as { input: number; output: number } | null, sources: sourceIds.length, rule: useWeb ? "web_search allowed" : `${agent}.tools` });
 
     let blockedNote = "";
     const {data:currentMission}=await db.from("agent_missions").select("status").eq("id",missionId).maybeSingle();
@@ -543,7 +551,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
       }
     }
     await say(userId, missionId, agent, (out.say || "Done.") + blockedNote, { trace_id: aiTrace, task_id: task.id, source_count: sourceIds.length, ...(agent === "verifier" && out.verdict ? { verdict: out.verdict, ...claimMeta } : {}) });
-    await db.from("agent_tasks").update({ status: "completed", last_error_code: null }).eq("id", task.id);
+    await db.from("agent_tasks").update({ status: "completed", last_error_code: null, pending_output: null }).eq("id", task.id);
 
     if (agent === "verifier" && out.verdict) {
       await db.from("agent_artifacts").update({ verdict: out.verdict }).eq("mission_id", missionId).eq("status", "pending");
