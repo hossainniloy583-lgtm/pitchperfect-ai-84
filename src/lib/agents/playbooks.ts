@@ -26,7 +26,7 @@ export function impliedKinds(instruction: string): string[] {
   if (/account brief|call prep|discovery call|meeting prep|agenda/.test(t)) kinds.add("account_brief");
   if (/handoff/.test(t)) kinds.add("handoff");
   if (/contact|decision[- ]?maker/.test(t)) kinds.add("contact");
-  if (/research|analy[sz]e|evidence|signal/.test(t)) kinds.add("research");
+  if (/research|analy[sz]e|signal/.test(t)) kinds.add("research");
   if (/opportunit|qualif|fit/.test(t)) kinds.add("opportunity");
   return [...kinds];
 }
@@ -34,7 +34,8 @@ export function impliedKinds(instruction: string): string[] {
 /** Agents usable in playbook steps: built-in specialists plus the user's custom agents. */
 export type StepAgent = { id: string; artifacts: string[]; enabled: boolean };
 export function stepAgents(customs: CustomAgentLike[]): StepAgent[] {
-  const builtIns: StepAgent[] = SPECIALISTS.map((id) => ({ id, artifacts: AGENT_POLICY[id].artifacts, enabled: true }));
+  // The Verifier is appended automatically at run time; it is never a user step.
+  const builtIns: StepAgent[] = SPECIALISTS.filter((id) => id !== "verifier").map((id) => ({ id, artifacts: AGENT_POLICY[id].artifacts, enabled: true }));
   return [
     ...builtIns,
     ...customs.map((c) => ({ id: isCustomAgentId(c.slug) ? c.slug : `custom:${c.slug}`, artifacts: AGENT_POLICY[c.base_agent].artifacts, enabled: c.enabled })),

@@ -8,7 +8,7 @@ import { AGENT_POLICY } from "../policy";
 describe("custom agent limits", () => {
   it("enforces plan caps", () => {
     expect(CUSTOM_AGENT_LIMITS).toEqual({ Free: 0, Starter: 1, Pro: 5, Agency: 15 });
-    expect(customAgentLimit("pro")).toBe(5);
+    expect(customAgentLimit("Pro")).toBe(5);
   });
 });
 
