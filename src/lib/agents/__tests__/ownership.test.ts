@@ -3,8 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 // Optional live regression: the fixture is created and removed by the verification workflow.
 const session=process.env["LOVABLE_BROWSER_SUPABASE_SESSION_JSON"];
 it.skipIf(!session)("a real foreign notebook is invisible and browser writes are denied",async()=>{
-  const url=import.meta.env.VITE_SUPABASE_URL;
-  const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const url=import.meta.env["VITE_SUPABASE_URL"];
+  const key=import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
   if(!url||!key)throw new Error("Public test configuration is required.");
   if(!session) throw new Error("A signed-in test session is required.");
   const parsed=JSON.parse(session) as {access_token:string;refresh_token:string;user:{id:string}};
