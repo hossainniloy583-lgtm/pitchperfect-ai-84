@@ -2960,6 +2960,146 @@ export type Database = {
         }
         Relationships: []
       }
+      verification_findings: {
+        Row: {
+          created_at: string
+          evidence_ids: string[]
+          id: string
+          origin: string
+          overrule_reason: string | null
+          reason: string
+          resolved: string
+          resolved_at: string | null
+          resolved_by: string | null
+          rule: string
+          sentence: string
+          sentence_index: number | null
+          severity: string
+          suggestion: string | null
+          user_id: string
+          verification_id: string
+        }
+        Insert: {
+          created_at?: string
+          evidence_ids?: string[]
+          id?: string
+          origin: string
+          overrule_reason?: string | null
+          reason?: string
+          resolved?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          rule: string
+          sentence?: string
+          sentence_index?: number | null
+          severity: string
+          suggestion?: string | null
+          user_id: string
+          verification_id: string
+        }
+        Update: {
+          created_at?: string
+          evidence_ids?: string[]
+          id?: string
+          origin?: string
+          overrule_reason?: string | null
+          reason?: string
+          resolved?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          rule?: string
+          sentence?: string
+          sentence_index?: number | null
+          severity?: string
+          suggestion?: string | null
+          user_id?: string
+          verification_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verification_findings_verification_id_fkey"
+            columns: ["verification_id"]
+            isOneToOne: false
+            referencedRelation: "verifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      verifications: {
+        Row: {
+          ai_checked: boolean
+          author_agent: string | null
+          body_hash: string
+          checked_at: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          kind: string
+          mission_id: string | null
+          prospect_id: string | null
+          rounds: number
+          sentences: Json
+          source_id: string
+          source_kind: string
+          status: string
+          title: string
+          user_id: string
+          verdict: string
+          version: number
+          workspace_id: string | null
+        }
+        Insert: {
+          ai_checked?: boolean
+          author_agent?: string | null
+          body_hash: string
+          checked_at?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          kind: string
+          mission_id?: string | null
+          prospect_id?: string | null
+          rounds?: number
+          sentences?: Json
+          source_id: string
+          source_kind: string
+          status?: string
+          title?: string
+          user_id: string
+          verdict: string
+          version?: number
+          workspace_id?: string | null
+        }
+        Update: {
+          ai_checked?: boolean
+          author_agent?: string | null
+          body_hash?: string
+          checked_at?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          kind?: string
+          mission_id?: string | null
+          prospect_id?: string | null
+          rounds?: number
+          sentences?: Json
+          source_id?: string
+          source_kind?: string
+          status?: string
+          title?: string
+          user_id?: string
+          verdict?: string
+          version?: number
+          workspace_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
