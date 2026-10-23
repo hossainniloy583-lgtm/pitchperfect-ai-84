@@ -625,7 +625,10 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
       const { checkClaims, revisionNote } = await import("../claim-check");
       const { loadClaimContext } = await import("../claim-check.server");
       const cctx = mission.prospect_id ? await loadClaimContext(db, userId, mission.prospect_id) : { evidence: [], deliverables: [], proof: [], verifiedTitles: [], socialFetched: false };
-      const { data: drafts } = await db.from("agent_artifacts").select("id,agent,title,body").eq("mission_id", missionId).eq("status", "pending").in("agent", ["writer", "manager"]);
+      // Drafts from Writer, Manager and custom agents based on them are claim-checked.
+      const customs = await enabledCustomAgents(userId);
+      const drafters = ["writer", "manager", ...customs.filter((c) => ["writer", "manager"].includes(c.base_agent)).map((c) => `custom:${c.slug}`)];
+      const { data: drafts } = await db.from("agent_artifacts").select("id,agent,title,body").eq("mission_id", missionId).eq("status", "pending").in("agent", drafters);
       const failed = (drafts ?? []).map((d) => ({ d, c: checkClaims(d.body, cctx) })).filter((x) => x.c.verdict !== "pass");
       await tr("claim_check", tc, failed.some((x) => x.c.verdict === "fail") ? "failed" : "ok", { rule: `${(drafts ?? []).length} drafts checked` });
       if (failed.length) {
@@ -742,13 +745,20 @@ export async function handleUserMessage(userId: string, missionId: string, text:
   }
 
   // Direct @mentions route straight to that agent (+ Verifier re-check).
-  const mentions = [...text.matchAll(/@([a-z]+)/gi)].map((m) => agentByMention(m[1] ?? "")).filter((a): a is AgentId => !!a && a !== "lead");
-  if (mentions.length) {
-    const unique = [...new Set(mentions)];
+  const customs = await enabledCustomAgents(userId);
+  const mentionIds = [...text.matchAll(/@([a-z0-9-]+)/gi)].map((m) => {
+    const h = m[1] ?? "";
+    const builtIn = agentByMention(h);
+    if (builtIn) return builtIn as string;
+    const custom = customByMention(h, customs.filter((c) => c.enabled));
+    return custom ? `custom:${custom.slug}` : null;
+  }).filter((a): a is string => !!a && a !== "lead");
+  if (mentionIds.length) {
+    const unique = [...new Set(mentionIds)];
     const steps = unique.map((a) => ({ agent: a, instruction: `User request: ${text}` }));
     if (!unique.includes("verifier")) steps.push({ agent: "verifier", instruction: "Re-check the updated work." });
     await enqueue(userId, missionId, steps);
-    await say(userId, missionId, "lead", `Routing this to ${unique.map((a) => `@${AGENTS[a].short}`).join(", ")}.`);
+    await say(userId, missionId, "lead", `Routing this to ${unique.map((a) => `@${AGENTS[a as AgentId]?.short ?? customSlug(a)}`).join(", ")}.`);
     if (!mission.prospect_id) await db.from("agent_missions").update({status:"awaiting_plan",plan:{steps} as never}).eq("id",missionId);
     else if (mission.status !== "awaiting_plan" && mission.status !== "paused") await db.from("agent_missions").update({ status: "running" }).eq("id", missionId);
     return;
