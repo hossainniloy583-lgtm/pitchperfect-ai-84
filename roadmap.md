@@ -1,12 +1,21 @@
 # Roadmap
 
+## Rover Team HQ — Phase D
+- [x] Telegram private linking, secure webhook, commands, signed single-use approvals and ID-only notification outbox with bounded delivery
+- [x] Channels controls and inactive Slack/WhatsApp/email cards; bot token absent, Connect disabled
+- [x] Full suite 229 passed; automatic type/build OK; signed-in 1280px/390px Playbooks reorder/Manage agents forms/Channels checks, zero overflow/page errors; webhook missing/wrong secret 401
+- [x] Live database cross-owner invisibility, denied browser chat-ID reads/writes, atomic linking and concurrent callback claims; all channel fixtures removed
+- [ ] Live Telegram checks — blocked until TELEGRAM_BOT_TOKEN is added and endpoint published
+- [x] Update A–D architecture and security documentation
+
 ## Rover Team HQ — Phase C
 - [x] Playbooks: tables (agent_playbooks, playbook_versions), plan limits (Free 0, Starter 3, Pro 20, Agency 60), save-from-mission, 5 templates, editor with reorder + validation, version history/restore, archive, "/" picker + Lead chat use, routines playbook_id, step-agent validation at save and run
 - [x] Learning: learned notes with provenance, draft-edit learning (1 note per 5 edits), weekly outcome summary (≥5 closed/replies, ≤2 notes), rejected-draft reasons, per-agent learning switch, PII scrubber, injection-safe, pinned user notes win, opted-out prospects excluded
 - [x] Custom agents: custom_agents table, base-type policy intersection (narrow only), plan limits (Free 0, Starter 1, Pro 5, Agency 15), no Lead/Verifier cloning, @mention/playbook/routine support, roster identity, disabled-agent escalation
 - [x] Polish: roster mini-rover state animations (bob/blink/grey, reduced-motion), Lead chat "/" command menu (playbooks, @agents, quick asks)
 - [x] Full suite 202 passed, typecheck clean
-- [ ] NOT RUN: 1280px/390px browser checks of Playbooks tab and custom agents, live playbook-driven mission, weekly outcome learning with real data, cross-account isolation for new tables (RLS owner-only policies in place but not browser-verified)
+- [x] Phase D verified 1280px/390px Playbooks tab/editor reorder and Manage agents/custom-agent form/base selection
+- [ ] NOT RUN: live playbook-driven mission, weekly outcome learning with real data, cross-account isolation for Phase C tables (RLS owner-only policies in place but not browser-verified)
 
 ## Rover Team HQ — Phase B
 - [x] Add record_create with shared persistence, dedupe, provenance and atomic 25-record mission cap

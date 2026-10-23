@@ -128,7 +128,8 @@ function PlaybookEditor({ state, agents, onClose, onSaved }: { state: EditorStat
   function move(i: number, dir: -1 | 1) {
     const next = [...steps];
     const [s] = next.splice(i, 1);
-    next.splice(i + dir, 0, s!);
+    if (!s) return;
+    next.splice(i + dir, 0, s);
     setSteps(next);
   }
 
@@ -159,7 +160,7 @@ function PlaybookEditor({ state, agents, onClose, onSaved }: { state: EditorStat
             <select aria-label={`Step ${i + 1} agent`} className="rounded-md border border-border bg-card p-2 text-sm" value={s.agent_id} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, agent_id: e.target.value } : x)))}>
               {agents.map((a) => <option key={a.id} value={a.id} disabled={!a.enabled}>{a.id}</option>)}
             </select>
-            <Textarea aria-label={`Step ${i + 1} instruction`} placeholder="What should this agent do?" maxLength={500} value={s.instruction} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, instruction: e.target.value } : x)))} className="min-h-12 min-w-0 flex-1" />
+            <Textarea aria-label={`Step ${i + 1} instruction`} placeholder="What should this agent do?" maxLength={500} value={s.instruction} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, instruction: e.target.value } : x)))} className="min-h-20 min-w-0 basis-full sm:min-h-12 sm:basis-auto sm:flex-1" />
             <Button size="icon" variant="ghost" aria-label={`Remove step ${i + 1}`} disabled={steps.length <= 1} onClick={() => setSteps(steps.filter((_, j) => j !== i))}><Trash2 className="size-3.5" /></Button>
           </div>
         ))}

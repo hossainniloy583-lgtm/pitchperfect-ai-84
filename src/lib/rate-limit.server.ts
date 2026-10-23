@@ -15,6 +15,7 @@ export type LimitRule = { limit: number; windowSeconds: number };
 
 /** Per-action limits. Tuned to be invisible to normal use, costly to abuse. */
 export const LIMITS = {
+  telegram_chat: { limit: 30, windowSeconds: 60 * 60 },
   // Expensive AI / external-provider work
   analyze: { limit: 12, windowSeconds: 60 * 5 },
   outreach: { limit: 30, windowSeconds: 60 * 5 },

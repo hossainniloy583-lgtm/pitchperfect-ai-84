@@ -1,0 +1,8 @@
+CREATE OR REPLACE FUNCTION public.queue_channel_notice() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE k text; key text; target uuid; BEGIN
+ IF TG_TABLE_NAME='daily_briefs' THEN IF COALESCE((NEW.items->>'manager')::boolean,false)=false THEN RETURN NEW; END IF; k:='daily_brief'; key:=NEW.brief_date::text; target:=NULL;
+ ELSIF TG_TABLE_NAME='agent_routines' THEN IF NEW.status<>'tripped' OR OLD.status=NEW.status THEN RETURN NEW; END IF; k:='routine_tripped'; key:=NEW.updated_at::text; target:=NEW.id;
+ ELSIF TG_TABLE_NAME='agent_missions' THEN IF NEW.status=OLD.status THEN RETURN NEW; END IF; k:=CASE WHEN NEW.status='completed' THEN 'mission_finished' WHEN NEW.status='budget_reached' THEN 'budget_reached' WHEN NEW.status IN ('waiting_approval','awaiting_plan','needs_input') THEN 'waiting' ELSE NULL END; key:=NEW.updated_at::text; target:=NEW.id;
+ ELSE IF NEW.status<>'pending' THEN RETURN NEW; END IF; k:='waiting'; IF TG_TABLE_NAME='agent_artifacts' THEN key:=NEW.approval_version::text; ELSE key:=NEW.version::text; END IF; target:=NEW.id;
+ END IF;
+ IF k IS NOT NULL THEN INSERT INTO channel_notifications(user_id,link_id,kind,target_id,dedupe_key) SELECT NEW.user_id,l.id,k,target,TG_TABLE_NAME||':'||COALESCE(target::text,NEW.user_id::text)||':'||k||':'||key FROM channel_links l WHERE l.user_id=NEW.user_id AND l.revoked_at IS NULL ON CONFLICT DO NOTHING; END IF; RETURN NEW; END $$;
+CREATE TRIGGER telegram_brief_updated AFTER UPDATE ON public.daily_briefs FOR EACH ROW EXECUTE FUNCTION public.queue_channel_notice();

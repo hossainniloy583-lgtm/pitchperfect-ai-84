@@ -1,3 +1,3 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {authenticateCronRequest} from "@/integrations/supabase/cron-auth";
-export const Route=createFileRoute("/api/public/team-background")({server:{handlers:{POST:async({request})=>{const denied=await authenticateCronRequest(request);if(denied)return denied;const {runBackground}=await import("@/lib/agents/background.server");return Response.json({ok:true,result:await runBackground()});}}}});
+export const Route=createFileRoute("/api/public/team-background")({server:{handlers:{POST:async({request})=>{const denied=await authenticateCronRequest(request);if(denied)return denied;const {runBackground}=await import("@/lib/agents/background.server");const result=await runBackground();const {deliverTelegramNotifications}=await import("@/lib/channels/telegram.server");const notifications=await deliverTelegramNotifications();return Response.json({ok:true,result,notifications});}}}});

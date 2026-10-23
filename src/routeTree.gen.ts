@@ -41,6 +41,7 @@ import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
 import { Route as ApiPublicDeskRunnerRouteImport } from './routes/api/public/desk-runner'
 import { Route as ApiPublicRoutinesRunnerRouteImport } from './routes/api/public/routines-runner'
 import { Route as ApiPublicTeamBackgroundRouteImport } from './routes/api/public/team-background'
+import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
 import { Route as AuthenticatedProspectsIdAgentsMissionIdRouteImport } from './routes/_authenticated/prospects_.$id.agents.$missionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -205,6 +206,11 @@ const ApiPublicTeamBackgroundRoute = ApiPublicTeamBackgroundRouteImport.update({
   path: '/api/public/team-background',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
+  id: '/api/public/telegram',
+  path: '/api/public/telegram',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProspectsIdAgentsMissionIdRoute =
   AuthenticatedProspectsIdAgentsMissionIdRouteImport.update({
     id: '/prospects_/$id/agents/$missionId',
@@ -243,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -277,6 +284,7 @@ export interface FileRoutesByTo {
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -313,6 +321,7 @@ export interface FileRoutesById {
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
+  '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/_authenticated/prospects_/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -349,6 +358,7 @@ export interface FileRouteTypes {
     | '/api/public/desk-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
+    | '/api/public/telegram'
     | '/prospects/'
     | '/prospects/$id/agents/$missionId'
   fileRoutesByTo: FileRoutesByTo
@@ -383,6 +393,7 @@ export interface FileRouteTypes {
     | '/api/public/desk-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
+    | '/api/public/telegram'
     | '/prospects'
     | '/prospects/$id/agents/$missionId'
   id:
@@ -418,6 +429,7 @@ export interface FileRouteTypes {
     | '/api/public/desk-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
+    | '/api/public/telegram'
     | '/_authenticated/prospects/'
     | '/_authenticated/prospects_/$id/agents/$missionId'
   fileRoutesById: FileRoutesById
@@ -440,6 +452,7 @@ export interface RootRouteChildren {
   ApiPublicDeskRunnerRoute: typeof ApiPublicDeskRunnerRoute
   ApiPublicRoutinesRunnerRoute: typeof ApiPublicRoutinesRunnerRoute
   ApiPublicTeamBackgroundRoute: typeof ApiPublicTeamBackgroundRoute
+  ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -668,6 +681,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTeamBackgroundRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/telegram': {
+      id: '/api/public/telegram'
+      path: '/api/public/telegram'
+      fullPath: '/api/public/telegram'
+      preLoaderRoute: typeof ApiPublicTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/prospects_/$id/agents/$missionId': {
       id: '/_authenticated/prospects_/$id/agents/$missionId'
       path: '/prospects/$id/agents/$missionId'
@@ -738,6 +758,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDeskRunnerRoute: ApiPublicDeskRunnerRoute,
   ApiPublicRoutinesRunnerRoute: ApiPublicRoutinesRunnerRoute,
   ApiPublicTeamBackgroundRoute: ApiPublicTeamBackgroundRoute,
+  ApiPublicTelegramRoute: ApiPublicTelegramRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
