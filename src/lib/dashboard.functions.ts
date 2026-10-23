@@ -29,7 +29,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const [actsRes, analysesRes, missionsRes, usageRes, identitiesRes] = await Promise.all([
       supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).in("kind", ["contact", "sent", "outreach", "stage", "reply"]),
       supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
-      supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId),
+      supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId).neq("kind", "court"),
       supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
       supabase.from("agent_identity_overrides").select("agent_id,display_name,role_label,enabled").eq("user_id", userId),
     ]);

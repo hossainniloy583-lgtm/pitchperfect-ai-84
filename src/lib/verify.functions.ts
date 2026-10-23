@@ -65,14 +65,18 @@ export const getCase = createServerFn({ method: "POST" })
       const what = { contact_reveal: "Look up a publicly listed email for this contact.", spend_credits: "Spend credits on the step described below.", stage_change: "Move this prospect to a new pipeline stage." }[src.kind] ?? "Run this agent action.";
       action = { cost: src.kind === "contact_reveal" ? 1 : src.kind === "spend_credits" ? 1 : 0, why: (src as { raw?: string }).raw ?? "", what };
     }
-    return { verification: v, findings: findings ?? [], evidence, body: src?.body ?? "", sourceVersion: src?.version ?? 0, stale: !!src && currentHash !== v.body_hash, gate, action, prospect: src?.prospect ?? null };
+    const [{ data: custom }, { data: attachments }] = await Promise.all([
+      supabase.from("verifier_rules").select("id,kind").eq("user_id", userId),
+      supabase.from("proof_attachments").select("finding_id,proof_id,resolved,created_at,proof_items(title,kind)").eq("user_id", userId).eq("verification_id", v.id),
+    ]);
+    return { custom: custom ?? [], attachments: attachments ?? [], verification: v, findings: findings ?? [], evidence, body: src?.body ?? "", sourceVersion: src?.version ?? 0, stale: !!src && currentHash !== v.body_hash, gate, action, prospect: src?.prospect ?? null };
   });
 
 /** Every court decision: approve, reject, send back, overrule, edit, recheck. */
 export const courtDecide = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; action: string; note?: string; findingId?: string; body?: string; ai?: boolean }) => z.object({
-    id: uuid, action: z.enum(["approve", "reject", "send_back", "overrule", "edit", "recheck"]), note: z.string().max(1000).optional(), findingId: uuid.optional(), body: z.string().min(1).max(8000).optional(), ai: z.boolean().optional(),
+  .inputValidator((d: { id: string; action: string; note?: string; findingId?: string; proofId?: string; body?: string; ai?: boolean }) => z.object({
+    id: uuid, action: z.enum(["approve", "reject", "send_back", "overrule", "edit", "recheck", "attach_proof", "recheck_evidence"]), note: z.string().max(1000).optional(), findingId: uuid.optional(), proofId: uuid.optional(), body: z.string().min(1).max(8000).optional(), ai: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -88,7 +92,36 @@ export const courtDecide = createServerFn({ method: "POST" })
     const src = await vs.loadSource(supabase, userId, kind, v.source_id);
     if (!src) throw new Error("The source was removed.");
     const isArtifact = !["outreach_message", "action_approval"].includes(kind);
-    const recheck = async (ai = false) => isArtifact ? vs.verifyArtifact(userId, v.source_id, ai) : kind === "outreach_message" ? vs.verifyOutreach(userId, src.prospect_id!, src.kind) : null;
+    const recheck = async (ai = false) => isArtifact ? vs.verifyArtifact(userId, v.source_id, ai, true) : kind === "outreach_message" ? vs.verifyOutreach(userId, src.prospect_id!, src.kind, ai, true) : null;
+
+    if (data.action === "attach_proof") {
+      if (!data.findingId || !data.proofId) throw new Error("Pick a finding and a proof item.");
+      const rules = await import("./verify/rules");
+      const { data: f } = await supabase.from("verification_findings").select("id,rule,sentence_index,sentence,resolved").eq("id", data.findingId).eq("verification_id", v.id).eq("user_id", userId).maybeSingle();
+      if (!f || f.resolved !== "open") throw new Error("Finding not open.");
+      const kinds = rules.PROOF_FOR_RULE[f.rule];
+      if (!kinds) throw new Error("This finding can't be resolved with proof.");
+      const { data: proof } = await supabase.from("proof_items").select("id,kind,source_url,file_path").eq("id", data.proofId).eq("user_id", userId).maybeSingle();
+      if (!proof) throw new Error("Proof not found.");
+      if (!kinds.includes(proof.kind as never)) throw new Error(`This finding needs ${kinds.join(" or ").replace(/_/g, " ")} proof.`);
+      if (!rules.proofCounts(proof as never)) throw new Error("A testimonial needs a source link or file to count as proof.");
+      const { data: att, error: ae } = await db.from("proof_attachments").insert({ user_id: userId, verification_id: v.id, finding_id: f.id, proof_id: proof.id, rule: f.rule }).select("id").single();
+      if (ae || !att) throw new Error("Could not attach the proof.");
+      const r = await recheck(false);
+      // Resolved only if the server rule no longer fires on that sentence.
+      const still = (r as { findings?: { rule: string; sentence: string; severity: string }[] } | null)?.findings?.some((x) => x.rule === f.rule && x.sentence === f.sentence) ?? true;
+      await db.from("proof_attachments").update({ resolved: !still, new_verification_id: r?.id ?? null }).eq("id", att.id);
+      await vs.audit(userId, v.mission_id, still ? "attach_proof_unresolved" : "attach_proof_resolved", `attach_proof:${f.rule}:${kind}`);
+      return { ok: true, id: r?.id ?? v.id, resolved: !still, note: still ? "The rule still fails with this proof. Check the name or number matches the draft." : null };
+    }
+    if (data.action === "recheck_evidence") {
+      if (!src.prospect_id) throw new Error("This case has no prospect website to re-check.");
+      try { await vs.recheckEvidence(userId, src.prospect_id, v.mission_id); }
+      catch (e) { const st = (e as { state?: string }).state; if (st) throw new Error(st === "over_budget" ? "Budget reached — evidence re-check is paused until your limit resets." : "Agents are paused — evidence re-check didn't run."); throw e; }
+      const r = await recheck(false);
+      await vs.audit(userId, v.mission_id, "recheck", `recheck_evidence:${kind}`);
+      return { ok: true, id: r?.id ?? v.id };
+    }
 
     if (data.action === "overrule") {
       if (!data.findingId) throw new Error("Pick a finding.");
@@ -116,7 +149,7 @@ export const courtDecide = createServerFn({ method: "POST" })
       return { ok: true, id: r?.id ?? v.id };
     }
     if (data.action === "recheck") {
-      const r = await recheck(!!data.ai);
+      const r = await recheck(data.ai !== false);
       await vs.audit(userId, v.mission_id, "recheck", `recheck${data.ai ? "_ai" : "_rules"}:${kind}`);
       return { ok: true, id: r?.id ?? v.id, note: (r as { aiNote?: string | null } | null)?.aiNote ?? null };
     }
@@ -156,4 +189,138 @@ export const courtDecide = createServerFn({ method: "POST" })
     await db.from("verifications").update({ status, decided_at: new Date().toISOString(), decided_by: userId, decision_note: data.note?.slice(0, 500) ?? null, ...(data.action === "send_back" ? { rounds: v.rounds + 1 } : {}) }).eq("id", v.id).eq("status", "pending");
     await vs.audit(userId, v.mission_id, data.action, `court_${data.action}:${kind}:v${v.version}`);
     return { ok: true };
+  });
+
+// ---------------- Rulebook ----------------
+export const getRulebook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const vs = await import("./verify/verify.server");
+    const { BUILTIN_RULES, CUSTOM_RULE_LIMITS } = await import("./verify/rules");
+    const { getEntitlement } = await import("./entitlements.server");
+    const [book, { data: custom }, ent] = await Promise.all([vs.loadRulebook(supabase, userId), supabase.from("verifier_rules").select("id,kind,config,severity,enabled,created_at").eq("user_id", userId).order("created_at"), getEntitlement(supabase, userId)]);
+    return { version: book.version, overrides: book.overrides, builtins: BUILTIN_RULES, custom: custom ?? [], limit: CUSTOM_RULE_LIMITS[ent.plan] ?? 3, plan: ent.plan };
+  });
+
+export const setBuiltinRule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { rule: string; enabled?: boolean; severity?: "warning" | "critical" }) => z.object({ rule: z.string().max(60), enabled: z.boolean().optional(), severity: z.enum(["warning", "critical"]).optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write");
+    const { validateOverride } = await import("./verify/rules");
+    const clean = validateOverride(data.rule, { ...(data.enabled !== undefined ? { enabled: data.enabled } : {}), ...(data.severity ? { severity: data.severity } : {}) }); // throws for locked rules or lowering
+    const vs = await import("./verify/verify.server");
+    const cur = await vs.loadRulebook(context.supabase, context.userId);
+    const snap = await vs.bumpRulebook(context.userId, { ...cur.overrides, [data.rule]: { ...cur.overrides[data.rule], ...clean } });
+    await vs.audit(context.userId, null, "rulebook", `rule_override:${data.rule}:v${snap.version}`);
+    return { version: snap.version };
+  });
+
+export const saveCustomRule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id?: string; kind: string; config: unknown; severity: string; enabled?: boolean }) => z.object({ id: uuid.optional(), kind: z.string().max(40), config: z.unknown(), severity: z.string().max(10), enabled: z.boolean().optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "write");
+    const { validateCustomRule, CUSTOM_RULE_LIMITS } = await import("./verify/rules");
+    const clean = validateCustomRule(data.kind, data.config, data.severity);
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    if (data.id) {
+      const { data: own } = await supabase.from("verifier_rules").select("id").eq("id", data.id).eq("user_id", userId).maybeSingle();
+      if (!own) throw new Error("Rule not found.");
+      const { error } = await db.from("verifier_rules").update({ ...clean, config: clean.config as never, enabled: data.enabled ?? true }).eq("id", data.id).eq("user_id", userId);
+      if (error) throw new Error("Could not save the rule.");
+    } else {
+      const { getEntitlement } = await import("./entitlements.server");
+      const ent = await getEntitlement(supabase, userId);
+      const limit = CUSTOM_RULE_LIMITS[ent.plan] ?? 3;
+      const { count } = await db.from("verifier_rules").select("id", { count: "exact", head: true }).eq("user_id", userId);
+      if ((count ?? 0) >= limit) throw new Error(`Your ${ent.plan} plan allows ${limit} custom rules.`);
+      const { error } = await db.from("verifier_rules").insert({ user_id: userId, ...clean, config: clean.config as never, enabled: data.enabled ?? true });
+      if (error) throw new Error("Could not save the rule.");
+    }
+    const vs = await import("./verify/verify.server");
+    const snap = await vs.bumpRulebook(userId);
+    await vs.audit(userId, null, "rulebook", `custom_rule:${clean.kind}:v${snap.version}`);
+    return { version: snap.version };
+  });
+
+export const deleteCustomRule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { error } = await db.from("verifier_rules").delete().eq("id", data.id).eq("user_id", context.userId);
+    if (error) throw new Error("Could not delete the rule.");
+    const vs = await import("./verify/verify.server");
+    const snap = await vs.bumpRulebook(context.userId);
+    await vs.audit(context.userId, null, "rulebook", `custom_rule_deleted:v${snap.version}`);
+    return { version: snap.version };
+  });
+
+// ---------------- Proof library ----------------
+export const listProof = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id,verified_at,created_at").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(500);
+    if (error) throw new Error("Could not load your proof.");
+    return data ?? [];
+  });
+
+export const saveProof = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { kind: string; title: string; detail?: string | null; metric?: string | null; source_url?: string | null; file_path?: string | null; workspace_id?: string | null }) => z.object({ kind: z.string().max(20), title: z.string().max(200), detail: z.string().max(600).nullish(), metric: z.string().max(100).nullish(), source_url: z.string().max(500).nullish(), file_path: z.string().max(300).nullish(), workspace_id: uuid.nullish() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(userId, "write");
+    const { validateProof, PROOF_FILE_TYPES, PROOF_MAX_BYTES } = await import("./verify/rules");
+    const clean = validateProof({ kind: data.kind, title: data.title, detail: data.detail ?? null, metric: data.metric ?? null, source_url: data.source_url ?? null });
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    let file_path: string | null = null;
+    if (data.file_path) {
+      // Only files in the caller's own folder, of an allowed type and size.
+      const parts = data.file_path.split("/");
+      if (parts.length !== 2 || parts[0] !== userId || !/^[\w.-]{1,120}$/.test(parts[1]!)) throw new Error("Invalid file.");
+      const { data: list } = await db.storage.from("proof").list(userId, { search: parts[1]! });
+      const obj = (list ?? []).find((o) => o.name === parts[1]);
+      const meta = (obj?.metadata ?? {}) as { mimetype?: string; size?: number };
+      if (!obj || !PROOF_FILE_TYPES.includes(meta.mimetype ?? "") || (meta.size ?? 0) > PROOF_MAX_BYTES) { if (obj) await db.storage.from("proof").remove([data.file_path]); throw new Error("Files must be PNG, JPEG, WebP or PDF, up to 10 MB."); }
+      file_path = data.file_path;
+    }
+    if (data.workspace_id) {
+      const { data: ws } = await supabase.from("client_workspaces").select("id").eq("id", data.workspace_id).eq("user_id", userId).maybeSingle();
+      if (!ws) throw new Error("Workspace not found.");
+    }
+    const { data: row, error } = await db.from("proof_items").insert({ user_id: userId, ...clean, file_path, workspace_id: data.workspace_id ?? null, verified_at: clean.source_url || file_path ? new Date().toISOString() : null }).select("id").single();
+    if (error || !row) throw new Error("Could not save the proof.");
+    return { id: row.id as string };
+  });
+
+export const deleteProof = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: p } = await context.supabase.from("proof_items").select("id,file_path").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (!p) throw new Error("Proof not found.");
+    if (p.file_path) await db.storage.from("proof").remove([p.file_path]);
+    await db.from("proof_items").delete().eq("id", p.id).eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+export const proofFileUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: p } = await context.supabase.from("proof_items").select("file_path").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    if (!p?.file_path) throw new Error("No file attached.");
+    const { SIGNED_URL_SECONDS } = await import("./verify/rules");
+    // Signed as the caller, so storage RLS still applies.
+    const { data: s, error } = await context.supabase.storage.from("proof").createSignedUrl(p.file_path, SIGNED_URL_SECONDS);
+    if (error || !s) throw new Error("Could not open the file.");
+    return { url: s.signedUrl, expiresIn: SIGNED_URL_SECONDS };
   });

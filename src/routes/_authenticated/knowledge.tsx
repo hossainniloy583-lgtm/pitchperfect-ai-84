@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -58,7 +58,7 @@ function KnowledgePage() {
   const wsName = (id: string | null) => (id ? data?.workspaces.find((w) => w.id === id)?.name ?? "Client" : "Company-wide");
 
   return (
-    <AppShell title="Knowledge" subtitle="Your Business Brain — only confirmed facts are used by agents">
+    <AppShell title="Knowledge" subtitle="Your Business Brain — only confirmed facts are used by agents" actions={<Link to="/verifier" search={{ tab: "proof" }} className="rounded-md border border-border px-3 py-1.5 text-sm hover:border-primary/40">Proof library</Link>}>
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           {proposed.length > 0 && (

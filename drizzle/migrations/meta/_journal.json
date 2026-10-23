@@ -267,6 +267,13 @@
       "when": 1792794409187,
       "tag": "0037_verifier_court_explicit_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792794743132,
+      "tag": "0038_verifier_court_phase2",
+      "breakpoints": true
     }
   ]
 }

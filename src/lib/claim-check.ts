@@ -38,7 +38,8 @@ export function checkClaims(text: string, ctx: ClaimContext): ClaimCheck {
       if (r.re.test(s) && !r.needs.test(delivered)) issues.push({ sentence: s, rule: r.rule, severity: "critical", reason: "Claims an action or deliverable with no saved artifact to prove it.", suggestion: r.suggestion });
     }
     const client = s.match(CLIENT_RE);
-    if (client && client[4] && !proof.includes(client[4].toLowerCase())) issues.push({ sentence: s, rule: "unproven_client", severity: "critical", reason: `"${client[4]}" is not listed in your service proof.`, suggestion: "Remove the client name or add it to your service proof first." });
+    const clientName = client?.[4]?.replace(/[.'-]+$/, "");
+    if (client && clientName && !proof.includes(clientName.toLowerCase())) issues.push({ sentence: s, rule: "unproven_client", severity: "critical", reason: `"${clientName}" is not listed in your service proof.`, suggestion: "Remove the client name or add it to your service proof first." });
     if (RESULT_RE.test(s) && !/\d/.test(proof)) issues.push({ sentence: s, rule: "unproven_result", severity: "critical", reason: "Quotes a result that isn't in your saved proof.", suggestion: "Describe the approach instead of a number." });
     if (SOCIAL_RE.test(s) && !ctx.socialFetched) issues.push({ sentence: s, rule: "unverified_social", severity: "critical", reason: "Social profile content was not fetched, so metrics can't be stated.", suggestion: "Leave out social metrics." });
     const t = s.match(TITLE_RE);

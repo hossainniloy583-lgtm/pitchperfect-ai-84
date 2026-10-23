@@ -2127,6 +2127,99 @@ export type Database = {
         }
         Relationships: []
       }
+      proof_attachments: {
+        Row: {
+          created_at: string
+          finding_id: string
+          id: string
+          new_verification_id: string | null
+          proof_id: string
+          resolved: boolean
+          rule: string
+          user_id: string
+          verification_id: string
+        }
+        Insert: {
+          created_at?: string
+          finding_id: string
+          id?: string
+          new_verification_id?: string | null
+          proof_id: string
+          resolved?: boolean
+          rule: string
+          user_id: string
+          verification_id: string
+        }
+        Update: {
+          created_at?: string
+          finding_id?: string
+          id?: string
+          new_verification_id?: string | null
+          proof_id?: string
+          resolved?: boolean
+          rule?: string
+          user_id?: string
+          verification_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "proof_attachments_proof_id_fkey"
+            columns: ["proof_id"]
+            isOneToOne: false
+            referencedRelation: "proof_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proof_attachments_verification_id_fkey"
+            columns: ["verification_id"]
+            isOneToOne: false
+            referencedRelation: "verifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      proof_items: {
+        Row: {
+          created_at: string
+          detail: string | null
+          file_path: string | null
+          id: string
+          kind: string
+          metric: string | null
+          source_url: string | null
+          title: string
+          user_id: string
+          verified_at: string | null
+          workspace_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          file_path?: string | null
+          id?: string
+          kind: string
+          metric?: string | null
+          source_url?: string | null
+          title: string
+          user_id: string
+          verified_at?: string | null
+          workspace_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          file_path?: string | null
+          id?: string
+          kind?: string
+          metric?: string | null
+          source_url?: string | null
+          title?: string
+          user_id?: string
+          verified_at?: string | null
+          workspace_id?: string | null
+        }
+        Relationships: []
+      }
       prospect_activities: {
         Row: {
           channel: string | null
@@ -3028,6 +3121,7 @@ export type Database = {
       verifications: {
         Row: {
           ai_checked: boolean
+          ai_status: string
           author_agent: string | null
           body_hash: string
           checked_at: string
@@ -3040,6 +3134,7 @@ export type Database = {
           mission_id: string | null
           prospect_id: string | null
           rounds: number
+          rulebook_version: number
           sentences: Json
           source_id: string
           source_kind: string
@@ -3052,6 +3147,7 @@ export type Database = {
         }
         Insert: {
           ai_checked?: boolean
+          ai_status?: string
           author_agent?: string | null
           body_hash: string
           checked_at?: string
@@ -3064,6 +3160,7 @@ export type Database = {
           mission_id?: string | null
           prospect_id?: string | null
           rounds?: number
+          rulebook_version?: number
           sentences?: Json
           source_id: string
           source_kind: string
@@ -3076,6 +3173,7 @@ export type Database = {
         }
         Update: {
           ai_checked?: boolean
+          ai_status?: string
           author_agent?: string | null
           body_hash?: string
           checked_at?: string
@@ -3088,6 +3186,7 @@ export type Database = {
           mission_id?: string | null
           prospect_id?: string | null
           rounds?: number
+          rulebook_version?: number
           sentences?: Json
           source_id?: string
           source_kind?: string
@@ -3097,6 +3196,57 @@ export type Database = {
           verdict?: string
           version?: number
           workspace_id?: string | null
+        }
+        Relationships: []
+      }
+      verifier_rulebooks: {
+        Row: {
+          created_at: string
+          snapshot: Json
+          user_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          snapshot: Json
+          user_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          snapshot?: Json
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      verifier_rules: {
+        Row: {
+          config: Json
+          created_at: string
+          enabled: boolean
+          id: string
+          kind: string
+          severity: string
+          user_id: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          kind: string
+          severity: string
+          user_id: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          kind?: string
+          severity?: string
+          user_id?: string
         }
         Relationships: []
       }
