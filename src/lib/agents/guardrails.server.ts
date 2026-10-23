@@ -10,7 +10,7 @@ export async function agentSettings(userId: string) {
   if (error) throw new GuardrailStop("paused","settings_unavailable");
   const { getEntitlement } = await import("../entitlements.server");
   const ent = await getEntitlement(sb,userId);
-  return { paused: data?.agents_paused ?? false, autonomy: (data?.autonomy ?? {}) as Partial<Record<Action,Level>>, timezone: data?.timezone ?? "UTC", ...capsFor(ent.plan,data?.daily_ai_cap,data?.monthly_ai_cap) };
+  return { paused: data?.agents_paused ?? false, blocked:!!data?.ai_block_code, blockReason:data?.ai_block_reason??null, autonomy: (data?.autonomy ?? {}) as Partial<Record<Action,Level>>, timezone: data?.timezone ?? "UTC", ...capsFor(ent.plan,data?.daily_ai_cap,data?.monthly_ai_cap) };
 }
 export async function auditAction(userId: string, missionId: string, agent: string, action: Action, decision: string, rule: string, taskId?: string) {
   const sb=await db();
@@ -20,6 +20,7 @@ export async function auditAction(userId: string, missionId: string, agent: stri
 export async function enforceAction(userId: string, missionId: string, agent: string, action: Action, opts: { taskId?: string; body?: string; optedOut?: boolean; aiStep?: boolean } = {}) {
   const sb=await db();
   const settings=await agentSettings(userId);
+  if(settings.blocked){await auditAction(userId,missionId,agent,action,"blocked","ai_access_paused",opts.taskId);throw new GuardrailStop("paused",settings.blockReason??"ai_access_paused");}
   let approval: Parameters<typeof decideAction>[0]["approval"];
   if(opts.taskId) {
     const {data}=await sb.from("agent_action_approvals").select("*").eq("user_id",userId).eq("mission_id",missionId).eq("task_id",opts.taskId).eq("action_type",action).eq("status","approved").eq("body",opts.body??"").order("version",{ascending:false}).limit(1).maybeSingle();

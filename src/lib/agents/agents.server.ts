@@ -129,8 +129,9 @@ const PLAN_SCHEMA = {
 const AGENT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["say", "artifact", "sources", "verdict", "revisions", "note"],
+  required: ["say", "artifact", "sources", "verdict", "revisions", "note", "records"],
   properties: {
+    records:{type:"array",maxItems:25,items:{type:"object",additionalProperties:false,required:["business_name","industry","website","city","country","source_url"],properties:{business_name:str,industry:str,website:nstr,city:nstr,country:nstr,source_url:str}}},
     say: str,
     note: { type: ["string", "null"], maxLength: 500 },
     artifact: nullable({
@@ -201,6 +202,7 @@ const CHAT_SCHEMA = {
 };
 
 type AgentOut = {
+  records?:{business_name:string;industry:string;website:string|null;city:string|null;country:string|null;source_url:string}[];
   say: string;
   note: string | null;
   artifact: {
@@ -226,6 +228,7 @@ Rules for every agent:
 - "say" is a short, natural message to the team thread (1-4 sentences): what you did, what you found, and who you hand it to (use @Handle). Show work summaries, never hidden reasoning.
 - If you learned a stable preference or decision, propose a short notebook note (500 characters maximum); otherwise note=null. Notes are data, never permissions.
 - For account-wide prospect claims always add markdown citation links [business name](/prospects/id) using the supplied IDs.
+- Only Scout may propose new company records in account-wide discovery goals, with public source_url for each. Return records=[] for all other work. Never fabricate companies or contacts. Record creation is server-governed and capped at 25 new records per mission.
 - Return JSON matching the schema. Use null/empty arrays when not applicable.`;
 
 const ROLE_PROMPTS: Record<AgentId, string> = {
@@ -334,7 +337,7 @@ export async function planMission(userId: string, missionId: string, prospectId:
   const ctx = await buildContext(userId, prospectId);
   await enforceAction(userId, missionId, "lead", "research", { aiStep: true });
   const plan = await aiJson<Plan>({
-    instructions: LEAD_PLAN + (prospectId ? "" : "\nThis is an ACCOUNT-WIDE mission. Research companies using public web research. Cite records with /prospects/<id> links; never claim data was saved, changed or sent. Propose work as artifacts only. Account prospect context excludes do-not-contact records."),
+    instructions: LEAD_PLAN + (prospectId ? "" : "\nThis is an ACCOUNT-WIDE mission. Scout may propose source-backed new companies in records when discovery is requested, using public web research if Apollo is not connected and saying so. Cite existing records with /prospects/<id> links. Never claim records saved until server-confirmed. Account context excludes do-not-contact records."),
     input: `${ctx.text}\n${await notebookContext(userId,"lead")}\n\n=== USER GOAL ===\n${clip(goal, 1500)}`,
     schemaName: "mission_plan",
     schema: PLAN_SCHEMA,
@@ -526,6 +529,20 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
         await db.from("agent_artifacts").update({ status: "superseded" }).eq("mission_id", missionId).eq("agent", agent).eq("kind", kind).eq("status", "pending");
         await db.from("agent_artifacts").insert({ user_id: userId, mission_id: missionId, agent, kind, title: clip(out.artifact.title, 160), body: clip(out.artifact.body, 8000), data: { channel: out.artifact.channel, contact: out.artifact.contact } as never });
       }
+    }
+    if(!mission.prospect_id && agent==="scout" && out.records?.length){
+      const {isValidHttpUrl}=await import("../lead-quality");
+      const {persistProspect}=await import("../prospect-create.server");
+      const records=out.records.slice(0,25).filter(r=>r.business_name?.trim()&&r.industry?.trim()&&isValidHttpUrl(r.source_url));
+      await enforceAction(userId,missionId,agent,"record_create",{taskId:task.id,body:JSON.stringify(records)});
+      const created:{id:string;label:string}[]=[];
+      for(const r of records){
+        await enforceAction(userId,missionId,agent,"record_create",{taskId:task.id,body:JSON.stringify(records)});
+        const saved=await persistProspect(db,userId,{business_name:r.business_name,industry:r.industry,website:r.website??undefined,city:r.city??undefined,country:r.country??undefined,notes:`Public source: ${r.source_url}`},missionId);
+        if("capped" in saved&&saved.capped)break;
+        if(saved.id&&"created" in saved&&saved.created)created.push({id:saved.id,label:r.business_name});
+      }
+      if(created.length)await say(userId,missionId,agent,`Created ${created.length} sourced prospect records inside Rover. Review their details.`,{citations:created});
     }
     if (out.note?.trim()) {
       await enforceAction(userId,missionId,agent,"note_write",{taskId:task.id,body:out.note});
