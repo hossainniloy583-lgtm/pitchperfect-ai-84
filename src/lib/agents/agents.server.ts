@@ -335,7 +335,7 @@ export async function planMission(userId: string, missionId: string, prospectId:
   await enforceAction(userId, missionId, "lead", "research", { aiStep: true });
   const plan = await aiJson<Plan>({
     instructions: LEAD_PLAN + (prospectId ? "" : "\nThis is an ACCOUNT-WIDE mission. Research companies using public web research. Cite records with /prospects/<id> links; never claim data was saved, changed or sent. Propose work as artifacts only. Account prospect context excludes do-not-contact records."),
-    input: `${ctx.text}\n\n=== USER GOAL ===\n${clip(goal, 1500)}`,
+    input: `${ctx.text}\n${await notebookContext(userId,"lead")}\n\n=== USER GOAL ===\n${clip(goal, 1500)}`,
     schemaName: "mission_plan",
     schema: PLAN_SCHEMA,
   });
@@ -440,6 +440,8 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     const { count: used } = await db.from("agent_traces").select("id", { count: "exact", head: true }).eq("mission_id", missionId).eq("agent", agent).eq("tool", "ai").in("result", ["ok", "failed", "timeout"]);
     if (!task.pending_output && (used ?? 0) >= pol.aiBudget) throw new AgentError("budget", `${def.name} reached its limit of ${pol.aiBudget} AI steps for this mission.`);
 
+    const {data:disabled}=await db.from("agent_identity_overrides").select("enabled").eq("user_id",userId).eq("agent_id",agent).maybeSingle();
+    if(disabled?.enabled===false) throw new GuardrailStop("paused","agent_disabled");
     const optedOut = await prospectOptedOut(userId, mission.prospect_id);
     if (optedOut && ["writer","manager"].includes(agent)) await enforceAction(userId,missionId,agent,"draft_create",{taskId:task.id,body:task.instruction,optedOut:true});
     await enforceAction(userId,missionId,agent,"research",{taskId:task.id,body:task.instruction});
