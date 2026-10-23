@@ -3,6 +3,39 @@
 import { enforceAction, agentSettings, GuardrailStop, notebookContext, prospectOptedOut } from "./guardrails.server";
 import { fenceUntrusted, UNTRUSTED_SYSTEM } from "./guardrails";
 import { AGENTS, MAX_VERIFY_ROUNDS, SPECIALISTS, agentByMention, type AgentId } from "./registry";
+import { customByMention, customPolicy, customSlug, isCustomAgentId, type CustomAgentLike } from "./custom";
+import type { AgentPolicy, Tool } from "./policy";
+
+type ResolvedRunAgent = { def: { name: string; webSearch: boolean }; pol: AgentPolicy; base: AgentId; job: string | null; disabled: boolean };
+
+/** Resolve a task agent id (built-in or custom:<slug>) to its definition and policy. */
+async function resolveRunAgent(userId: string, agentId: string): Promise<ResolvedRunAgent> {
+  if (isCustomAgentId(agentId)) {
+    const db = await admin();
+    const { data: c } = await db.from("custom_agents").select("*").eq("user_id", userId).eq("slug", customSlug(agentId)).maybeSingle();
+    if (!c) throw new AgentError("not_found", "Agent not found.");
+    const base = c.base_agent as AgentId;
+    const tools = (c.tools as Tool[]) ?? [];
+    return {
+      def: { name: c.name, webSearch: AGENTS[base]?.webSearch === true && tools.includes("web_search") },
+      pol: customPolicy({ base_agent: c.base_agent as CustomAgentLike["base_agent"], tools }),
+      base,
+      job: c.job || null,
+      disabled: !c.enabled,
+    };
+  }
+  const def = AGENTS[agentId as AgentId];
+  if (!def) throw new AgentError("not_found", "Agent not found.");
+  const { AGENT_POLICY } = await import("./policy");
+  return { def, pol: AGENT_POLICY[agentId as AgentId], base: agentId as AgentId, job: null, disabled: false };
+}
+
+/** Ids of the user's enabled custom agents (for plan/mention allowlists). */
+async function enabledCustomAgents(userId: string): Promise<CustomAgentLike[]> {
+  const db = await admin();
+  const { data } = await db.from("custom_agents").select("slug,base_agent,name,role,job,tools,enabled").eq("user_id", userId);
+  return (data ?? []).map((c) => ({ slug: c.slug, base_agent: c.base_agent as CustomAgentLike["base_agent"], name: c.name, role: c.role, job: c.job, tools: (c.tools as Tool[]) ?? [], enabled: c.enabled }));
+}
 
 const AI_URL = "https://ai.gateway.lovable.dev/v1/responses";
 export const AGENT_MODEL = "openai/gpt-6-astra";
@@ -319,14 +352,17 @@ async function say(userId: string, missionId: string, agent: string, content: st
   await db.from("agent_messages").insert({ user_id: userId, mission_id: missionId, agent, content: content.slice(0, 6000), meta: meta as never });
 }
 
-async function enqueue(userId: string, missionId: string, steps: { agent: AgentId; instruction: string }[]) {
+async function enqueue(userId: string, missionId: string, steps: { agent: string; instruction: string }[]) {
   if (!steps.length) return;
   const db = await admin();
   const { data: last } = await db.from("agent_tasks").select("position").eq("mission_id", missionId).order("position", { ascending: false }).limit(1);
   let pos = (last?.[0]?.position ?? 0) + 1;
+  const { data: m } = await db.from("agent_missions").select("user_id").eq("id", missionId).maybeSingle();
+  const customs = m ? (await enabledCustomAgents(m.user_id)).filter((c) => c.enabled).map((c) => `custom:${c.slug}`) : [];
+  const allowed = new Set<string>([...SPECIALISTS, ...customs]);
   await db.from("agent_tasks").insert(
     steps
-      .filter((s) => SPECIALISTS.includes(s.agent))
+      .filter((s) => allowed.has(s.agent))
       .map((s) => ({ user_id: userId, mission_id: missionId, agent: s.agent, instruction: s.instruction.slice(0, 1500), position: pos++ })),
   );
 }
