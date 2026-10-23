@@ -14,7 +14,7 @@ it.skipIf(!session)("real channel links isolate owners, hide chat IDs and atomic
   expect((await client.from("channel_links").select("id").eq("id",ownId)).data).toEqual([{id:ownId}]);
   expect((await client.from("channel_links").select("external_chat_id").eq("id",ownId)).error?.code).toBe("42501");
   expect((await client.from("channel_links").insert({user_id:owner,external_chat_id:"forged"})).error?.code).toBe("42501");
-  expect((await sb.from("channel_link_codes").insert([{user_id:foreign,code_hash:hash(code)},{user_id:foreign,code_hash:hash(expired),expires_at:new Date(Date.now()-1000).toISOString()}])).error).toBeNull();
+  expect((await sb.from("channel_link_codes").insert([{user_id:foreign,code_hash:hash(code),expires_at:new Date(Date.now()+600000).toISOString()},{user_id:foreign,code_hash:hash(expired),expires_at:new Date(Date.now()-1000).toISOString()}])).error).toBeNull();
   expect((await sb.rpc("redeem_telegram_link",{_hash:hash(expired),_chat:`expired:${id}`,_username:""})).data).toBeNull();
   await sb.from("channel_links").update({revoked_at:new Date().toISOString()}).eq("id",id);
   const first=await sb.rpc("redeem_telegram_link",{_hash:hash(code),_chat:`redeem:${id}`,_username:""});expect(first.error).toBeNull();expect(first.data).toBeTruthy();
