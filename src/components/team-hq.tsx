@@ -41,12 +41,15 @@ export function TeamHQ() {
 }
 function Roster({data}:{data:HQ}) {
   const resolve=useAgentIdentities();
-  return <div className="flex gap-3 overflow-x-auto pb-2" aria-label="Live agent roster">{Object.keys(AGENTS).map(id=>{
+  useEffect(()=>{setCustomAgents(data.customAgents);},[data.customAgents]);
+  const ids=[...Object.keys(AGENTS),...data.customAgents.map(c=>`custom:${c.slug}`)];
+  return <div className="flex gap-3 overflow-x-auto pb-2" aria-label="Live agent roster">{ids.map(id=>{
     const a=resolve(id), task=data.tasks.find(t=>t.agent===id&&t.status==="running")??data.tasks.find(t=>t.agent===id);
     const m=data.missions.find(m=>m.id===task?.mission_id);
     const waiting=data.artifacts.some(x=>x.agent===id)||data.approvals.some(x=>x.task_id===task?.id);
     const state=data.settings.paused||!a.enabled?"Paused":m?.status==="budget_reached"?"Budget reached":waiting||m?.status==="waiting_approval"?"Waiting on you":task?.status==="running"?"Working":"Idle";
-    return <div key={id} className="flex w-52 shrink-0 items-start gap-3 rounded-2xl border border-border bg-card p-3"><div className="mini-rover" data-agent={id}>{a.avatarUrl?<img src={a.avatarUrl} alt={a.name} className="size-9 rounded-lg object-cover"/>:<Bot className="size-6"/>}</div><div className="min-w-0"><p className="truncate text-sm font-medium">{a.name}</p><p className="truncate text-[11px] text-muted-foreground" title={a.role}>{a.role}</p><p className={cn("mt-2 flex items-center gap-1.5 font-mono text-[10px]",state==="Waiting on you"||state==="Budget reached"?"text-warning":"text-muted-foreground")}><span className={cn("size-1.5 rounded-full bg-current",state==="Working"&&"motion-safe:animate-pulse")}/>{state}</p><p className="mt-1 truncate text-[11px] text-muted-foreground" title={task?.instruction}>Now doing: {state==="Working"?(m?.title.startsWith("Routine:")?m.title:task?.instruction):"—"}</p></div></div>;
+    const anim=state==="Working"?"working":state==="Waiting on you"?"waiting":state==="Paused"?"paused":undefined;
+    return <div key={id} className="flex w-52 shrink-0 items-start gap-3 rounded-2xl border border-border bg-card p-3"><div className="mini-rover" data-agent={id} data-state={anim} style={id.startsWith("custom:")?{background:`color-mix(in oklab, ${a.color} 12%, var(--card))`,color:a.color}:undefined}>{a.avatarUrl?<img src={a.avatarUrl} alt={a.name} className="size-9 rounded-lg object-cover"/>:<Bot className="size-6"/>}</div><div className="min-w-0"><p className="truncate text-sm font-medium">{a.name}</p><p className="truncate text-[11px] text-muted-foreground" title={a.role}>{a.role}</p><p className={cn("mt-2 flex items-center gap-1.5 font-mono text-[10px]",state==="Waiting on you"||state==="Budget reached"?"text-warning":"text-muted-foreground")}><span className={cn("size-1.5 rounded-full bg-current",state==="Working"&&"motion-safe:animate-pulse")}/>{state}</p><p className="mt-1 truncate text-[11px] text-muted-foreground" title={task?.instruction}>Now doing: {state==="Working"?(m?.title.startsWith("Routine:")?m.title:task?.instruction):"—"}</p></div></div>;
   })}</div>;
 }
 function LeadChat({data}:{data:HQ}) {
