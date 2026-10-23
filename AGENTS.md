@@ -18,7 +18,7 @@
 - Prospect workspace uses owner-scoped research, outreach, activities and next-action rules to keep the workflow connected.
 - Agency AI context lives in profiles.ai_context and user_services metadata (migration 0004). Do not expose unrevealed contact emails. Discover single-lead fast-track analyzes before opening the workspace; pipeline supports client workspace filtering.
 - Rover Team (src/lib/agents/*, agents.functions.ts, migration 0007): a registry defines agents; the orchestrator runs one claimed task per tick, driven by the open mission page, and writes with the service role, so the browser cannot forge agent output and new agents are added as config.
-- Rover Team background runs: a DB trigger wakes /api/public/agents-runner (private token in agent_runner_config) when a mission enters running, and the runner re-wakes itself only while work remains — no idle polling, and it never starts missions itself.
+- Rover background work uses managed cron-authenticated routes with database leases and bounded batches; legacy wake_agent_runner is a no-op to prevent recursive/stale published workers.
 - Business Brain (business_facts, migration 0010): facts carry source, status, revision and scope (company or one client workspace); corrections insert a new revision and supersede the old row; agents get only confirmed facts via brain.server retrieveBrain, scoped so one client's facts never reach another's prospects.
 - Agent identities: defaults in src/lib/agents/registry.ts, per-account overrides in agent_identity_overrides resolved by src/lib/agents/identity.ts (override > default > initials); UI must use resolveAgent, never hardcode names; permissions and records key on stable agent IDs; disabled agents are filtered server-side in planMission.
 - Lead discovery runs as durable `lead_search_jobs` (src/lib/lead-jobs.ts rules, lead-search.server.ts runner): idempotent start, claim-based run/resume, provider deadlines and streamed partial saves, so a search never hangs and retries never duplicate.
@@ -31,7 +31,7 @@
 
 - AppShell uses `.app-theme`; dashboard styles are container-scoped and aggregation helpers tested. Pipeline filters confer no permissions; Shared Workspace has separate org/space RLS, leaving legacy records private.
 - Org roles never reuse platform roles; authenticated RPCs guard membership and one-client guest access. Join tokens are hashed, email-bound, seven-day and atomically redeemed; URL fragments prevent referrer leakage.
-- Team HQ extends existing missions with nullable prospect scope; account context excludes client workspaces, and only explicit human prospect actions may persist CRM changes, avoiding cross-client context leakage.
+- Team HQ missions have nullable prospect scope; routines read only their selected workspace. Scout record_create uses shared prospect persistence, atomic identity dedupe and mission caps.
 - Agent guardrails are enforced before planner/chat/summary/tool/output actions; atomic step reservations enforce plan-capped budgets, settings fail closed, and global pause gates both mission ticks and signal monitors.
 - Agent action approval binds the exact staged output body; pending_output is server-owned and reused after approval without another model rewrite, preserving the reviewed version.
-- Agent notebooks are owner-readable and server-written, with database-enforced caps and fenced untrusted prompt context; detailed guard decisions use guard_decision while legacy trace enums remain compatible.
+- Notebooks and routines/events/runs are owner-read, service-write. Atomic run claims enforce dedupe/cooldown; failure counters trip routines; ID-only outbox triggers preserve origin/depth.

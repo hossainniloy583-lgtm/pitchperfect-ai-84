@@ -184,6 +184,56 @@ export type Database = {
           },
         ]
       }
+      agent_events: {
+        Row: {
+          chain_depth: number
+          created_at: string
+          dedupe_key: string
+          expires_at: string
+          id: string
+          kind: string
+          origin: string
+          payload: Json
+          processed_at: string | null
+          prospect_id: string | null
+          user_id: string
+        }
+        Insert: {
+          chain_depth?: number
+          created_at?: string
+          dedupe_key: string
+          expires_at?: string
+          id?: string
+          kind: string
+          origin?: string
+          payload?: Json
+          processed_at?: string | null
+          prospect_id?: string | null
+          user_id: string
+        }
+        Update: {
+          chain_depth?: number
+          created_at?: string
+          dedupe_key?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          origin?: string
+          payload?: Json
+          processed_at?: string | null
+          prospect_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_events_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_identity_overrides: {
         Row: {
           agent_id: string
@@ -257,6 +307,8 @@ export type Database = {
       }
       agent_missions: {
         Row: {
+          brief_date: string | null
+          chain_depth: number
           completion_unseen: boolean
           created_at: string
           goal: string
@@ -264,6 +316,7 @@ export type Database = {
           kind: string
           plan: Json
           prospect_id: string | null
+          routine_id: string | null
           status: string
           summary: Json | null
           title: string
@@ -272,6 +325,8 @@ export type Database = {
           verify_rounds: number
         }
         Insert: {
+          brief_date?: string | null
+          chain_depth?: number
           completion_unseen?: boolean
           created_at?: string
           goal: string
@@ -279,6 +334,7 @@ export type Database = {
           kind?: string
           plan?: Json
           prospect_id?: string | null
+          routine_id?: string | null
           status?: string
           summary?: Json | null
           title?: string
@@ -287,6 +343,8 @@ export type Database = {
           verify_rounds?: number
         }
         Update: {
+          brief_date?: string | null
+          chain_depth?: number
           completion_unseen?: boolean
           created_at?: string
           goal?: string
@@ -294,6 +352,7 @@ export type Database = {
           kind?: string
           plan?: Json
           prospect_id?: string | null
+          routine_id?: string | null
           status?: string
           summary?: Json | null
           title?: string
@@ -307,6 +366,13 @@ export type Database = {
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_missions_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "agent_routines"
             referencedColumns: ["id"]
           },
         ]
@@ -339,6 +405,66 @@ export type Database = {
           id?: string
           pinned?: boolean
           source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agent_routines: {
+        Row: {
+          agent_id: string
+          consecutive_failures: number
+          created_at: string
+          event_kind: string | null
+          id: string
+          instruction: string
+          last_result: string | null
+          last_run_at: string | null
+          max_runs_per_day: number
+          name: string
+          next_run_at: string | null
+          schedule: Json
+          scope: Json
+          status: string
+          trigger_kind: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          agent_id: string
+          consecutive_failures?: number
+          created_at?: string
+          event_kind?: string | null
+          id?: string
+          instruction: string
+          last_result?: string | null
+          last_run_at?: string | null
+          max_runs_per_day?: number
+          name: string
+          next_run_at?: string | null
+          schedule?: Json
+          scope?: Json
+          status?: string
+          trigger_kind: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          agent_id?: string
+          consecutive_failures?: number
+          created_at?: string
+          event_kind?: string | null
+          id?: string
+          instruction?: string
+          last_result?: string | null
+          last_run_at?: string | null
+          max_runs_per_day?: number
+          name?: string
+          next_run_at?: string | null
+          schedule?: Json
+          scope?: Json
+          status?: string
+          trigger_kind?: string
           updated_at?: string
           user_id?: string
         }
@@ -459,6 +585,7 @@ export type Database = {
           instruction: string
           last_error_code: string | null
           mission_id: string
+          next_retry_at: string | null
           pending_output: Json | null
           position: number
           status: string
@@ -476,6 +603,7 @@ export type Database = {
           instruction: string
           last_error_code?: string | null
           mission_id: string
+          next_retry_at?: string | null
           pending_output?: Json | null
           position?: number
           status?: string
@@ -493,6 +621,7 @@ export type Database = {
           instruction?: string
           last_error_code?: string | null
           mission_id?: string
+          next_retry_at?: string | null
           pending_output?: Json | null
           position?: number
           status?: string
@@ -620,6 +749,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      agent_worker_leases: {
+        Row: {
+          expires_at: string
+          key: string
+          token: string
+        }
+        Insert: {
+          expires_at: string
+          key: string
+          token: string
+        }
+        Update: {
+          expires_at?: string
+          key?: string
+          token?: string
+        }
+        Relationships: []
       }
       analyses: {
         Row: {
@@ -976,7 +1123,10 @@ export type Database = {
       desk_settings: {
         Row: {
           agents_paused: boolean
+          ai_block_code: string | null
+          ai_block_reason: string | null
           autonomy: Json
+          brief_time: string
           daily_ai_cap: number | null
           daily_check_budget: number
           monthly_ai_cap: number | null
@@ -989,7 +1139,10 @@ export type Database = {
         }
         Insert: {
           agents_paused?: boolean
+          ai_block_code?: string | null
+          ai_block_reason?: string | null
           autonomy?: Json
+          brief_time?: string
           daily_ai_cap?: number | null
           daily_check_budget?: number
           monthly_ai_cap?: number | null
@@ -1002,7 +1155,10 @@ export type Database = {
         }
         Update: {
           agents_paused?: boolean
+          ai_block_code?: string | null
+          ai_block_reason?: string | null
           autonomy?: Json
+          brief_time?: string
           daily_ai_cap?: number | null
           daily_check_budget?: number
           monthly_ai_cap?: number | null
@@ -1727,9 +1883,12 @@ export type Database = {
           owner_label: string | null
           priority: string | null
           recommended_service: string | null
+          source: string | null
+          source_mission_id: string | null
           stage_changed_at: string | null
           starred: boolean
           status: string
+          team_company_key: string | null
           top_opportunity: string | null
           updated_at: string
           user_id: string
@@ -1757,9 +1916,12 @@ export type Database = {
           owner_label?: string | null
           priority?: string | null
           recommended_service?: string | null
+          source?: string | null
+          source_mission_id?: string | null
           stage_changed_at?: string | null
           starred?: boolean
           status?: string
+          team_company_key?: string | null
           top_opportunity?: string | null
           updated_at?: string
           user_id: string
@@ -1787,9 +1949,12 @@ export type Database = {
           owner_label?: string | null
           priority?: string | null
           recommended_service?: string | null
+          source?: string | null
+          source_mission_id?: string | null
           stage_changed_at?: string | null
           starred?: boolean
           status?: string
+          team_company_key?: string | null
           top_opportunity?: string | null
           updated_at?: string
           user_id?: string
@@ -1797,6 +1962,13 @@ export type Database = {
           workspace_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "prospects_source_mission_id_fkey"
+            columns: ["source_mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "prospects_workspace_id_fkey"
             columns: ["workspace_id"]
@@ -1829,6 +2001,70 @@ export type Database = {
           window_start?: string
         }
         Relationships: []
+      }
+      routine_runs: {
+        Row: {
+          chain_depth: number
+          error_code: string | null
+          finished_at: string | null
+          id: string
+          mission_id: string | null
+          prospect_id: string | null
+          routine_id: string
+          started_at: string
+          status: string
+          trigger_key: string
+          user_id: string
+        }
+        Insert: {
+          chain_depth?: number
+          error_code?: string | null
+          finished_at?: string | null
+          id?: string
+          mission_id?: string | null
+          prospect_id?: string | null
+          routine_id: string
+          started_at?: string
+          status?: string
+          trigger_key: string
+          user_id: string
+        }
+        Update: {
+          chain_depth?: number
+          error_code?: string | null
+          finished_at?: string | null
+          id?: string
+          mission_id?: string | null
+          prospect_id?: string | null
+          routine_id?: string
+          started_at?: string
+          status?: string
+          trigger_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "routine_runs_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routine_runs_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "routine_runs_routine_id_fkey"
+            columns: ["routine_id"]
+            isOneToOne: false
+            referencedRelation: "agent_routines"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       signal_monitors: {
         Row: {
@@ -2358,6 +2594,21 @@ export type Database = {
     }
     Functions: {
       accept_workspace_invite: { Args: { _token: string }; Returns: string }
+      acquire_agent_lease: {
+        Args: { _key: string; _seconds: number; _token: string }
+        Returns: boolean
+      }
+      claim_routine_run: {
+        Args: {
+          _day: string
+          _depth: number
+          _key: string
+          _prospect: string
+          _routine: string
+          _tz: string
+        }
+        Returns: string
+      }
       consume_rate_limit: {
         Args: {
           _action: string
@@ -2382,6 +2633,7 @@ export type Database = {
         Args: { _kind: string; _name: string; _org: string }
         Returns: string
       }
+      finish_routine_failure: { Args: { _routine: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -2413,6 +2665,21 @@ export type Database = {
         Returns: Json
       }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
+      save_team_prospect: {
+        Args: {
+          _city: string
+          _citykey: string
+          _country: string
+          _industry: string
+          _key: string
+          _mission: string
+          _name: string
+          _namekey: string
+          _user: string
+          _website: string
+        }
+        Returns: Json
+      }
       settle_usage: {
         Args: { _id: string; _reason?: string; _status: string }
         Returns: string

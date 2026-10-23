@@ -39,6 +39,8 @@ import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authent
 import { Route as ApiPublicAgentsRunnerRouteImport } from './routes/api/public/agents-runner'
 import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
 import { Route as ApiPublicDeskRunnerRouteImport } from './routes/api/public/desk-runner'
+import { Route as ApiPublicRoutinesRunnerRouteImport } from './routes/api/public/routines-runner'
+import { Route as ApiPublicTeamBackgroundRouteImport } from './routes/api/public/team-background'
 import { Route as AuthenticatedProspectsIdAgentsMissionIdRouteImport } from './routes/_authenticated/prospects_.$id.agents.$missionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -193,6 +195,16 @@ const ApiPublicDeskRunnerRoute = ApiPublicDeskRunnerRouteImport.update({
   path: '/api/public/desk-runner',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRoutinesRunnerRoute = ApiPublicRoutinesRunnerRouteImport.update({
+  id: '/api/public/routines-runner',
+  path: '/api/public/routines-runner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTeamBackgroundRoute = ApiPublicTeamBackgroundRouteImport.update({
+  id: '/api/public/team-background',
+  path: '/api/public/team-background',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProspectsIdAgentsMissionIdRoute =
   AuthenticatedProspectsIdAgentsMissionIdRouteImport.update({
     id: '/prospects_/$id/agents/$missionId',
@@ -229,6 +241,8 @@ export interface FileRoutesByFullPath {
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
+  '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
+  '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -261,6 +275,8 @@ export interface FileRoutesByTo {
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
+  '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
+  '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -295,6 +311,8 @@ export interface FileRoutesById {
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
+  '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
+  '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/_authenticated/prospects_/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
@@ -329,6 +347,8 @@ export interface FileRouteTypes {
     | '/api/public/agents-runner'
     | '/api/public/demo'
     | '/api/public/desk-runner'
+    | '/api/public/routines-runner'
+    | '/api/public/team-background'
     | '/prospects/'
     | '/prospects/$id/agents/$missionId'
   fileRoutesByTo: FileRoutesByTo
@@ -361,6 +381,8 @@ export interface FileRouteTypes {
     | '/api/public/agents-runner'
     | '/api/public/demo'
     | '/api/public/desk-runner'
+    | '/api/public/routines-runner'
+    | '/api/public/team-background'
     | '/prospects'
     | '/prospects/$id/agents/$missionId'
   id:
@@ -394,6 +416,8 @@ export interface FileRouteTypes {
     | '/api/public/agents-runner'
     | '/api/public/demo'
     | '/api/public/desk-runner'
+    | '/api/public/routines-runner'
+    | '/api/public/team-background'
     | '/_authenticated/prospects/'
     | '/_authenticated/prospects_/$id/agents/$missionId'
   fileRoutesById: FileRoutesById
@@ -414,6 +438,8 @@ export interface RootRouteChildren {
   ApiPublicAgentsRunnerRoute: typeof ApiPublicAgentsRunnerRoute
   ApiPublicDemoRoute: typeof ApiPublicDemoRoute
   ApiPublicDeskRunnerRoute: typeof ApiPublicDeskRunnerRoute
+  ApiPublicRoutinesRunnerRoute: typeof ApiPublicRoutinesRunnerRoute
+  ApiPublicTeamBackgroundRoute: typeof ApiPublicTeamBackgroundRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -628,6 +654,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDeskRunnerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/routines-runner': {
+      id: '/api/public/routines-runner'
+      path: '/api/public/routines-runner'
+      fullPath: '/api/public/routines-runner'
+      preLoaderRoute: typeof ApiPublicRoutinesRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/team-background': {
+      id: '/api/public/team-background'
+      path: '/api/public/team-background'
+      fullPath: '/api/public/team-background'
+      preLoaderRoute: typeof ApiPublicTeamBackgroundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/prospects_/$id/agents/$missionId': {
       id: '/_authenticated/prospects_/$id/agents/$missionId'
       path: '/prospects/$id/agents/$missionId'
@@ -696,6 +736,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAgentsRunnerRoute: ApiPublicAgentsRunnerRoute,
   ApiPublicDemoRoute: ApiPublicDemoRoute,
   ApiPublicDeskRunnerRoute: ApiPublicDeskRunnerRoute,
+  ApiPublicRoutinesRunnerRoute: ApiPublicRoutinesRunnerRoute,
+  ApiPublicTeamBackgroundRoute: ApiPublicTeamBackgroundRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

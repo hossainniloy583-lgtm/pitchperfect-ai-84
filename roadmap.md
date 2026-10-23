@@ -1,12 +1,20 @@
 # Roadmap
 
+## Rover Team HQ — Phase B
+- [x] Add record_create with shared persistence, dedupe, provenance and atomic 25-record mission cap
+- [x] Add owner-scoped routines/events/runs, server plan limits, cooldown, circuit breaker and leases
+- [x] Add schedule/event runner and database event triggers; preserve pause, budgets and policies
+- [x] Add five off-by-default templates, Routines controls/history, roster/activity and daily brief
+- [x] Full suite 173 passed, automatic type/build OK, authenticated 1280px/390px forms, plan → researcher → Verifier PASS → artifact approval; fixtures removed
+- [ ] Published closed-tab background runner and scheduled daily brief — NOT RUN: latest callbacks require publishing; no deployment requested
+
 ## Rover Team HQ — Phase A
 - [x] Add enforced action guardrails, owner-only approvals/notebooks, atomic budgets and global pause
 - [x] Extend existing missions to account scope; preserve per-prospect workflows and approval-gated CRM writes
 - [x] Build Team HQ roster/chat/approvals/activity/usage, Rules and Manage agents notebooks
 - [x] Full suite 149 passed; authenticated 1280px/390px, saved pause/notebooks, real cited Lead replies, foreign notebook invisibility and denied direct writes verified
-- [ ] Full account-wide specialist/background execution and exact-output approval click-through — not yet exercised end-to-end
-- [ ] Account-wide automated prospect creation/update — intentionally not enabled; outputs remain internal pending human review
+- [x] Account-wide plan/specialist/Verifier/artifact approval verified in Phase B; published closed-tab test still awaits deployment
+- [x] Account-wide Scout record creation guarded in Phase B; server dedupe and 25 cap tested with real rows
 
 ## Pipeline redesign completion
 - [x] Install supplied Board/List/Today layout, side panel and lost dialog without redesigning other pages

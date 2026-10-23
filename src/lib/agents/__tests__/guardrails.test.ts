@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ACTIONS, DEFAULT_AUTONOMY, capsFor, decideAction, effectiveLevel, fenceUntrusted, isAccountMission, notesToEvict } from "../guardrails";
 describe("server-owned agent guardrails", () => {
   it("uses the requested default ladder for every catalog action", () => {
-    expect(ACTIONS.length).toBe(13);
-    expect(DEFAULT_AUTONOMY).toEqual({research:"auto",web_search:"auto",site_check:"auto",note_write:"auto",draft_create:"auto_notify",task_create:"auto_notify",stage_suggest:"auto_notify",stage_change:"ask",contact_reveal:"ask",spend_credits:"ask",send_message:"never",delete_data:"never",external_post:"never"});
+    expect(ACTIONS.length).toBe(14);
+    expect(DEFAULT_AUTONOMY).toEqual({research:"auto",web_search:"auto",site_check:"auto",note_write:"auto",draft_create:"auto_notify",task_create:"auto_notify",stage_suggest:"auto_notify",record_create:"auto_notify",stage_change:"ask",contact_reveal:"ask",spend_credits:"ask",send_message:"never",delete_data:"never",external_post:"never"});
   });
   it.each(["send_message","external_post","contact_reveal"] as const)("locks %s to exact-version approval", action => {
     expect(effectiveLevel(action,{[action]:"auto"})).toBe("ask");

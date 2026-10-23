@@ -11,7 +11,7 @@ export const getTeamHQ=createServerFn({method:"POST"}).middleware([requireSupaba
   const settings=await agentSettings(uid);
   const today=localDate(new Date().toISOString(),settings.timezone);
   const [missions,tasks,artifacts,approvals,traces,notes,steps,credits]=await Promise.all([
-    sb.from("agent_missions").select("id,prospect_id,title,status,plan,goal,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(100),
+    sb.from("agent_missions").select("id,prospect_id,title,status,plan,goal,created_at").eq("user_id",uid).is("brief_date",null).order("created_at",{ascending:false}).limit(100),
     sb.from("agent_tasks").select("id,mission_id,agent,instruction,status,error").eq("user_id",uid).in("status",["running","queued"]).limit(200),
     sb.from("agent_artifacts").select("id,mission_id,agent,title,kind,body,status,verdict,approval_version").eq("user_id",uid).eq("status","pending").order("created_at",{ascending:false}).limit(100),
     sb.from("agent_action_approvals").select("*").eq("user_id",uid).eq("status","pending").order("created_at",{ascending:false}).limit(100),
@@ -60,8 +60,9 @@ export const decideAgentAction=createServerFn({method:"POST"}).middleware([requi
     const {error}=await db.from("agent_action_approvals").update({body:data.body,version:a.version+1,status:"pending"}).eq("id",a.id).eq("version",a.version);if(error)throw new Error("Could not edit approval.");
     if(a.task_id) {
       const {data:task}=await db.from("agent_tasks").select("pending_output").eq("id",a.task_id).eq("user_id",context.userId).maybeSingle();
-      const output=task?.pending_output as {artifact?:{body:string};note?:string}|null;
+      const output=task?.pending_output as {artifact?:{body:string};note?:string;records?:unknown[]}|null;
       if(output && a.action_type==="draft_create" && output.artifact) {output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
+      else if(output && a.action_type==="record_create") {let records:unknown;try{records=JSON.parse(data.body);}catch{throw new Error("Record approval must contain valid company data.");}if(!Array.isArray(records)||records.length>25)throw new Error("Review at most 25 records.");output.records=records;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
       else if(output && a.action_type==="note_write") {output.note=data.body.slice(0,500);await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
       else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("user_id",context.userId);
     }

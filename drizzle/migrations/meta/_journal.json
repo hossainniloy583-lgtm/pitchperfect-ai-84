@@ -190,6 +190,34 @@
       "when": 1792787032242,
       "tag": "0026_agent_pending_output",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1792787505728,
+      "tag": "0027_team_routines_events_and_record_creation",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1792787592905,
+      "tag": "0028_team_record_atomic_persistence",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1792787713705,
+      "tag": "0029_routine_failure_and_record_identity_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1792788449229,
+      "tag": "0030_team_managed_background_wake_boundary",
+      "breakpoints": true
     }
   ]
 }

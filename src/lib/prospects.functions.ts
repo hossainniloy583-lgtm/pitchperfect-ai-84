@@ -100,24 +100,8 @@ export const createProspect = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "heavy_write");
 
-    const { data: row, error } = await context.supabase
-      .from("prospects")
-      .insert({
-        user_id: context.userId,
-        business_name: data.business_name.trim().slice(0, 200),
-        industry: data.industry,
-        country: data.country || null,
-        city: data.city?.trim() || null,
-        website: data.website || null,
-        instagram: data.instagram || null,
-        facebook: data.facebook || null,
-        linkedin: data.linkedin || null,
-        notes: data.notes?.slice(0, 2000) || null,
-      })
-      .select()
-      .single();
-    if (error) throw new Error("Could not save this prospect.");
-    return row;
+    const {persistProspect}=await import("./prospect-create.server");
+    return await persistProspect(context.supabase,context.userId,data) as import("@/integrations/supabase/types").Database["public"]["Tables"]["prospects"]["Row"];
   });
 
 export const updateProspect = createServerFn({ method: "POST" })
