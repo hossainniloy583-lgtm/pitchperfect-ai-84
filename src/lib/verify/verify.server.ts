@@ -23,7 +23,7 @@ export async function verifyOutput(input: VerifyInput) {
   const body = input.body.slice(0, 8000);
   const hash = await bodyHash(body);
   const { data: prev } = await db.from("verifications").select("id,version,body_hash,status,rounds,verdict").eq("source_kind", input.sourceKind).eq("source_id", input.sourceId).eq("user_id", input.userId).order("version", { ascending: false }).limit(1).maybeSingle();
-  if (prev && prev.body_hash === hash && !input.ai) return { id: prev.id as string, verdict: prev.verdict as CourtVerdict, reused: true };
+  if (prev && prev.body_hash === hash && !input.ai && (!input.aiVerdict || prev.status !== "pending" || mapAiVerdict(input.aiVerdict) === null)) return { id: prev.id as string, verdict: prev.verdict as CourtVerdict, reused: true };
 
   let workspaceId: string | null = null;
   if (input.prospectId) {
