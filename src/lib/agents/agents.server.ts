@@ -51,12 +51,17 @@ export async function aiJson<T>(opts: {
       text: { format: { type: "json_schema", name: opts.schemaName, strict: true, schema: opts.schema } },
     }),
   });
-  if (res.status === 402) throw new AgentError("credits", "Rover's AI usage balance is empty. Add AI credits to continue.");
-  if (res.status === 429) throw new AgentError("rate_limit", "The AI service is busy. Rover will retry shortly.");
-  if (res.status === 403) {
-    const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new AgentError("denied", "The AI service refused this request.");
+  if (!res.ok) {
+    const body=await res.json().catch(()=>null) as {message?:string}|null;
+    const message=body?.message;
+    if(res.status===402)throw new AgentError("credits",message??"AI credits are unavailable. Add AI credits to continue.");
+    if(res.status===403)throw new AgentError("denied",message??"The AI service refused access.");
+    if(res.status===401)throw new AgentError("config",message??"AI is not configured.");
+    if(res.status===404)throw new AgentError("unavailable",message??"The requested AI endpoint is unavailable.");
+    if(res.status===400)throw new AgentError("config",message??"The AI request needs correction.");
   }
+  if (res.status === 429) throw new AgentError("rate_limit", "The AI service is busy. Rover will retry shortly.");
+
   if (!res.ok || !res.body) {
     console.error("agent AI error", res.status);
     throw new AgentError("ai", "The AI service is unavailable right now.");
@@ -65,6 +70,7 @@ export async function aiJson<T>(opts: {
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
+  let refused=false;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -77,6 +83,7 @@ export async function aiJson<T>(opts: {
       if (!payload || payload === "[DONE]") continue;
       try {
         const ev = JSON.parse(payload) as { type?: string; delta?: string; response?: { usage?: { input_tokens?: number; output_tokens?: number } } };
+        if(ev.type?.includes("refusal"))refused=true;
         if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
         if (ev.type === "response.completed" && ev.response?.usage) opts.onUsage?.({ input: ev.response.usage.input_tokens ?? 0, output: ev.response.usage.output_tokens ?? 0 });
       } catch {
@@ -84,6 +91,7 @@ export async function aiJson<T>(opts: {
       }
     }
   }
+  if(refused||!text.trim())throw new AgentError("refusal","The AI service declined to produce this response.");
   try {
     const s = text.indexOf("{");
     const e = text.lastIndexOf("}");
@@ -380,7 +388,8 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
   const { data: mission } = await db.from("agent_missions").select("*").eq("id", missionId).eq("user_id", userId).maybeSingle();
   if (!mission) throw new AgentError("not_found", "Mission not found.");
   if (mission.status !== "running") return { state: mission.status };
-  if ((await agentSettings(userId)).paused) {
+  const settings=await agentSettings(userId);
+  if (settings.paused||settings.blocked) {
     const { auditAction } = await import("./guardrails.server");
     await auditAction(userId,missionId,"lead","research","blocked","global_pause");
     return { state: "paused" };
@@ -390,7 +399,7 @@ export async function runTick(userId: string, missionId: string): Promise<{ stat
   const nowIso = new Date().toISOString();
   const { data: all } = await db.from("agent_tasks").select("*").eq("mission_id", missionId).order("position");
   const doneIds = new Set((all ?? []).filter((t) => t.status === "completed" || t.status === "skipped").map((t) => t.id));
-  const runnable = pickRunnable(all ?? [], doneIds, nowIso);
+  const runnable = pickRunnable((all ?? []).filter(t=>!t.next_retry_at||t.next_retry_at<=nowIso), doneIds, nowIso);
   if (!runnable.length) {
     const live = (all ?? []).some((t) => t.status === "running" || t.status === "queued");
     if (live) return { state: "running" };
@@ -598,9 +607,10 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     const e = err instanceof AgentError ? err : new AgentError("ai", "Unexpected agent failure.");
     if (!(err instanceof AgentError)) console.error("agent task failed", err);
     if (e.code === "budget") await tr("ai", t0, "blocked", { decision: "blocked", rule: e.message });
-    const out = decideFailure(agent, e.code, attempt);
+    const {recordAIBlock}=await import("./ai-block.server");await recordAIBlock(userId,e);
+    const out = e.code==="refusal"?"escalate":decideFailure(agent, e.code, attempt);
     if (out === "retry") {
-      await db.from("agent_tasks").update({ status: "queued", last_error_code: e.code }).eq("id", task.id);
+      await db.from("agent_tasks").update({ status: "queued", last_error_code: e.code, next_retry_at:new Date(Date.now()+Math.min(120000,10000*2**attempt)+Math.random()*3000).toISOString() }).eq("id", task.id);
       return { state: "retry" };
     }
     if (out === "pause") {
@@ -638,8 +648,9 @@ async function finishMission(userId: string, missionId: string, prospectId: stri
       await say(userId,missionId,"lead",err.message);
       return;
     }
-    await db.from("agent_missions").update({ status: "completed" }).eq("id", missionId);
-    await say(userId, missionId, "lead", `Mission complete. Review the outputs on the right. ${err instanceof AgentError && err.code === "credits" ? "(Summary skipped: AI usage balance is empty.)" : ""}`, { kind: "summary" });
+    const {recordAIBlock}=await import("./ai-block.server");await recordAIBlock(userId,err);
+    await db.from("agent_missions").update({ status: "paused" }).eq("id", missionId);
+    await say(userId, missionId, "lead", `Summary stopped: ${err instanceof Error?err.message:"AI unavailable"}. Review the saved outputs.`, { kind: "summary" });
   }
 }
 
