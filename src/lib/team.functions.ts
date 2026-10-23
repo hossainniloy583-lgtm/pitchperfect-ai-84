@@ -62,14 +62,14 @@ export const decideAgentAction=createServerFn({method:"POST"}).middleware([requi
     if(a.task_id) {
       const {data:task}=await db.from("agent_tasks").select("pending_output").eq("id",a.task_id).eq("user_id",context.userId).maybeSingle();
       const output=task?.pending_output as {artifact?:{body:string};note?:string;records?:unknown[]}|null;
-      if(output && a.action_type==="draft_create" && output.artifact) {output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
+      if(output && a.action_type==="draft_create" && output.artifact) {const before=output.artifact.body;output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);const {recordDraftEdit}=await import("./agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await recordDraftEdit(context.userId,a.mission_id,taskRow?.agent??"writer",null,before,data.body,missionRow?.prospect_id??null);}
       else if(output && a.action_type==="record_create") {let records:unknown;try{records=JSON.parse(data.body);}catch{throw new Error("Record approval must contain valid company data.");}if(!Array.isArray(records)||records.length>25)throw new Error("Review at most 25 records.");output.records=records;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
       else if(output && a.action_type==="note_write") {output.note=data.body.slice(0,500);await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
       else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("user_id",context.userId);
     }
   }else{
     const {data:changed,error}=await db.from("agent_action_approvals").update({status:data.action==="approve"?"approved":"rejected"}).eq("id",a.id).eq("version",a.version).eq("status","pending").select("id");if(error||!changed?.length)throw new Error("Approval changed.");
-    if(data.action==="reject"&&a.task_id)await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("user_id",context.userId);
+    if(data.action==="reject"&&a.task_id){await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("user_id",context.userId);if(data.reason?.trim()){const {learnFromRejection}=await import("./agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await learnFromRejection(context.userId,a.mission_id,taskRow?.agent??"writer",data.reason,null,missionRow?.prospect_id??null);}}
     await db.from("agent_missions").update({status:"running"}).eq("id",a.mission_id).eq("user_id",context.userId).eq("status","waiting_approval");
   }
   const {auditAction}=await import("./agents/guardrails.server");await auditAction(context.userId,a.mission_id,"user",a.action_type as Action,data.action,`human_${data.action}:version_${a.version}`,a.task_id??undefined);
