@@ -23,7 +23,15 @@ export async function startRoutine(r:Routine,key:string,prospectId:string|null=n
  if(error)throw new Error("Could not claim routine run.");if(!run)return {state:"duplicate_or_cooldown"};
  try{
    const agent=r.agent_id as AgentId;
-   const steps=[{agent,instruction:r.instruction},...(agent==="verifier"?[]:[{agent:"verifier" as AgentId,instruction:"Audit all routine outputs. Flag unsupported claims. Never approve or send."}])];
+   // A routine referencing a playbook runs the playbook's steps (re-validated at run time).
+   let steps:{agent:string;instruction:string}[];
+   if(r.playbook_id){
+     const {loadPlaybookSteps,recordPlaybookUse}=await import("./playbooks.functions");
+     const pb=await loadPlaybookSteps(r.user_id,r.playbook_id);
+     steps=pb.steps.map(s=>({agent:s.agent_id,instruction:s.instruction}));
+     await recordPlaybookUse(r.user_id,r.playbook_id);
+   }else steps=[{agent,instruction:r.instruction}];
+   steps=[...steps,...(agent==="verifier"&&!r.playbook_id?[]:[{agent:"verifier" as AgentId,instruction:"Audit all routine outputs. Flag unsupported claims. Never approve or send."}])];
    const automatic=autoPlan(steps.flatMap(s=>routineActions(s.agent)),b.autonomy);
    const {data:m,error:me}=await sb.from("agent_missions").insert({user_id:r.user_id,prospect_id:prospectId,routine_id:r.id,chain_depth:depth,kind:"mission",goal:r.instruction,title:`Routine: ${r.name}`,status:"planning",plan:{steps,agents:["lead",...steps.map(s=>s.agent)]} as never}).select("id").single();if(me||!m)throw new Error("Could not create routine mission.");
    await sb.from("routine_runs").update({mission_id:m.id,status:automatic?"running":"waiting_approval"}).eq("id",run);
