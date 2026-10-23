@@ -47,8 +47,10 @@ export async function enforceAction(userId: string, missionId: string, agent: st
 }
 export async function notebookContext(userId: string, agent: string) {
   const sb=await db();
-  const {data}=await sb.from("agent_notes").select("body,source,pinned").eq("user_id",userId).eq("agent_id",agent).order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(50);
-  return fenceUntrusted({notebook:data??[]});
+  const {data}=await sb.from("agent_notes").select("body,source,pinned,created_at").eq("user_id",userId).eq("agent_id",agent).order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(50);
+  // Pinned user notes first, then user notes, then learned notes: learning never outranks the user.
+  const { orderNotesForPrompt } = await import("./learning");
+  return fenceUntrusted({notebook:orderNotesForPrompt(data??[])});
 }
 export async function prospectOptedOut(userId: string, prospectId: string | null) {
   if(!prospectId) return false;

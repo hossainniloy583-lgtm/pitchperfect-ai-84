@@ -38,8 +38,8 @@ export const listMissions = createServerFn({ method: "POST" })
 
 export const createMission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { prospectId: string | null; goal: string; kind: "mission" | "chat" }) =>
-    z.object({ prospectId: uuid.nullable(), goal: z.string().trim().min(2).max(1500), kind: z.enum(["mission", "chat"]) }).parse(d),
+  .inputValidator((d: { prospectId: string | null; goal: string; kind: "mission" | "chat"; playbookId?: string }) =>
+    z.object({ prospectId: uuid.nullable(), goal: z.string().trim().min(2).max(1500), kind: z.enum(["mission", "chat"]), playbookId: uuid.optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -56,9 +56,13 @@ export const createMission = createServerFn({ method: "POST" })
       if (!hasFeature(ent.plan, "full_report")) throw new Error("Rover Team missions are available on Starter and above. Ask Rover is free on every plan.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.playbookId) {
+      const { data: pb } = await supabase.from("agent_playbooks").select("id").eq("id", data.playbookId).eq("user_id", userId).eq("archived", false).maybeSingle();
+      if (!pb) throw new Error("Playbook not found.");
+    }
     const { data: m, error } = await supabaseAdmin
       .from("agent_missions")
-      .insert({ user_id: userId, prospect_id: data.prospectId, kind: data.kind, goal: data.goal, title: data.goal.slice(0, 80), status: data.kind === "chat" ? "chat" : "planning" })
+      .insert({ user_id: userId, prospect_id: data.prospectId, kind: data.kind, goal: data.goal, title: data.goal.slice(0, 80), status: data.kind === "chat" ? "chat" : "planning", playbook_id: data.playbookId ?? null })
       .select("id")
       .single();
     if (error || !m) throw new Error("Could not start this mission.");
@@ -206,6 +210,9 @@ export const artifactAction = createServerFn({ method: "POST" })
 
     if (data.action === "edit") {
       if (!data.body?.trim()) throw new Error("Draft cannot be empty.");
+      // Learning: store the before/after so the authoring agent can learn the user's style.
+      const { recordDraftEdit } = await import("./agents/learning.server");
+      await recordDraftEdit(userId, m.id, art.agent, art.id, art.body, data.body.trim(), m.prospect_id);
       // Any edit bumps the version, so an approval made against older content is rejected.
       await db.from("agent_artifacts").update({ body: data.body.trim(), approval_version: art.approval_version + 1, ...(art.status === "approved" ? { status: "pending" } : {}) }).eq("id", art.id);
       if (art.verdict === "REVISION REQUIRED") {
@@ -219,6 +226,11 @@ export const artifactAction = createServerFn({ method: "POST" })
     }
     if (data.action === "reject") {
       await db.from("agent_artifacts").update({ status: "rejected" }).eq("id", art.id).eq("status", "pending");
+      // Learning: a rejection reason feeds the authoring agent's notebook.
+      if (data.note?.trim()) {
+        const { learnFromRejection } = await import("./agents/learning.server");
+        await learnFromRejection(userId, m.id, art.agent, data.note, art.id, m.prospect_id);
+      }
       return { ok: true };
     }
     if (data.action === "revise") {
