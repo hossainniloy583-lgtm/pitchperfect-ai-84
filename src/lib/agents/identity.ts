@@ -20,7 +20,18 @@ export type ResolvedAgent = (typeof AGENTS)[AgentId] & {
   initials: string;
 };
 
+export type CustomAgentInfo = {
+  slug: string;
+  base_agent: string;
+  name: string;
+  role: string;
+  color: string;
+  avatar_path: string | null;
+  enabled: boolean;
+};
+
 let overrides: Record<string, IdentityOverride> = {};
+let customs: Record<string, CustomAgentInfo> = {};
 let version = 0;
 const listeners = new Set<() => void>();
 
@@ -30,7 +41,30 @@ export function setIdentityOverrides(list: IdentityOverride[]) {
   listeners.forEach((l) => l());
 }
 
+export function setCustomAgents(list: CustomAgentInfo[]) {
+  customs = Object.fromEntries(list.map((c) => [`custom:${c.slug}`, c]));
+  version++;
+  listeners.forEach((l) => l());
+}
+
 export function resolveAgent(id: string, source: Record<string, IdentityOverride> = overrides): ResolvedAgent {
+  const custom = customs[id];
+  if (custom) {
+    return {
+      id: id as AgentId,
+      name: custom.name,
+      short: custom.name.split(/\s+/)[0] ?? custom.name,
+      role: custom.role,
+      color: custom.color,
+      working: "Working",
+      webSearch: false,
+      defaultName: custom.name,
+      avatarUrl: custom.avatar_path ? `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/agent-avatars/${custom.avatar_path}` : null,
+      enabled: custom.enabled,
+      overridden: true,
+      initials: custom.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+    };
+  }
   const def = AGENTS[id as AgentId] ?? AGENTS.lead;
   const o = source[def.id];
   const name = o?.display_name?.trim() || def.name;
