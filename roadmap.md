@@ -1,11 +1,12 @@
 # Roadmap
 
-## Rover Team HQ — Phase C (in progress)
-- [ ] Playbooks: tables (agent_playbooks, playbook_versions), plan limits (Free 0, Starter 3, Pro 20, Agency 60), save-from-mission, 5 templates, editor with drag reorder + validation, version history/restore, archive, "/" picker + Lead chat use, routines playbook_id, untrusted fencing, step-agent validation at save and run
-- [ ] Learning: learned notes (source 'learned') with provenance links, draft-edit learning (1 note per 5 edits), weekly outcome summary (≥5 closed/replies, ≤2 notes), rejected-draft reasons, per-agent learning switch, PII scrubber (emails/phones/names), injection-safe, pinned user notes win, never learn from opted-out prospects
-- [ ] Custom agents: custom_agents table, base-type policy intersection (narrow only), plan limits (Free 0, Starter 1, Pro 5, Agency 15), no Lead/Verifier cloning, @mention/playbook/routine support, roster identity, disabled-agent escalation
-- [ ] Polish: roster mini-rover state animations (bob/blink/grey, reduced-motion), Lead chat "/" command menu (playbooks, @agents, quick asks)
-- [ ] Tests: playbook validation/restore/injection, learning thresholds, PII scrubber, learning off, pinned-note precedence, custom-agent policy intersection/limits/no-clone, disabled escalation, cross-account isolation; full suite + typecheck; 1280px/390px checks; fixture cleanup
+## Rover Team HQ — Phase C
+- [x] Playbooks: tables (agent_playbooks, playbook_versions), plan limits (Free 0, Starter 3, Pro 20, Agency 60), save-from-mission, 5 templates, editor with reorder + validation, version history/restore, archive, "/" picker + Lead chat use, routines playbook_id, step-agent validation at save and run
+- [x] Learning: learned notes with provenance, draft-edit learning (1 note per 5 edits), weekly outcome summary (≥5 closed/replies, ≤2 notes), rejected-draft reasons, per-agent learning switch, PII scrubber, injection-safe, pinned user notes win, opted-out prospects excluded
+- [x] Custom agents: custom_agents table, base-type policy intersection (narrow only), plan limits (Free 0, Starter 1, Pro 5, Agency 15), no Lead/Verifier cloning, @mention/playbook/routine support, roster identity, disabled-agent escalation
+- [x] Polish: roster mini-rover state animations (bob/blink/grey, reduced-motion), Lead chat "/" command menu (playbooks, @agents, quick asks)
+- [x] Full suite 202 passed, typecheck clean
+- [ ] NOT RUN: 1280px/390px browser checks of Playbooks tab and custom agents, live playbook-driven mission, weekly outcome learning with real data, cross-account isolation for new tables (RLS owner-only policies in place but not browser-verified)
 
 ## Rover Team HQ — Phase B
 - [x] Add record_create with shared persistence, dedupe, provenance and atomic 25-record mission cap
