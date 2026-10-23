@@ -492,9 +492,14 @@ async function trace(row: { userId: string; missionId: string; taskId?: string; 
 async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promise<{ state: string }> {
   const db = await admin();
   const missionId = mission.id;
-  const agent = task.agent as AgentId;
-  const def = AGENTS[agent];
-  const pol = AGENT_POLICY[agent];
+  const agent = task.agent;
+  const resolved = await resolveRunAgent(userId, agent);
+  const def = resolved.def;
+  const pol = resolved.pol;
+  const base = resolved.base;
+  // Policy checks resolve custom agent -> base policy intersect chosen tools.
+  const toolOk = (tool: Tool) => (pol.tools.includes(tool) ? { allowed: true, rule: `${agent}.tools` } : { allowed: false, rule: `${agent} may not use ${tool}` });
+  const artifactOk = (kind: string) => (pol.artifacts.includes(kind) ? { allowed: true, rule: `${agent}.artifacts` } : { allowed: false, rule: `${agent} may not produce ${kind}` });
   const attempt = task.attempts ?? 1;
   const t0 = Date.now();
   const tr = (tool: string, started: number, result: string, extra: { decision?: "allowed" | "blocked"; rule?: string; error_code?: string | null; tokens?: { input: number; output: number } | null; sources?: number } = {}) =>
