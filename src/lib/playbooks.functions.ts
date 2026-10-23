@@ -36,7 +36,7 @@ export const savePlaybook = createServerFn({ method: "POST" }).middleware([requi
   const { enforceRateLimit } = await import("./rate-limit.server");
   await enforceRateLimit(context.userId, "write");
   const customs = await customsOf(context.supabase as never, context.userId);
-  const errors = validatePlaybook({ name: data.name, description: data.description ?? "", steps: data.steps, applies_to: data.applies_to }, stepAgents(customs));
+  const errors = validatePlaybook({ name: data.name, description: data.description ?? "", steps: data.steps, applies_to: data.applies_to as { stages?: string[]; industries?: string[]; services?: string[] } | undefined }, stepAgents(customs));
   if (errors.length) throw new Error(errors[0]);
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const row = { user_id: context.userId, name: data.name, description: data.description ?? "", steps: data.steps as never, applies_to: (data.applies_to ?? {}) as never, updated_at: new Date().toISOString() };

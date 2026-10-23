@@ -47,7 +47,7 @@ function CustomRow({ agent: a, onRefresh }: { agent: CA["agents"][number]; onRef
   return (
     <div className="flex flex-wrap items-center gap-3 py-3">
       <div className="mini-rover grid size-9 place-items-center rounded-lg" style={{ background: `color-mix(in oklab, ${a.color} 12%, var(--card))`, color: a.color }}>
-        {a.avatar_path ? <img src={`${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/agent-avatars/${a.avatar_path}`} alt={a.name} className="size-9 rounded-lg object-cover" /> : <Bot className="size-5" />}
+        {a.avatar_path ? <img src={`${import.meta.env["VITE_SUPABASE_URL"]}/storage/v1/object/public/agent-avatars/${a.avatar_path}`} alt={a.name} className="size-9 rounded-lg object-cover" /> : <Bot className="size-5" />}
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{a.name} {!a.enabled && <Badge variant="secondary">Off</Badge>}</p>

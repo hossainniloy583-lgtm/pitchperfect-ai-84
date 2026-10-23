@@ -59,7 +59,7 @@ export function resolveAgent(id: string, source: Record<string, IdentityOverride
       working: "Working",
       webSearch: false,
       defaultName: custom.name,
-      avatarUrl: custom.avatar_path ? `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/agent-avatars/${custom.avatar_path}` : null,
+      avatarUrl: custom.avatar_path ? `${import.meta.env["VITE_SUPABASE_URL"]}/storage/v1/object/public/agent-avatars/${custom.avatar_path}` : null,
       enabled: custom.enabled,
       overridden: true,
       initials: custom.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),

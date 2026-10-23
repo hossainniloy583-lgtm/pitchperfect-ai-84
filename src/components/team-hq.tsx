@@ -7,6 +7,7 @@ import { ArrowUp, Bot, Lock, Pencil, Pin, Plus, Trash2, X, Check, ExternalLink }
 import { toast } from "sonner";
 import { AppShell } from "./app-shell";
 import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
 import { Textarea } from "./ui/textarea";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
