@@ -53,12 +53,16 @@ function Roster({data}:{data:HQ}) {
   })}</div>;
 }
 function LeadChat({data}:{data:HQ}) {
-  const accounts=data.missions.filter(m=>!m.prospect_id),[selected,setSelected]=useState<string>(),[text,setText]=useState(""),[busy,setBusy]=useState(false);
+  const accounts=data.missions.filter(m=>!m.prospect_id),[selected,setSelected]=useState<string>(),[text,setText]=useState(""),[busy,setBusy]=useState(false),[playbookId,setPlaybookId]=useState<string>();
   useEffect(()=>{const mission=new URLSearchParams(window.location.search).get("mission");if(mission)setSelected(mission);},[]);
   const id=selected??accounts[0]?.id;
   const tick=useServerFn(tickMission);
-  const get=useServerFn(getMission),create=useServerFn(createMission),send=useServerFn(sendMissionMessage),control=useServerFn(controlMission);
+  const get=useServerFn(getMission),create=useServerFn(createMission),send=useServerFn(sendMissionMessage),control=useServerFn(controlMission),loadPlaybooks=useServerFn(getPlaybooks);
   const {data:room}=useQuery({queryKey:["hq-mission",id],queryFn:()=>id?get({data:{id}}):null,enabled:!!id,refetchInterval:3000});
+  const {data:playbooks}=useQuery({queryKey:["playbooks"],queryFn:()=>loadPlaybooks()});
+  const activePlaybooks=(playbooks?.playbooks??[]).filter(p=>!p.archived);
+  const slashOpen=text.startsWith("/");
+  const QUICK_ASKS=["Who should I follow up today?","Summarize this week","What did you do overnight?"];
   const qc=useQueryClient(),resolve=useAgentIdentities();
   useEffect(()=>{
     if(!id||room?.mission.status!=="running"||data.settings.paused)return;
