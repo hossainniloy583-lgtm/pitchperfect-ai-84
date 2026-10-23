@@ -1,5 +1,11 @@
 # Roadmap
 
+## Rover Team HQ — Phase A
+- [ ] Add and enforce action guardrails, owner-only settings/approvals/notebooks, atomic budgets and global pause
+- [ ] Extend existing missions to account scope and preserve per-prospect workflows
+- [ ] Build Team HQ roster/chat/approvals/activity/usage, Rules and Manage agents notebooks
+- [ ] Run full tests, check automatic type/build results, verify authenticated desktop/mobile and ownership isolation
+
 ## Pipeline redesign completion
 - [x] Install supplied Board/List/Today layout, side panel and lost dialog without redesigning other pages
 - [x] Reset follow-up progression server-side on status changes; add regression coverage
