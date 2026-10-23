@@ -1,32 +1,180 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowUpRight, ShieldCheck, CircleAlert, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bot, Check, CircleAlert, CircleCheck, CircleHelp, FileText, Inbox, Megaphone, Repeat, RefreshCw, Search, ShieldCheck, Sparkles, Undo2, X, BookOpen, KeyRound, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
-import { listPendingDecisions } from "@/lib/agents.functions";
+import { cn } from "@/lib/utils";
+import { listDocket, getCase, courtDecide } from "@/lib/verify.functions";
+import { caseLinks, filterDocket, ruleLabel, sentenceSupport, SOURCE_LABEL, type DocketFilter, type CourtVerdict, type SourceKind, type Finding } from "@/lib/verify/verify";
+import { freshness, STATUS_LABEL, type EvidenceItem } from "@/lib/evidence";
+import { resolveAgent } from "@/lib/agents/identity";
 
 export const Route = createFileRoute("/_authenticated/verifier")({
   head: () => ({ meta: [
     { title: "Verifier court — Rover" },
-    { name: "description", content: "Review pending Rover Team outputs and evidence in their prospect mission." },
+    { name: "description", content: "One review room for every draft, proposal and agent action before it leaves Rover." },
     { name: "robots", content: "noindex" },
     { property: "og:title", content: "Verifier court — Rover" },
-    { property: "og:description", content: "Your pending Rover Team decisions and source-linked reviews." },
+    { property: "og:description", content: "Sentence-by-sentence evidence checks and approvals for everything Rover produces." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
   component: VerifierCourt,
 });
 
+const VERDICT: Record<CourtVerdict, { label: string; cls: string; Icon: typeof Check }> = {
+  pass: { label: "Pass", cls: "text-success border-success/30", Icon: CircleCheck },
+  pass_with_warnings: { label: "Warnings", cls: "text-warning border-warning/40", Icon: TriangleAlert },
+  revision_required: { label: "Revision required", cls: "text-destructive border-destructive/30", Icon: CircleAlert },
+  insufficient_evidence: { label: "Insufficient evidence", cls: "text-destructive border-destructive/30", Icon: CircleHelp },
+};
+const SOURCE_ICON: Record<SourceKind, typeof Check> = { mission_artifact: Bot, outreach_message: Megaphone, routine_output: Repeat, playbook_output: BookOpen, proposal: FileText, action_approval: KeyRound };
+const FILTERS: { id: DocketFilter; label: string }[] = [{ id: "needs_you", label: "Needs you" }, { id: "failed", label: "Failed" }, { id: "warnings", label: "Warnings" }, { id: "auto_passed", label: "Auto-passed" }, { id: "decided", label: "Decided" }];
+
+function VerdictPill({ v }: { v: CourtVerdict }) {
+  const s = VERDICT[v];
+  return <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide", s.cls)}><s.Icon className="size-3" aria-hidden />{s.label}</span>;
+}
+function AgentDot({ id }: { id: string | null }) {
+  if (!id) return null;
+  const a = resolveAgent(id);
+  return <span title={a.name} className="grid size-6 shrink-0 place-items-center rounded-md" style={{ background: `color-mix(in oklab, ${a.color} 14%, var(--card))`, color: a.color }}><Bot className="size-3.5" aria-hidden /><span className="sr-only">{a.name}</span></span>;
+}
+
 function VerifierCourt() {
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: ["pending-decisions"], queryFn: () => listPendingDecisions() });
-  return <AppShell title="Verifier court" subtitle="Rover Team outputs awaiting your decision" actions={<Button variant="outline" size="icon" aria-label="Refresh reviews" onClick={() => refetch()}><RefreshCw className="size-4" /></Button>}>
-    <div className="mb-6 flex items-center justify-between border-b border-border pb-4">
-      <span className="shell-label text-muted-foreground">Pending reviews</span>
-      <span className="text-sm tabular-nums text-muted-foreground">{data?.length ?? "—"}</span>
-    </div>
-    {isPending ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}</div> : isError ? <div className="flex items-center gap-3 text-destructive"><CircleAlert className="size-5" /><p>Reviews could not be loaded.</p><Button variant="outline" onClick={() => refetch()}>Try again</Button></div> : data?.length ? <div className="space-y-3">{data.map((item) => <article key={item.id} className="surface grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 p-5"><div className="min-w-0"><p className="shell-label mb-2 text-warning">Needs your decision</p><h2 className="break-words text-base font-semibold">{item.title}</h2><p className="mt-1 text-sm text-muted-foreground">{item.prospect} · {formatDistanceToNow(new Date(item.created_at), { addSuffix: true })}</p></div><Button asChild variant="outline" size="icon"><Link to="/prospects/$id/agents/$missionId" params={{ id: item.prospect_id, missionId: item.mission_id }} aria-label={`Review ${item.title}`}><ArrowUpRight className="size-4" /></Link></Button></article>)}</div> : <div className="flex flex-col items-center py-20 text-center"><span className="mb-4 grid size-12 place-items-center rounded-full bg-accent text-primary"><ShieldCheck className="size-6" /></span><h2 className="text-lg font-semibold">No pending reviews</h2><p className="mt-2 text-sm text-muted-foreground">No Rover Team outputs are waiting for approval.</p><Button asChild variant="outline" className="mt-6"><Link to="/prospects">Open workspace<ArrowUpRight className="size-4" /></Link></Button></div>}
+  const fetchDocket = useServerFn(listDocket);
+  const { data, isPending, isError, refetch, isFetching } = useQuery({ queryKey: ["court-docket"], queryFn: () => fetchDocket() });
+  const [filter, setFilter] = useState<DocketFilter>("needs_you");
+  const [q, setQ] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const rows = useMemo(() => filterDocket(data?.rows ?? [], filter, q), [data, filter, q]);
+  const pendingCount = (data?.rows ?? []).filter((r) => r.status === "pending").length;
+
+  return <AppShell title="Verifier court" subtitle="Everything that leaves Rover is reviewed here" actions={<Button variant="outline" size="icon" aria-label="Refresh docket" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn("size-4", isFetching && "animate-spin")} /></Button>}>
+    {isPending ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)}</div>
+      : isError ? <div className="flex items-center gap-3 text-destructive"><CircleAlert className="size-5" /><p>The docket could not be loaded.</p><Button variant="outline" onClick={() => refetch()}>Try again</Button></div>
+      : <div className="grid gap-4 min-[900px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+        <section aria-label="Docket" className={cn("min-w-0", openId && "max-[899px]:hidden")}>
+          <div className="relative mb-3"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search drafts or prospects" className="pl-9" aria-label="Search docket" /></div>
+          <div role="tablist" aria-label="Docket filter" className="mb-3 flex flex-wrap gap-1.5">{FILTERS.map((f) => <button key={f.id} role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)} className={cn("rounded-full border px-3 py-1 text-xs", filter === f.id ? "border-primary bg-accent text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{f.label}</button>)}</div>
+          {pendingCount === 0 && filter === "needs_you" ? <div className="surface flex flex-col items-center p-8 text-center"><span className="mb-3 grid size-11 place-items-center rounded-full bg-accent text-primary"><ShieldCheck className="size-5" /></span><h2 className="font-semibold">Nothing waiting</h2><p className="mt-1 text-sm text-muted-foreground">Rover checked {data?.stats.checkedToday ?? 0} items today; {data?.stats.passedToday ?? 0} passed automatically.</p></div>
+            : rows.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">No cases match.</p>
+            : <ul className="space-y-2">{rows.map((r) => { const Icon = SOURCE_ICON[r.source_kind]; return <li key={r.id}><button onClick={() => setOpenId(r.id)} aria-current={openId === r.id} className={cn("surface w-full p-3 text-left transition-colors", openId === r.id ? "border-primary" : "hover:border-primary/40")}>
+              <div className="flex items-center gap-2"><span className="shell-label inline-flex items-center gap-1 text-muted-foreground"><Icon className="size-3" aria-hidden />{SOURCE_LABEL[r.source_kind]}</span><span className="ml-auto"><VerdictPill v={r.verdict} /></span></div>
+              <div className="mt-2 flex items-start gap-2"><AgentDot id={r.author_agent} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{r.title}</p><p className="truncate text-xs text-muted-foreground">{r.prospect ?? "Account-wide"} · {formatDistanceToNow(new Date(r.checked_at), { addSuffix: true })}</p></div></div>
+              {(r.criticals > 0 || r.warnings > 0) && <p className="mt-2 flex gap-3 font-mono text-[10px] uppercase"><span className={r.criticals ? "text-destructive" : "text-muted-foreground"}>{r.criticals} critical</span><span className={r.warnings ? "text-warning" : "text-muted-foreground"}>{r.warnings} warning</span></p>}
+            </button></li>; })}</ul>}
+        </section>
+        <section aria-label="Case" className={cn("min-w-0", !openId && "max-[899px]:hidden")}>
+          {openId ? <CaseView id={openId} onBack={() => setOpenId(null)} onMoved={(id) => setOpenId(id)} /> : <div className="surface hidden h-full min-h-64 place-items-center p-8 text-center text-sm text-muted-foreground min-[900px]:grid"><div><Inbox className="mx-auto mb-2 size-6" />Pick a case from the docket.</div></div>}
+        </section>
+      </div>}
   </AppShell>;
+}
+
+const TONE = {
+  supported: { cls: "bg-success/10 decoration-success", Icon: CircleCheck, label: "Supported by evidence" },
+  inference: { cls: "bg-warning/10 decoration-warning", Icon: TriangleAlert, label: "Inference or warning" },
+  unsupported: { cls: "bg-destructive/10 decoration-destructive", Icon: CircleAlert, label: "Critical or unsupported" },
+  neutral: { cls: "", Icon: null, label: "No claim" },
+} as const;
+
+function CaseView({ id, onBack, onMoved }: { id: string; onBack: () => void; onMoved: (id: string) => void }) {
+  const qc = useQueryClient();
+  const fetchCase = useServerFn(getCase);
+  const decide = useServerFn(courtDecide);
+  const { data, isPending, isError } = useQuery({ queryKey: ["court-case", id], queryFn: () => fetchCase({ data: { id } }) });
+  const [sel, setSel] = useState<number | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [overrule, setOverrule] = useState<{ id: string; reason: string } | null>(null);
+  const act = useMutation({
+    mutationFn: (v: { action: "approve" | "reject" | "send_back" | "overrule" | "edit" | "recheck"; body?: string; findingId?: string; note?: string; ai?: boolean }) => decide({ data: { id, ...v } }),
+    onSuccess: (r, v) => {
+      toast.success({ approve: "Approved", reject: "Rejected", send_back: "Sent back to the writer", overrule: "Warning overruled", edit: "Saved and re-checked", recheck: "Re-checked" }[v.action]);
+      if ((r as { note?: string | null }).note) toast.message((r as { note: string }).note);
+      setEditing(null); setOverrule(null); setNote("");
+      qc.invalidateQueries({ queryKey: ["court-docket"] });
+      qc.invalidateQueries({ queryKey: ["court-case", id] });
+      const nid = (r as { id?: string }).id; if (nid && nid !== id) onMoved(nid);
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message.replace(/^CLAIMS_UNVERIFIED:\s*/, "") : "Action failed."),
+  });
+  if (isPending) return <Skeleton className="h-96 w-full rounded-2xl" />;
+  if (isError || !data) return <div className="surface p-6 text-sm text-destructive">This case could not be loaded.</div>;
+  const v = data.verification as { source_kind: SourceKind; verdict: CourtVerdict; rounds: number; author_agent: string | null; checked_at: string; prospect_id: string | null; mission_id: string | null; status: string; title: string; ai_checked: boolean; decision_note: string | null };
+  const findings = data.findings as (Finding & { id: string })[];
+  const evidence = data.evidence as EvidenceItem[];
+  const sentences = (data.verification.sentences as { index: number; text: string; evidence_ids: string[] }[]) ?? [];
+  const support = sentenceSupport(sentences.map((s) => s.text), findings, Object.fromEntries(sentences.map((s) => [s.index, s.evidence_ids])), evidence);
+  const links = caseLinks(v);
+  const pending = v.status === "pending";
+  const isAction = v.source_kind === "action_approval";
+  const canSendBack = !isAction && v.source_kind !== "outreach_message";
+  const selFindings = sel === null ? [] : findings.filter((f) => f.sentence_index === sel);
+  const selEvidence = sel === null ? [] : evidence.filter((e) => support[sel]?.evidence_ids.includes(e.id));
+  const applySuggestion = (f: Finding) => {
+    if (!f.suggestion) return;
+    act.mutate({ action: "edit", body: data.body.replace(f.sentence, f.suggestion) });
+  };
+
+  return <article className="surface p-4 sm:p-5">
+    <Button variant="ghost" size="sm" className="mb-3 min-[900px]:hidden" onClick={onBack}><ArrowLeft className="mr-1 size-4" />Docket</Button>
+    <header className="border-b border-border pb-4">
+      <div className="flex flex-wrap items-center gap-2"><VerdictPill v={v.verdict} /><span className="shell-label text-muted-foreground">{SOURCE_LABEL[v.source_kind]}</span><span className="shell-label text-muted-foreground">Round {v.rounds}</span>{v.ai_checked && <span className="shell-label text-muted-foreground">AI checked</span>}{!pending && <span className="shell-label text-muted-foreground">{v.status.replace("_", " ")}</span>}</div>
+      <h2 className="mt-2 break-words text-lg font-semibold">{v.title}</h2>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><AgentDot id={v.author_agent} />{v.author_agent ? resolveAgent(v.author_agent).name : "Rover"} · {data.prospect ?? "Account-wide"} · checked {formatDistanceToNow(new Date(v.checked_at), { addSuffix: true })}</div>
+      {links.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{links.map((l) => <Button key={l.label} asChild variant="outline" size="sm"><Link to={l.to as never} params={l.params as never}>{l.label}<ArrowUpRight className="ml-1 size-3.5" /></Link></Button>)}</div>}
+      {data.stale && <p className="mt-3 text-sm text-warning">The draft changed after this check. Re-check before approving.</p>}
+      {v.decision_note && <p className="mt-2 text-xs text-muted-foreground">{v.decision_note}</p>}
+    </header>
+
+    {isAction ? <div className="space-y-3 py-4 text-sm">
+      <div><p className="shell-label text-muted-foreground">What will happen</p><p className="mt-1">{data.action?.what}</p></div>
+      <div><p className="shell-label text-muted-foreground">Cost</p><p className="mt-1">{data.action?.cost ? `Up to ${data.action.cost} credit (charged only on success)` : "No credits"}</p></div>
+      <div><p className="shell-label text-muted-foreground">Why the agent wants it</p><p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{data.action?.why || "No reason given."}</p></div>
+    </div> : editing !== null ? <div className="py-4"><Textarea value={editing} onChange={(e) => setEditing(e.target.value)} rows={10} aria-label="Edit draft" /><div className="mt-2 flex gap-2"><Button size="sm" onClick={() => act.mutate({ action: "edit", body: editing })} disabled={act.isPending || !editing.trim()}>Save & re-check</Button><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></div></div>
+      : <div className="py-4">
+        <ul className="mb-3 flex flex-wrap gap-3 text-[11px] text-muted-foreground" aria-label="Legend">{(["supported", "inference", "unsupported"] as const).map((t) => { const T = TONE[t]; return <li key={t} className="flex items-center gap-1"><span className={cn("inline-flex size-4 items-center justify-center rounded", T.cls)}>{T.Icon && <T.Icon className="size-3" aria-hidden />}</span>{T.label}</li>; })}</ul>
+        <p className="leading-7">{support.map((s) => { const T = TONE[s.tone]; return <span key={s.index}><button type="button" onClick={() => setSel(sel === s.index ? null : s.index)} aria-pressed={sel === s.index} aria-label={`Sentence ${s.index + 1}: ${T.label}`} className={cn("rounded px-0.5 text-left underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary", T.cls, s.tone !== "neutral" && "underline decoration-2", sel === s.index && "ring-1 ring-primary")}>{T.Icon && <T.Icon className="mr-0.5 inline size-3 align-[-1px]" aria-hidden />}{s.text}</button>{" "}</span>; })}</p>
+        {sentences.length === 0 && <p className="text-sm text-muted-foreground">No sentences to check.</p>}
+        {sel !== null && <div className="mt-4 space-y-3 rounded-2xl border border-border p-4" aria-live="polite">
+          <p className="shell-label text-muted-foreground">Sentence {sel + 1}</p>
+          {selFindings.map((f) => <div key={f.id} className="space-y-1 text-sm">
+            <p className={cn("font-medium", f.severity === "critical" ? "text-destructive" : "text-warning")}>{f.severity === "critical" ? "Critical" : "Warning"} · {ruleLabel(f.rule)}{f.origin === "ai" && <span className="ml-1 font-mono text-[10px] text-muted-foreground">AI</span>}</p>
+            <p className="text-muted-foreground">{f.reason}</p>
+            {f.resolved === "overruled" && <p className="text-xs text-muted-foreground">Overruled: {(f as { overrule_reason?: string }).overrule_reason}</p>}
+            {f.suggestion && <p className="text-sm">Suggested: “{f.suggestion}”</p>}
+            {pending && f.resolved === "open" && <div className="flex flex-wrap gap-2 pt-1">{f.suggestion && <Button size="sm" variant="outline" onClick={() => applySuggestion(f)} disabled={act.isPending}><Sparkles className="mr-1 size-3.5" />Apply suggestion</Button>}{f.severity === "warning" && <Button size="sm" variant="ghost" onClick={() => setOverrule({ id: f.id, reason: "" })}>Overrule warning</Button>}</div>}
+            {overrule?.id === f.id && <div className="space-y-2 pt-1"><Textarea value={overrule.reason} onChange={(e) => setOverrule({ id: f.id, reason: e.target.value })} placeholder="Why is this fine? (at least 10 characters)" rows={2} aria-label="Overrule reason" /><Button size="sm" onClick={() => act.mutate({ action: "overrule", findingId: f.id, note: overrule.reason })} disabled={act.isPending || overrule.reason.trim().length < 10}>Confirm overrule</Button></div>}
+          </div>)}
+          {selEvidence.map((e) => { const fr = freshness(e.fetched_at); return <div key={e.id} className="rounded-xl border border-border p-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2"><span className="shell-label text-muted-foreground">{STATUS_LABEL[e.status]}</span><span className={cn("rounded-full border px-2 font-mono text-[10px] uppercase", fr === "fresh" ? "text-success" : fr === "aging" ? "text-warning" : fr === "stale" ? "text-destructive" : "text-muted-foreground")}>{fr}</span></div>
+            <p className="mt-1">{e.text}</p>
+            {e.excerpt && <blockquote className="mt-1 border-l-2 border-border pl-2 text-muted-foreground">“{e.excerpt}”</blockquote>}
+            <p className="mt-1 text-xs text-muted-foreground">{e.url ? <a href={e.url} target="_blank" rel="noreferrer noopener" className="underline">{e.publisher ?? "Source"}</a> : "No source link"}{e.fetched_at && ` · captured ${new Date(e.fetched_at).toLocaleDateString()}`}</p>
+          </div>; })}
+          {selFindings.length === 0 && selEvidence.length === 0 && <p className="text-sm text-muted-foreground">No finding and no linked evidence for this sentence.</p>}
+        </div>}
+      </div>}
+
+    {pending && <footer className="space-y-3 border-t border-border pt-4">
+      {!data.gate.allowed && <p className="text-sm text-destructive">{data.gate.reason}</p>}
+      <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={canSendBack ? "Note for the writer or reason (optional)" : "Reason (optional)"} aria-label="Decision note" />
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => act.mutate({ action: "approve" })} disabled={act.isPending || !data.gate.allowed} title={data.gate.allowed ? undefined : data.gate.reason}><Check className="mr-1 size-3.5" />Approve</Button>
+        {!isAction && <Button size="sm" variant="outline" onClick={() => setEditing(data.body)} disabled={act.isPending}>Edit</Button>}
+        {!isAction && <Button size="sm" variant="outline" onClick={() => act.mutate({ action: "recheck", ai: !!v.mission_id })} disabled={act.isPending}><RefreshCw className="mr-1 size-3.5" />Re-check</Button>}
+        {canSendBack && <Button size="sm" variant="outline" onClick={() => act.mutate({ action: "send_back", note })} disabled={act.isPending}><Undo2 className="mr-1 size-3.5" />Send back</Button>}
+        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => act.mutate({ action: "reject", note })} disabled={act.isPending}><X className="mr-1 size-3.5" />Reject</Button>
+      </div>
+    </footer>}
+  </article>;
 }

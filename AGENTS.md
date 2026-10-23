@@ -37,3 +37,4 @@
 - Phase C playbooks/version history, scrubbed learning and custom-agent base-policy intersection revalidate at save/run; Lead and Verifier cannot be cloned.
 - Phase D channels reuse server-only actions shared with authenticated web wrappers; Telegram identity comes only from a verified private-chat link, never a caller user ID or fabricated bearer token.
 - Channel secrets stay server-only; hash-only link redemption and signed opaque callbacks are atomically single-use. Column grants exclude chat IDs; channel internal tables are service-only. Notifications use an ID-only deduped outbox and leased bounded delivery, preserving mute, quiet hours and pause.
+- Subdirectories may have their own AGENTS.md (e.g. src/lib/verify); read it before changing files there.

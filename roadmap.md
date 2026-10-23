@@ -84,3 +84,8 @@
 - [x] Apply requested app palette, Geist typography and flat surfaces
 - [x] Replace sidebar, add workspace switcher and Verifier court navigation
 - [x] Check authenticated desktop and mobile navigation and page overflow
+
+## Verifier Court
+- [x] Phase 1: one verification pipeline, court docket/case UI, approval and send gates, tests
+- [ ] Phase 2: attach proof to clear criticals (next message)
+- [ ] Phase 3: (next message)

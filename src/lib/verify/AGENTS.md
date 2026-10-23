@@ -1,0 +1,1 @@
+- Verifier Court (verify.ts pure, verify.server.ts, ../verify.functions.ts): every outgoing output gets a service-written verification tied to a sha256 body hash; rule findings run first and AI may only add or make stricter; approve and mark-sent go through the hash-matched gate, so edits always force a re-check.

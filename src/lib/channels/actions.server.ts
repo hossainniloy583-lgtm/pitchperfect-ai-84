@@ -117,6 +117,10 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
       const { prospectOptedOut }=await import("../agents/guardrails.server");
       if (["outreach","follow_up"].includes(art.kind) && await prospectOptedOut(userId,m.prospect_id)) throw new Error("This prospect is opted out or do-not-contact.");
     }
+    if (["approve","mark_sent"].includes(data.action) && art.status === "pending" || data.action === "mark_sent") {
+      const vs = await import("../verify/verify.server");
+      await vs.assertSendable(userId, null, art.id, art.body, () => vs.verifyArtifact(userId, art.id));
+    }
     if (data.action === "mark_sent") {
       const { canApprove: gateSend } = await import("../agents/policy");
       if (!gateSend(art.verdict).allowed) throw new Error(gateSend(art.verdict).rule);

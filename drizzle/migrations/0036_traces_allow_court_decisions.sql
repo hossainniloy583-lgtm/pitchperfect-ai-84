@@ -1,0 +1,2 @@
+ALTER TABLE public.agent_traces ALTER COLUMN mission_id DROP NOT NULL;
+COMMENT ON COLUMN public.agent_traces.mission_id IS 'Null for Verifier Court decisions on outputs that do not belong to a mission (e.g. outreach drafts).';
