@@ -80,9 +80,8 @@ export function runBuiltinRules(text: string, ctx: RuleContext): RuleIssue[] {
       const greet = s.match(/^(?:hi|hello|hey|dear)\s+(?:the\s+)?([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*){0,4}?)(?:\s+team|\s+folks|[,!])/i);
       if (greet?.[1]) {
         const g = norm(greet[1]), n = norm(p.name);
-        const firstName = g.split(" ").length === 1 && !n.includes(g); // a single word is likely a person's first name
-        if (g && !n.includes(g) && !g.includes(n) && !firstName) out.push({ sentence: s, rule: "wrong_prospect", severity: "critical", reason: `Greets "${greet[1]}" but this prospect is ${p.name}.`, suggestion: `Use ${p.name}.` });
-        else if (g && firstName && /\bteam\b/i.test(s) && !n.includes(g)) out.push({ sentence: s, rule: "wrong_prospect", severity: "critical", reason: `Greets "${greet[1]}" but this prospect is ${p.name}.`, suggestion: `Use ${p.name}.` });
+        const business = /\bteam\b/i.test(s) || g.split(" ").length > 1; // a lone word is likely a person's first name
+        if (business && g && !n.includes(g) && !g.includes(n)) out.push({ sentence: s, rule: "wrong_prospect", severity: "critical", reason: `Greets "${greet[1]}" but this prospect is ${p.name}.`, suggestion: `Use ${p.name}.` });
       }
       if (p.city) {
         const m = s.match(/\b(?:in|from|based in|located in)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b/);
