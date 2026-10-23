@@ -1,9 +1,9 @@
 import { normalizeTier, type Tier } from "../plans";
-export const ACTIONS = ["research", "web_search", "site_check", "draft_create", "note_write", "stage_suggest", "stage_change", "task_create", "contact_reveal", "send_message", "delete_data", "spend_credits", "external_post"] as const;
+export const ACTIONS = ["research", "web_search", "site_check", "draft_create", "note_write", "stage_suggest", "stage_change", "task_create", "contact_reveal", "send_message", "delete_data", "spend_credits", "external_post", "record_create"] as const;
 export type Action = typeof ACTIONS[number];
 export const LEVELS = ["auto", "auto_notify", "ask", "never"] as const;
 export type Level = typeof LEVELS[number];
-export const DEFAULT_AUTONOMY: Record<Action, Level> = { research: "auto", web_search: "auto", site_check: "auto", draft_create: "auto_notify", note_write: "auto", stage_suggest: "auto_notify", stage_change: "ask", task_create: "auto_notify", contact_reveal: "ask", send_message: "never", delete_data: "never", spend_credits: "ask", external_post: "never" };
+export const DEFAULT_AUTONOMY: Record<Action, Level> = { research: "auto", web_search: "auto", site_check: "auto", draft_create: "auto_notify", note_write: "auto", stage_suggest: "auto_notify", stage_change: "ask", task_create: "auto_notify", contact_reveal: "ask", send_message: "never", delete_data: "never", spend_credits: "ask", external_post: "never", record_create:"auto_notify" };
 export const DAILY_CAPS: Record<Tier, number> = { Free: 20, Starter: 60, Pro: 200, Agency: 600 };
 export function capsFor(plan: string, daily?: number | null, monthly?: number | null) {
   const max = DAILY_CAPS[normalizeTier(plan)];
@@ -16,6 +16,7 @@ export function lockReason(action: Action) {
 }
 export function effectiveLevel(action: Action, settings: Partial<Record<Action, Level>> = {}): Level {
   const level = settings[action] ?? DEFAULT_AUTONOMY[action];
+  if(action === "record_create" && level === "auto") return "auto_notify";
   if (action === "delete_data") return "never";
   if (lockReason(action) && (level === "auto" || level === "auto_notify")) return "ask";
   return level;
