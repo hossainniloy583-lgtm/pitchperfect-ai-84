@@ -142,7 +142,7 @@ export const courtDecide = createServerFn({ method: "POST" })
       if (!isArtifact) throw new Error("Only Rover Team outputs can go back to the writer. Edit this draft instead.");
       const next = pure.sendBackDecision(v.rounds);
       if (next.action === "escalate") {
-        await db.from("agent_messages").insert({ user_id: userId, mission_id: v.mission_id, agent: "lead", content: `"${v.title}" has used ${pure.MAX_SEND_BACK_ROUNDS} revision rounds. Edit it yourself or reject it.` });
+        await db.from("agent_messages").insert({ user_id: userId, mission_id: v.mission_id!, agent: "lead", content: `"${v.title}" has used ${pure.MAX_SEND_BACK_ROUNDS} revision rounds. Edit it yourself or reject it.` });
         await vs.audit(userId, v.mission_id, "escalate", `send_back_limit:${kind}`);
         throw new Error(`This draft already used ${pure.MAX_SEND_BACK_ROUNDS} revision rounds. Edit it yourself or reject it.`);
       }

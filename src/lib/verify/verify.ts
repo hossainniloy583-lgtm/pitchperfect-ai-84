@@ -108,7 +108,7 @@ export function sentenceSupport(sentences: string[], findings: Finding[], eviden
 
 export type ApprovalGate = { allowed: boolean; reason: string };
 /** Server-enforced approval gate. */
-export function canApproveCase(v: { verdict: CourtVerdict; body_hash: string; status: string; kind?: string }, findings: Pick<Finding, "severity" | "resolved">[], currentHash: string): ApprovalGate {
+export function canApproveCase(v: { verdict: string; body_hash: string; status: string; kind?: string }, findings: { severity: string; resolved?: string | null }[], currentHash: string): ApprovalGate {
   if (v.status !== "pending") return { allowed: false, reason: "This case was already decided." };
   if (v.body_hash !== currentHash) return { allowed: false, reason: "The draft changed after it was checked. Re-check it first." };
   if (findings.some((f) => f.severity === "critical" && (f.resolved ?? "open") === "open")) return { allowed: false, reason: "Fix every critical finding first." };
@@ -117,7 +117,7 @@ export function canApproveCase(v: { verdict: CourtVerdict; body_hash: string; st
   return { allowed: true, reason: "ok" };
 }
 
-export function canOverrule(f: Pick<Finding, "severity">, reason: string): ApprovalGate {
+export function canOverrule(f: { severity: string }, reason: string): ApprovalGate {
   if (f.severity === "critical") return { allowed: false, reason: "Critical findings can't be overruled. Edit the sentence instead." };
   if (reason.trim().length < OVERRULE_MIN_CHARS) return { allowed: false, reason: `Give a reason of at least ${OVERRULE_MIN_CHARS} characters.` };
   return { allowed: true, reason: "ok" };
@@ -128,7 +128,7 @@ export function sendBackDecision(rounds: number): { action: "revise" | "escalate
 }
 
 /** Mark-sent gate: latest verification must match the exact body hash and be approvable or approved. */
-export function sendGate(latest: { verdict: CourtVerdict; body_hash: string; status: string } | null, findings: Pick<Finding, "severity" | "resolved">[], currentHash: string): ApprovalGate {
+export function sendGate(latest: { verdict: string; body_hash: string; status: string } | null, findings: { severity: string; resolved?: string | null }[], currentHash: string): ApprovalGate {
   if (!latest) return { allowed: false, reason: "This draft hasn't been checked yet." };
   if (latest.body_hash !== currentHash) return { allowed: false, reason: "The draft changed after it was checked. Re-check it first." };
   if (latest.status === "approved") return { allowed: true, reason: "ok" };
