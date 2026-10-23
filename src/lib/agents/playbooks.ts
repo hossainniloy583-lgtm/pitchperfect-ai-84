@@ -14,7 +14,7 @@ export const DESCRIPTION_MAX = 300;
 export const STEP_INSTRUCTION_MAX = 500;
 
 export type PlaybookStep = { agent_id: string; instruction: string };
-export type PlaybookInput = { name: string; description?: string; steps: PlaybookStep[]; applies_to?: { stages?: string[]; industries?: string[]; services?: string[] } };
+export type PlaybookInput = { name: string; description?: string | undefined; steps: PlaybookStep[]; applies_to?: { stages?: string[]; industries?: string[]; services?: string[] } | undefined };
 
 /** Artifact kinds a step implies, inferred from its instruction text. */
 export function impliedKinds(instruction: string): string[] {
