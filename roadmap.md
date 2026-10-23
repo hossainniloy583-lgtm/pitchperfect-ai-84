@@ -1,5 +1,12 @@
 # Roadmap
 
+## Rover Team HQ — Phase B
+- [ ] Add record_create with dedupe, provenance and atomic 25-record mission cap
+- [ ] Add owner-scoped routines/events/runs, server plan limits, cooldown, circuit breaker and leases
+- [ ] Add schedule/event runner and emission hooks; preserve pause, budgets and all agent policies
+- [ ] Add five off-by-default templates, Routines controls/history, roster/activity and daily brief
+- [ ] Run full suite, automatic type checks, authenticated 1280px/390px, specialist approval and closed-tab checks; remove fixtures
+
 ## Rover Team HQ — Phase A
 - [x] Add enforced action guardrails, owner-only approvals/notebooks, atomic budgets and global pause
 - [x] Extend existing missions to account scope; preserve per-prospect workflows and approval-gated CRM writes
