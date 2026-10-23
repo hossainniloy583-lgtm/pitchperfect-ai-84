@@ -1,6 +1,6 @@
 // Verifier Court pure rules. Client-safe; the server is the only writer.
 import { splitSentences, type ClaimIssue } from "../claim-check";
-import type { EvidenceItem } from "../evidence";
+import { excerptInSource, type EvidenceItem } from "../evidence";
 
 export const SOURCE_KINDS = ["mission_artifact", "outreach_message", "routine_output", "playbook_output", "proposal", "action_approval"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
@@ -131,7 +131,8 @@ export function sendBackDecision(rounds: number): { action: "revise" | "escalate
 export function sendGate(latest: { verdict: string; body_hash: string; status: string } | null, findings: { severity: string; resolved?: string | null }[], currentHash: string): ApprovalGate {
   if (!latest) return { allowed: false, reason: "This draft hasn't been checked yet." };
   if (latest.body_hash !== currentHash) return { allowed: false, reason: "The draft changed after it was checked. Re-check it first." };
-  if (latest.status === "approved") return { allowed: true, reason: "ok" };
+  if (latest.status !== "approved" && latest.status !== "pending") return { allowed: false, reason: "This draft was rejected or sent back." };
+  // Even an approved case is re-gated on its findings and verdict.
   return canApproveCase({ ...latest, status: "pending" }, findings, currentHash);
 }
 
@@ -156,4 +157,12 @@ export function filterDocket<T extends DocketRow>(rows: T[], filter: DocketFilte
     if (filter === "auto_passed") return r.verdict === "pass";
     return true;
   }).sort((a, b) => b.criticals - a.criticals || b.warnings - a.warnings || a.checked_at.localeCompare(b.checked_at));
+}
+
+/** Refresh capture dates from a new site snapshot. Excerpts still on the page are re-confirmed; missing ones are downgraded. */
+export function refreshEvidence(items: EvidenceItem[], pageText: string, fetchedAt: string): EvidenceItem[] {
+  return items.map((e) => {
+    if (e.excerpt) return excerptInSource(e.excerpt, pageText) ? { ...e, fetched_at: fetchedAt } : e.status === "supported_fact" ? { ...e, status: "evidence_inference" as const, downgraded: "Not found on the latest capture", confidence: "Low" as const } : e;
+    return e.url ? { ...e, fetched_at: fetchedAt } : e;
+  });
 }
