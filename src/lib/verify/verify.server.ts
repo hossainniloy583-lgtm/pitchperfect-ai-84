@@ -128,10 +128,10 @@ export async function verifyOutreach(userId: string, prospectId: string, channel
 }
 
 /** Server gate for "mark sent": latest verification must match the exact body. Checks lazily (rule-only) if missing. */
-export async function assertSendable(userId: string, sourceKind: SourceKind, sourceId: string, body: string, ensure: () => Promise<unknown>) {
+export async function assertSendable(userId: string, sourceKind: SourceKind | null, sourceId: string, body: string, ensure: () => Promise<unknown>) {
   const db = await admin();
   const hash = await bodyHash(body.slice(0, 8000));
-  const latest = async () => (await db.from("verifications").select("id,verdict,body_hash,status").eq("source_kind", sourceKind).eq("source_id", sourceId).eq("user_id", userId).neq("status", "superseded").order("version", { ascending: false }).limit(1).maybeSingle()).data;
+  const latest = async () => { let q = db.from("verifications").select("id,verdict,body_hash,status").eq("source_id", sourceId); if (sourceKind) q = q.eq("source_kind", sourceKind); return (await q.eq("user_id", userId).neq("status", "superseded").order("version", { ascending: false }).limit(1).maybeSingle()).data; };
   let v = await latest();
   if (!v || v.body_hash !== hash) { await ensure(); v = await latest(); }
   const { data: fs } = v ? await db.from("verification_findings").select("severity,resolved").eq("verification_id", v.id) : { data: [] };

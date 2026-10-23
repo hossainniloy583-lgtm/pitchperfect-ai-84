@@ -596,7 +596,8 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
       } else {
         await enforceAction(userId,missionId,agent,["outreach","follow_up","proposal","handoff","account_brief"].includes(kind) ? "draft_create" : "note_write",{taskId:task.id,body:out.artifact.body,optedOut:await prospectOptedOut(userId,mission.prospect_id)});
         await db.from("agent_artifacts").update({ status: "superseded" }).eq("mission_id", missionId).eq("agent", agent).eq("kind", kind).eq("status", "pending");
-        await db.from("agent_artifacts").insert({ user_id: userId, mission_id: missionId, agent, kind, title: clip(out.artifact.title, 160), body: clip(out.artifact.body, 8000), data: { channel: out.artifact.channel, contact: out.artifact.contact } as never });
+        const { data: newArt } = await db.from("agent_artifacts").insert({ user_id: userId, mission_id: missionId, agent, kind, title: clip(out.artifact.title, 160), body: clip(out.artifact.body, 8000), data: { channel: out.artifact.channel, contact: out.artifact.contact } as never }).select("id").single();
+        if (newArt) { const { verifyArtifact } = await import("../verify/verify.server"); await verifyArtifact(userId, newArt.id).catch((e) => console.error("verify artifact failed", e instanceof Error ? e.message : "unknown")); }
       }
     }
     if(!mission.prospect_id && base==="scout" && out.records?.length){
@@ -646,6 +647,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
 
     if (agent === "verifier" && out.verdict) {
       await db.from("agent_artifacts").update({ verdict: out.verdict }).eq("mission_id", missionId).eq("status", "pending");
+      { const { data: pend } = await db.from("agent_artifacts").select("id").eq("mission_id", missionId).eq("status", "pending"); const { verifyArtifact } = await import("../verify/verify.server"); for (const p of pend ?? []) await verifyArtifact(userId, p.id).catch(() => null); }
       if (out.verdict === "REVISION REQUIRED" && out.revisions.length) {
         if (mission.verify_rounds < MAX_VERIFY_ROUNDS) {
           await db.from("agent_missions").update({ verify_rounds: mission.verify_rounds + 1 }).eq("id", missionId);
