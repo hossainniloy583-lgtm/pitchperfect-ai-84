@@ -139,7 +139,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
         { onConflict: "prospect_id,channel" },
       );
       const { verifyOutreach } = await import("./verify/verify.server");
-      await verifyOutreach(userId, prospect.id, channel).catch(() => null);
+      await verifyOutreach(userId, prospect.id, channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown"));
     }
 
     return { charge: true, value: { analysis_id: analysis.id, website_fetched: Boolean(snapshot?.ok) } };
@@ -250,7 +250,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel).catch(() => null); }
+    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { charge: true, value: { content, verification } };
       });
     } catch (e) {
@@ -284,6 +284,6 @@ export const saveOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(context.userId, data.prospect_id, data.channel).catch(() => null); }
+    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(context.userId, data.prospect_id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { ok: true, verification };
   });
