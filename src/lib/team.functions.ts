@@ -10,7 +10,7 @@ export const getTeamHQ=createServerFn({method:"POST"}).middleware([requireSupaba
   const {agentSettings}=await import("./agents/guardrails.server");
   const settings=await agentSettings(uid);
   const today=localDate(new Date().toISOString(),settings.timezone);
-  const [missions,tasks,artifacts,approvals,traces,notes,steps,credits]=await Promise.all([
+  const [missions,tasks,artifacts,approvals,traces,notes,steps,credits,customs]=await Promise.all([
     sb.from("agent_missions").select("id,prospect_id,title,status,plan,goal,created_at").eq("user_id",uid).is("brief_date",null).order("created_at",{ascending:false}).limit(100),
     sb.from("agent_tasks").select("id,mission_id,agent,instruction,status,error").eq("user_id",uid).in("status",["running","queued"]).limit(200),
     sb.from("agent_artifacts").select("id,mission_id,agent,title,kind,body,status,verdict,approval_version").eq("user_id",uid).eq("status","pending").order("created_at",{ascending:false}).limit(100),
@@ -18,17 +18,19 @@ export const getTeamHQ=createServerFn({method:"POST"}).middleware([requireSupaba
     sb.from("agent_traces").select("id,mission_id,agent,action_type,tool,decision,guard_decision,rule,result,started_at").eq("user_id",uid).gte("started_at",new Date(Date.now()-48*3600000).toISOString()).order("started_at",{ascending:false}).limit(100),
     sb.from("agent_notes").select("*").eq("user_id",uid).order("pinned",{ascending:false}).order("created_at",{ascending:false}),
     sb.from("agent_step_reservations").select("day").eq("user_id",uid).eq("month",today.slice(0,7)),
-    sb.from("usage_ledger").select("quantity").eq("user_id",uid).eq("status","succeeded").gte("settled_at",`${today}T00:00:00Z`)
+    sb.from("usage_ledger").select("quantity").eq("user_id",uid).eq("status","succeeded").gte("settled_at",`${today}T00:00:00Z`),
+    sb.from("custom_agents").select("*").eq("user_id",uid).order("created_at")
   ]);
-  for(const r of [missions,tasks,artifacts,approvals,traces,notes,steps,credits]) if(r.error) throw new Error("Could not load Team HQ.");
-  return {settings,missions:missions.data??[],tasks:tasks.data??[],artifacts:artifacts.data??[],approvals:approvals.data??[],traces:(traces.data??[]).filter(t=>localDate(t.started_at,settings.timezone)===today),notes:notes.data??[],usage:{today:(steps.data??[]).filter(x=>x.day===today).length,month:(steps.data??[]).length,credits:(credits.data??[]).reduce((sum,x)=>sum+x.quantity,0)}};
+  for(const r of [missions,tasks,artifacts,approvals,traces,notes,steps,credits,customs]) if(r.error) throw new Error("Could not load Team HQ.");
+  return {settings:{...settings,learning_off:(await sb.from("desk_settings").select("learning_off").eq("user_id",uid).maybeSingle()).data?.learning_off??[]},missions:missions.data??[],tasks:tasks.data??[],artifacts:artifacts.data??[],approvals:approvals.data??[],traces:(traces.data??[]).filter(t=>localDate(t.started_at,settings.timezone)===today),notes:notes.data??[],customAgents:customs.data??[],usage:{today:(steps.data??[]).filter(x=>x.day===today).length,month:(steps.data??[]).length,credits:(credits.data??[]).reduce((sum,x)=>sum+x.quantity,0)}};
 });
-export const saveTeamRules=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({paused:z.boolean().optional(),autonomy:z.record(z.enum(ACTIONS),z.enum(LEVELS)).optional(),daily:z.number().int().min(0).optional(),monthly:z.number().int().min(0).optional()}).parse(d)).handler(async({data,context})=>{
+export const saveTeamRules=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({paused:z.boolean().optional(),autonomy:z.record(z.enum(ACTIONS),z.enum(LEVELS)).optional(),daily:z.number().int().min(0).optional(),monthly:z.number().int().min(0).optional(),learning_off:z.array(z.string().max(60)).max(50).optional()}).parse(d)).handler(async({data,context})=>{
   const {enforceRateLimit}=await import("./rate-limit.server"); await enforceRateLimit(context.userId,"write");
   const {getEntitlement}=await import("./entitlements.server");const ent=await getEntitlement(context.supabase,context.userId);
   const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");
-  const patch: {agents_paused?:boolean;autonomy?:Record<string,Level>;daily_ai_cap?:number;monthly_ai_cap?:number}={};
+  const patch: {agents_paused?:boolean;autonomy?:Record<string,Level>;daily_ai_cap?:number;monthly_ai_cap?:number;learning_off?:string[]}={};
   if(data.paused!==undefined) patch.agents_paused=data.paused;
+  if(data.learning_off!==undefined) patch.learning_off=data.learning_off;
   if(data.autonomy) patch.autonomy=Object.fromEntries(ACTIONS.map(a=>[a,effectiveLevel(a,data.autonomy as Partial<Record<Action,Level>>)]));
   const caps=capsFor(ent.plan,data.daily,data.monthly);
   if(data.daily!==undefined)patch.daily_ai_cap=caps.daily;
