@@ -148,8 +148,8 @@ export const updateProspect = createServerFn({ method: "POST" })
     ];
     const patch: Record<string, string | number | null> = {};
     for (const [k, v] of Object.entries(data.patch)) if (allowed.includes(k)) patch[k] = typeof v === "string" ? v.slice(0, 2000) : v;
-    if ("outcome" in patch && patch["outcome"] && !["won", "lost", "no_decision"].includes(patch["outcome"])) throw new Error("Unknown outcome.");
-    if (patch["next_action_due"] && Number.isNaN(Date.parse(patch["next_action_due"]))) throw new Error("Invalid due date.");
+    if (typeof patch["outcome"] === "string" && patch["outcome"] && !["won", "lost", "no_decision"].includes(patch["outcome"])) throw new Error("Unknown outcome.");
+    if (typeof patch["next_action_due"] === "string" && patch["next_action_due"] && Number.isNaN(Date.parse(patch["next_action_due"]))) throw new Error("Invalid due date.");
     const previous = typeof patch["status"] === "string"
       ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).maybeSingle()
       : null;
