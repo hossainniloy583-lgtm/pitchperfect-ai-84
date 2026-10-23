@@ -51,14 +51,20 @@ export const deleteAgentNote=createServerFn({method:"POST"}).middleware([require
   const {data:own}=await context.supabase.from("agent_notes").select("id").eq("id",data.id).eq("user_id",context.userId).maybeSingle();if(!own)throw new Error("Note not found.");
   const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");const {error}=await db.from("agent_notes").delete().eq("id",data.id).eq("user_id",context.userId);if(error)throw new Error("Could not delete note.");return {ok:true};
 });
-export const decideAgentAction=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid(),version:z.number().int(),action:z.enum(["approve","reject","edit"]),body:z.string().max(1500).optional()}).parse(d)).handler(async({data,context})=>{
+export const decideAgentAction=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid(),version:z.number().int(),action:z.enum(["approve","reject","edit"]),body:z.string().max(8000).optional()}).parse(d)).handler(async({data,context})=>{
   const {enforceRateLimit}=await import("./rate-limit.server");await enforceRateLimit(context.userId,"write");
   const {data:a}=await context.supabase.from("agent_action_approvals").select("*").eq("id",data.id).eq("user_id",context.userId).maybeSingle();if(!a||a.status!=="pending"||a.version!==data.version)throw new Error("Approval changed. Refresh and review the current version.");
   const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");
   if(data.action==="edit"){
     if(!data.body?.trim())throw new Error("Instruction cannot be empty.");
     const {error}=await db.from("agent_action_approvals").update({body:data.body,version:a.version+1,status:"pending"}).eq("id",a.id).eq("version",a.version);if(error)throw new Error("Could not edit approval.");
-    if(a.task_id)await db.from("agent_tasks").update({instruction:data.body}).eq("id",a.task_id).eq("user_id",context.userId);
+    if(a.task_id) {
+      const {data:task}=await db.from("agent_tasks").select("pending_output").eq("id",a.task_id).eq("user_id",context.userId).maybeSingle();
+      const output=task?.pending_output as {artifact?:{body:string};note?:string}|null;
+      if(output && a.action_type==="draft_create" && output.artifact) {output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
+      else if(output && a.action_type==="note_write") {output.note=data.body.slice(0,500);await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
+      else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("user_id",context.userId);
+    }
   }else{
     const {data:changed,error}=await db.from("agent_action_approvals").update({status:data.action==="approve"?"approved":"rejected"}).eq("id",a.id).eq("version",a.version).eq("status","pending").select("id");if(error||!changed?.length)throw new Error("Approval changed.");
     if(data.action==="reject"&&a.task_id)await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("user_id",context.userId);
