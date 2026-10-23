@@ -23,4 +23,4 @@ it.skipIf(!session)("verifications and findings are owner-only and client writes
   } finally {
     await sb.from("verifications").delete().in("id", [fv, ov]);
   }
-});
+}, 30000);

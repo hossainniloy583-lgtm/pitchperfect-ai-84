@@ -92,7 +92,7 @@ export function runBuiltinRules(text: string, ctx: RuleContext): RuleIssue[] {
   }
   if (p?.city) {
     for (const s of sents) {
-      const m = s.match(/\b(?:for an?|as an?)\s+([A-Z][a-z]+)-based\b/);
+      const m = s.match(/\b(?:[Ff]or an?|[Aa]s an?)\s+([A-Z][a-z]+)-based\b/);
       if (m?.[1] && norm(m[1]) !== norm(p.city) && !norm(p.city).includes(norm(m[1]))) out.push({ sentence: s, rule: "wrong_prospect", severity: "critical", reason: `Mentions ${m[1]}, but this prospect is in ${p.city}.`, suggestion: `Use ${p.city}.` });
     }
   }
