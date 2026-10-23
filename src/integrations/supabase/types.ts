@@ -459,6 +459,7 @@ export type Database = {
           instruction: string
           last_error_code: string | null
           mission_id: string
+          pending_output: Json | null
           position: number
           status: string
           updated_at: string
@@ -475,6 +476,7 @@ export type Database = {
           instruction: string
           last_error_code?: string | null
           mission_id: string
+          pending_output?: Json | null
           position?: number
           status?: string
           updated_at?: string
@@ -491,6 +493,7 @@ export type Database = {
           instruction?: string
           last_error_code?: string | null
           mission_id?: string
+          pending_output?: Json | null
           position?: number
           status?: string
           updated_at?: string

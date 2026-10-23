@@ -183,6 +183,13 @@
       "when": 1792786821138,
       "tag": "0025_agent_trace_explicit_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792787032242,
+      "tag": "0026_agent_pending_output",
+      "breakpoints": true
     }
   ]
 }
