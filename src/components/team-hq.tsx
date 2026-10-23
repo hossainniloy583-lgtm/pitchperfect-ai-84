@@ -16,6 +16,7 @@ import { getTeamHQ, saveTeamRules, saveAgentNote, deleteAgentNote, decideAgentAc
 import { createMission, getMission, controlMission, sendMissionMessage, artifactAction, tickMission } from "@/lib/agents.functions";
 import { AgentStudio } from "./agent-studio";
 import { cn } from "@/lib/utils";
+import {RoutinesPanel,DailyBrief} from "./routines-panel";
 type HQ = Awaited<ReturnType<typeof getTeamHQ>>;
 const descriptions: Record<string,string> = {research:"Read and analyze Rover records",web_search:"Research public web sources",site_check:"Check a company's website",draft_create:"Prepare a draft inside Rover",note_write:"Remember a preference in a notebook",stage_suggest:"Suggest a pipeline next step",stage_change:"Change a prospect's pipeline stage",task_create:"Create an internal reminder",contact_reveal:"Look up a contact; costs credits",send_message:"Send a message outside Rover",delete_data:"Delete stored records",spend_credits:"Use billable Rover credits",external_post:"Publish content outside Rover"};
 export function TeamHQ() {
@@ -29,7 +30,7 @@ export function TeamHQ() {
     {error?<p role="alert" className="text-destructive">{error.message}</p>:isLoading?<div className="h-52 animate-pulse rounded-2xl bg-muted"/>:data&&<>
       <div className={cn("team-hq space-y-6",data.settings.paused&&"team-paused")}>
         <Roster data={data}/>
-        <div role="tablist" aria-label="Team views" className="flex gap-2 border-b border-border pb-3">{["HQ","Rules","Manage agents"].map(t=><Button key={t} role="tab" aria-selected={tab===t} variant={tab===t?"default":"ghost"} onClick={()=>setTab(t)}>{t}</Button>)}</div>
+        <div role="tablist" aria-label="Team views" className="flex flex-wrap gap-2 border-b border-border pb-3">{["HQ","Routines","Rules","Manage agents"].map(t=><Button key={t} role="tab" aria-selected={tab===t} variant={tab===t?"default":"ghost"} onClick={()=>setTab(t)}>{t}</Button>)}</div>
         {tab==="HQ"?<div className="grid gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_300px]"><LeadChat data={data}/><div className="space-y-6"><Approvals data={data}/><section className="surface p-5"><h2 className="font-semibold">Activity</h2><div className="mt-4 max-h-96 overflow-y-auto space-y-4">{!data.traces.length&&<p className="text-sm text-muted-foreground">No agent activity today.</p>}{data.traces.map(t=><Activity key={t.id} trace={t}/>)}</div></section><section className="surface p-5"><h2 className="font-semibold">Usage today</h2><p className="mt-4 text-2xl font-semibold">{data.usage.today}<span className="text-sm text-muted-foreground"> / {data.settings.daily} AI steps</span></p><progress aria-label="AI steps today" value={data.usage.today} max={Math.max(1,data.settings.daily)} className="mt-3 w-full accent-primary"/><p className="mt-2 text-sm text-muted-foreground">{data.usage.credits} credits spent · {data.usage.month} / {data.settings.monthly} steps this month</p></section></div></div>:tab==="Rules"?<Rules data={data}/>:<div className="space-y-8"><AgentStudio/><Notebooks data={data}/></div>}
       </div>
     </>}
