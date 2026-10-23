@@ -15,7 +15,7 @@ export const getTeamHQ=createServerFn({method:"POST"}).middleware([requireSupaba
     sb.from("agent_tasks").select("id,mission_id,agent,instruction,status,error").eq("user_id",uid).in("status",["running","queued"]).limit(200),
     sb.from("agent_artifacts").select("id,mission_id,agent,title,kind,body,status,verdict,approval_version").eq("user_id",uid).eq("status","pending").order("created_at",{ascending:false}).limit(100),
     sb.from("agent_action_approvals").select("*").eq("user_id",uid).eq("status","pending").order("created_at",{ascending:false}).limit(100),
-    sb.from("agent_traces").select("id,mission_id,agent,action_type,tool,decision,rule,result,started_at").eq("user_id",uid).gte("started_at",`${today}T00:00:00Z`).order("started_at",{ascending:false}).limit(100),
+    sb.from("agent_traces").select("id,mission_id,agent,action_type,tool,decision,guard_decision,rule,result,started_at").eq("user_id",uid).gte("started_at",`${today}T00:00:00Z`).order("started_at",{ascending:false}).limit(100),
     sb.from("agent_notes").select("*").eq("user_id",uid).order("pinned",{ascending:false}).order("created_at",{ascending:false}),
     sb.from("agent_step_reservations").select("day").eq("user_id",uid).eq("month",today.slice(0,7)),
     sb.from("usage_ledger").select("quantity").eq("user_id",uid).eq("status","succeeded").gte("settled_at",`${today}T00:00:00Z`)

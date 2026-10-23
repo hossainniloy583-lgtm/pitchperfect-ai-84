@@ -14,7 +14,7 @@ export async function agentSettings(userId: string) {
 }
 export async function auditAction(userId: string, missionId: string, agent: string, action: Action, decision: string, rule: string, taskId?: string) {
   const sb=await db();
-  const {error}=await sb.from("agent_traces").insert({user_id:userId,mission_id:missionId,task_id:taskId??null,agent,tool:action,action_type:action,decision,rule,result:decision,started_at:new Date().toISOString()});
+  const {error}=await sb.from("agent_traces").insert({user_id:userId,mission_id:missionId,task_id:taskId??null,agent,tool:action,action_type:action,guard_decision:decision,decision:decision==="allowed"||decision==="approve"?"allowed":"blocked",rule,result:decision==="allowed"||decision==="approve"?"ok":"blocked",started_at:new Date().toISOString()});
   if(error) throw new GuardrailStop("paused","audit_unavailable");
 }
 export async function enforceAction(userId: string, missionId: string, agent: string, action: Action, opts: { taskId?: string; body?: string; optedOut?: boolean; aiStep?: boolean } = {}) {
