@@ -179,7 +179,7 @@ function PipelinePage() {
   );
 }
 
-function Pipeline({ view, workspace }: { view: View; workspace?: string }) {
+function Pipeline({ view, workspace }: { view: View; workspace?: string | undefined }) {
   const qc = useQueryClient();
   const key = ["pipeline", workspace ?? "all"];
   const { data, isLoading } = useQuery({
@@ -460,7 +460,7 @@ function Pipeline({ view, workspace }: { view: View; workspace?: string }) {
 }
 
 function Summary({ s }: { s: ReturnType<typeof pipelineSummary> }) {
-  const cells: { label: string; value: ReactNode; sub: string; tone?: string }[] = [
+  const cells: { label: string; value: ReactNode; sub: string; tone?: string | undefined }[] = [
     { label: "Open deals", value: s.openCount, sub: `${s.waitingReview} waiting for review` },
     {
       label: "Pipeline value",

@@ -22,6 +22,11 @@ export const PIPELINE_PHASES: readonly PipelinePhase[] = [
 
 export const CLOSED_STATUSES = ["Won", "Lost"] as const;
 
+/** Progression is server-owned: a genuine stage change starts a fresh ladder. */
+export function stageChangePatch(previous: string, next: string, now = Date.now()) {
+  return previous === next ? {} : { stage_changed_at: new Date(now).toISOString(), follow_up_step: 0 };
+}
+
 export function phaseForStatus(status: string): PipelinePhase | null {
   return PIPELINE_PHASES.find((p) => p.statuses.includes(status)) ?? null;
 }
