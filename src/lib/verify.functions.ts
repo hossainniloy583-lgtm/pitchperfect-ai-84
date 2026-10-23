@@ -18,11 +18,12 @@ export const listDocket = createServerFn({ method: "POST" })
       supabase.from("verifications").select("source_id").eq("user_id", userId).limit(2000),
     ]);
     const have = new Set((existing.data ?? []).map((r) => r.source_id));
-    const todo: Promise<unknown>[] = [];
-    for (const a of arts.data ?? []) if (!have.has(a.id)) todo.push(vs.verifyArtifact(userId, a.id));
-    for (const o of outs.data ?? []) if (!have.has(o.id)) todo.push(vs.verifyOutreach(userId, o.prospect_id, o.channel));
-    for (const a of acts.data ?? []) if (!have.has(a.id)) todo.push(vs.loadSource(supabase, userId, "action_approval", a.id).then((s) => s && vs.verifyOutput({ userId, sourceKind: "action_approval", sourceId: a.id, prospectId: s.prospect_id, missionId: s.mission_id, body: s.body, kind: s.kind, title: s.title, author: "lead" })));
-    await Promise.allSettled(todo.slice(0, 30));
+    // Lazy, rule-only backfill in small batches so the docket stays fast; the rest fill in on later loads.
+    const todo: (() => Promise<unknown>)[] = [];
+    for (const a of acts.data ?? []) if (!have.has(a.id)) todo.push(() => vs.loadSource(supabase, userId, "action_approval", a.id).then((s) => s && vs.verifyOutput({ userId, sourceKind: "action_approval", sourceId: a.id, prospectId: s.prospect_id, missionId: s.mission_id, body: s.body, kind: s.kind, title: s.title, author: "lead" })));
+    for (const a of arts.data ?? []) if (!have.has(a.id)) todo.push(() => vs.verifyArtifact(userId, a.id));
+    for (const o of outs.data ?? []) if (!have.has(o.id)) todo.push(() => vs.verifyOutreach(userId, o.prospect_id, o.channel));
+    await Promise.race([Promise.allSettled(todo.slice(0, 6).map((f) => f())), new Promise((r) => setTimeout(r, 4000))]);
 
     const { data, error } = await supabase.from("verifications")
       .select("id,source_kind,source_id,prospect_id,mission_id,kind,title,verdict,status,rounds,author_agent,checked_at,decided_at,prospects(business_name),verification_findings(severity,resolved)")
