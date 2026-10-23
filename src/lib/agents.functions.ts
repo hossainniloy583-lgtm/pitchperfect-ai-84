@@ -56,9 +56,13 @@ export const createMission = createServerFn({ method: "POST" })
       if (!hasFeature(ent.plan, "full_report")) throw new Error("Rover Team missions are available on Starter and above. Ask Rover is free on every plan.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.playbookId) {
+      const { data: pb } = await supabase.from("agent_playbooks").select("id").eq("id", data.playbookId).eq("user_id", userId).eq("archived", false).maybeSingle();
+      if (!pb) throw new Error("Playbook not found.");
+    }
     const { data: m, error } = await supabaseAdmin
       .from("agent_missions")
-      .insert({ user_id: userId, prospect_id: data.prospectId, kind: data.kind, goal: data.goal, title: data.goal.slice(0, 80), status: data.kind === "chat" ? "chat" : "planning" })
+      .insert({ user_id: userId, prospect_id: data.prospectId, kind: data.kind, goal: data.goal, title: data.goal.slice(0, 80), status: data.kind === "chat" ? "chat" : "planning", playbook_id: data.playbookId ?? null })
       .select("id")
       .single();
     if (error || !m) throw new Error("Could not start this mission.");
