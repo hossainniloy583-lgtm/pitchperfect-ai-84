@@ -1,0 +1,4 @@
+REVOKE ALL ON public.channel_links,public.channel_link_codes,public.channel_callbacks,public.telegram_updates,public.telegram_unknown_chats,public.channel_notifications FROM anon,authenticated;
+GRANT SELECT(id,user_id,channel,username,linked_at,last_seen_at,muted,quiet_hours,notifications,revoked_at) ON public.channel_links TO authenticated;
+GRANT ALL ON public.channel_links,public.channel_link_codes,public.channel_callbacks,public.telegram_updates,public.telegram_unknown_chats,public.channel_notifications TO service_role;
+REVOKE ALL ON FUNCTION public.queue_channel_notice() FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.queue_channel_notice() TO service_role;
