@@ -739,7 +739,7 @@ export type Database = {
           error_code: string | null
           guard_decision: string | null
           id: string
-          mission_id: string
+          mission_id: string | null
           result: string
           rule: string | null
           source_count: number
@@ -760,7 +760,7 @@ export type Database = {
           error_code?: string | null
           guard_decision?: string | null
           id?: string
-          mission_id: string
+          mission_id?: string | null
           result: string
           rule?: string | null
           source_count?: number
@@ -781,7 +781,7 @@ export type Database = {
           error_code?: string | null
           guard_decision?: string | null
           id?: string
-          mission_id?: string
+          mission_id?: string | null
           result?: string
           rule?: string | null
           source_count?: number
