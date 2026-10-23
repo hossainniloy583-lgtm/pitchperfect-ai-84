@@ -713,19 +713,24 @@ export async function handleUserMessage(userId: string, missionId: string, text:
 
 async function buildAccountContext(userId: string, missionId?: string) {
   const db=await admin();
+  let scope:{workspace_id?:string|null;stages?:string[];min_score?:number}={workspace_id:null};
+  if(missionId){const {data:m}=await db.from("agent_missions").select("routine_id").eq("id",missionId).eq("user_id",userId).maybeSingle();if(m?.routine_id){const {data:r}=await db.from("agent_routines").select("scope").eq("id",m.routine_id).eq("user_id",userId).maybeSingle();scope=(r?.scope??{}) as typeof scope;}}
+  const workspaceId=scope.workspace_id??null;
+  const prospectQuery=db.from("prospects").select("id,business_name,industry,status,opportunity_score,next_action,next_action_due,website,outcome,workspace_id,updated_at").eq("user_id",userId);
+  const factsQuery=db.from("business_facts").select("section,label,value").eq("user_id",userId).eq("status","confirmed").is("forgotten_at",null);
   const [p,a,s,brain,arts]=await Promise.all([
-    db.from("prospects").select("id,business_name,industry,status,opportunity_score,next_action,next_action_due,website,outcome,workspace_id,updated_at").eq("user_id",userId).is("workspace_id",null).order("updated_at",{ascending:false}).limit(100),
+    (workspaceId?prospectQuery.eq("workspace_id",workspaceId):prospectQuery.is("workspace_id",null)).order("updated_at",{ascending:false}).limit(100),
     db.from("prospect_activities").select("prospect_id,kind,detail,created_at,due_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(100),
     db.from("signals").select("id,prospect_id,kind,summary,checked_at,source_url,confidence,status").eq("user_id",userId).order("checked_at",{ascending:false}).limit(30),
-    db.from("business_facts").select("section,label,value").eq("user_id",userId).is("workspace_id",null).eq("status","confirmed").is("forgotten_at",null),
+    workspaceId?factsQuery.eq("workspace_id",workspaceId):factsQuery.is("workspace_id",null),
     missionId ? db.from("agent_artifacts").select("kind,title,body,status,verdict").eq("user_id",userId).eq("mission_id",missionId).neq("status","superseded") : Promise.resolve({data:[]})
   ]);
   const { optedOut }=await import("../desk");
-  const prospects=(p.data??[]).filter(x=>!optedOut(x,(brain.data??[]).filter(f=>f.section==="do_not_contact")));
+  const prospects=(p.data??[]).filter(x=>!optedOut(x,(brain.data??[]).filter(f=>f.section==="do_not_contact"))).filter(x=>!scope.stages?.length||scope.stages.includes(x.status)).filter(x=>scope.min_score===undefined||(x.opportunity_score??0)>=scope.min_score);
   const ids=new Set(prospects.map(x=>x.id));
   const { buildQueue }=await import("../desk");
   const queue=buildQueue({prospects,activities:(a.data??[]).filter(x=>ids.has(x.prospect_id)),missions:[],deals:[],analyses:[],signals:(s.data??[]).filter(x=>ids.has(x.prospect_id)) as never,optedOut:new Set()},new Date().toISOString());
-  return {text: fenceUntrusted({scope:"Company workspace only; other client workspace data excluded",prospects:prospects.map(x=>({...x,citation:`/prospects/${x.id}`})),activity:(a.data??[]).filter(x=>ids.has(x.prospect_id)),signals:(s.data??[]).filter(x=>ids.has(x.prospect_id)),brain:brain.data??[],workDesk:queue,outputs:arts.data??[]}),prospect:{business_name:"Account-wide companies",website:null}};
+  return {text: fenceUntrusted({scope:workspaceId?"Selected client workspace only; other clients excluded":"Company workspace only; other client workspace data excluded",prospects:prospects.map(x=>({...x,citation:`/prospects/${x.id}`})),activity:(a.data??[]).filter(x=>ids.has(x.prospect_id)),signals:(s.data??[]).filter(x=>ids.has(x.prospect_id)),brain:brain.data??[],workDesk:queue,outputs:arts.data??[]}),prospect:{business_name:"Account-wide companies",website:null}};
 }
 
 async function accountCitations(userId:string) {
