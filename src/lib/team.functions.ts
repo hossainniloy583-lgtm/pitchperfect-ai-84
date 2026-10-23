@@ -51,9 +51,10 @@ export const deleteAgentNote=createServerFn({method:"POST"}).middleware([require
   const {data:own}=await context.supabase.from("agent_notes").select("id").eq("id",data.id).eq("user_id",context.userId).maybeSingle();if(!own)throw new Error("Note not found.");
   const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");const {error}=await db.from("agent_notes").delete().eq("id",data.id).eq("user_id",context.userId);if(error)throw new Error("Could not delete note.");return {ok:true};
 });
-export const decideAgentAction=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid(),version:z.number().int(),action:z.enum(["approve","reject","edit"]),body:z.string().max(8000).optional()}).parse(d)).handler(async({data,context})=>{
+export const decideAgentAction=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid(),version:z.number().int(),action:z.enum(["approve","reject","edit"]),body:z.string().max(8000).optional(),reason:z.string().max(500).optional()}).parse(d)).handler(async({data,context})=>{
   const {enforceRateLimit}=await import("./rate-limit.server");await enforceRateLimit(context.userId,"write");
   const {data:a}=await context.supabase.from("agent_action_approvals").select("*").eq("id",data.id).eq("user_id",context.userId).maybeSingle();if(!a||a.status!=="pending"||a.version!==data.version)throw new Error("Approval changed. Refresh and review the current version.");
+  const {data:missionRow}=await context.supabase.from("agent_missions").select("prospect_id").eq("id",a.mission_id).eq("user_id",context.userId).maybeSingle();
   const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");
   if(data.action==="edit"){
     if(!data.body?.trim())throw new Error("Instruction cannot be empty.");
