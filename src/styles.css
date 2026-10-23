@@ -455,6 +455,15 @@ html.lenis-on body { overscroll-behavior: none; }
 .team-hq [data-agent="manager"] { --rover-agent: var(--agent-manager); }
 .team-hq [data-agent="verifier"] { --rover-agent: var(--agent-verifier); }
 .team-paused { border-top: 3px solid var(--warning); padding-top: 16px; }
+/* Roster mini-rover state animations (Phase C). */
+@keyframes rover-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes rover-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.team-hq .mini-rover[data-state="working"] { animation: rover-bob 1.6s ease-in-out infinite; }
+.team-hq .mini-rover[data-state="waiting"] { animation: rover-blink 2.4s ease-in-out infinite; }
+.team-hq .mini-rover[data-state="paused"] { filter: grayscale(1); opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) {
+  .team-hq .mini-rover[data-state="working"], .team-hq .mini-rover[data-state="waiting"] { animation: none; }
+}
 .app-theme .app-main { overflow-wrap: anywhere; }
 .app-theme [role="tablist"] { max-width: 100%; overflow-x: auto; }
 .app-theme [role="tab"] { flex-shrink: 0; }
