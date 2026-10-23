@@ -260,6 +260,13 @@
       "when": 1792793402631,
       "tag": "0036_traces_allow_court_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792794409187,
+      "tag": "0037_verifier_court_explicit_privileges",
+      "breakpoints": true
     }
   ]
 }
