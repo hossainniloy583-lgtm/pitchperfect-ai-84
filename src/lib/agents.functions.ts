@@ -70,6 +70,7 @@ export const createMission = createServerFn({ method: "POST" })
         await agents.planMission(userId, m.id, data.prospectId, data.goal);
       }
     } catch (err) {
+      const {recordAIBlock}=await import("./agents/ai-block.server");await recordAIBlock(userId,err);
       const msg = err instanceof Error ? err.message : "Planning failed.";
       await supabaseAdmin.from("agent_messages").insert({ user_id: userId, mission_id: m.id, agent: "lead", content: `I couldn't plan this yet: ${msg}`, meta: { kind: "error" } });
       const state=(err as {state?:string})?.state;
@@ -130,6 +131,7 @@ export const sendMissionMessage = createServerFn({ method: "POST" })
       await handleUserMessage(context.userId, data.id, data.text);
     } catch (err) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const {recordAIBlock}=await import("./agents/ai-block.server");await recordAIBlock(context.userId,err);
       await supabaseAdmin.from("agent_messages").insert({ user_id: context.userId, mission_id: data.id, agent: "lead", content: `I couldn't respond: ${err instanceof Error ? err.message : "the AI service is unavailable."}`, meta: { kind: "error" } });
     }
     return { ok: true };
