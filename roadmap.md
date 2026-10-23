@@ -1,5 +1,12 @@
 # Roadmap
 
+## Rover Team HQ — Phase D
+- [ ] Telegram private linking, secure webhook, commands, single-use approvals and notifications
+- [ ] Channels controls and inactive Slack/WhatsApp/email cards
+- [ ] Full suite, automatic type checks, 1280px/390px Playbooks/Manage agents/Channels checks
+- [ ] Live Telegram checks — blocked until TELEGRAM_BOT_TOKEN is added and endpoint published
+- [ ] Update A–D architecture and security documentation
+
 ## Rover Team HQ — Phase C
 - [x] Playbooks: tables (agent_playbooks, playbook_versions), plan limits (Free 0, Starter 3, Pro 20, Agency 60), save-from-mission, 5 templates, editor with reorder + validation, version history/restore, archive, "/" picker + Lead chat use, routines playbook_id, step-agent validation at save and run
 - [x] Learning: learned notes with provenance, draft-edit learning (1 note per 5 edits), weekly outcome summary (≥5 closed/replies, ≤2 notes), rejected-draft reasons, per-agent learning switch, PII scrubber, injection-safe, pinned user notes win, opted-out prospects excluded
