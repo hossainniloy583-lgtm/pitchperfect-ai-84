@@ -472,9 +472,9 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     await enforceAction(userId,missionId,agent,"research",{taskId:task.id,body:task.instruction,aiStep:true});
     if (def.webSearch && !web.allowed) await tr("web_search", Date.now(), "blocked", { decision: "blocked", rule: web.rule });
 
+    }
     let tokens: { input: number; output: number } | null = null;
     const tAi = Date.now();
-    }
     const notebook = await notebookContext(userId,agent);
     const useWeb = !task.pending_output && def.webSearch && checkTool(agent,"web_search").allowed;
     let out: AgentOut;
