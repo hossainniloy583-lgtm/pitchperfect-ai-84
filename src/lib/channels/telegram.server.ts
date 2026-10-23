@@ -95,8 +95,8 @@ export async function processTelegramUpdate(input:unknown) {
 }
 export async function deliverTelegramNotifications() {
   if(!process.env["TELEGRAM_BOT_TOKEN"])return {inactive:true};
-  const sb=await db();const {data:rows,error}=await sb.from("channel_notifications").select("*").is("delivered_at",null).order("created_at").limit(30);if(error)throw new Error("Notification queue unavailable.");let delivered=0;
-  for(const row of rows??[]){if(row.claim_until&&Date.parse(row.claim_until)>Date.now())continue;
+  const sb=await db();const {data:rows,error}=await sb.from("channel_notifications").select("*").is("delivered_at",null).order("created_at").limit(30);if(error)throw new Error("Notification queue unavailable.");let delivered=0;const deadline=Date.now()+40000;
+  for(const row of rows??[]){if(Date.now()>=deadline)break;if(row.claim_until&&Date.parse(row.claim_until)>Date.now())continue;
     const {data:link}=await sb.from("channel_links").select("*").eq("id",row.link_id).eq("user_id",row.user_id).is("revoked_at",null).maybeSingle();
     if(!link){await sb.from("channel_notifications").update({delivered_at:new Date().toISOString()}).eq("id",row.id);continue;}
     const settings=await agentSettings(row.user_id);
