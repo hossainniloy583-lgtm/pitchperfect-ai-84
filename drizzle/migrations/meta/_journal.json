@@ -211,6 +211,13 @@
       "when": 1792787713705,
       "tag": "0029_routine_failure_and_record_identity_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1792788449229,
+      "tag": "0030_team_managed_background_wake_boundary",
+      "breakpoints": true
     }
   ]
 }
