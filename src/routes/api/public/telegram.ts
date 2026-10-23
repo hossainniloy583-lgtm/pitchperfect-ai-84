@@ -9,4 +9,4 @@ export const Route=createFileRoute("/api/public/telegram")({server:{handlers:{PO
   let parsed:unknown;try{parsed=JSON.parse(raw);}catch{return new Response("Invalid update",{status:400});}
   const result=updateSchema.safeParse(parsed);if(!result.success)return new Response("Invalid update",{status:400});
   try{return Response.json({ok:true,result:await processTelegramUpdate(result.data)});}catch{return Response.json({ok:false},{status:503});}
-}}});
+}}}});

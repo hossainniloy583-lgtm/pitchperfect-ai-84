@@ -8,7 +8,7 @@ import { agentSettings } from "../agents/guardrails.server";
 import { enforceRateLimit } from "../rate-limit.server";
 async function db(){return (await import("@/integrations/supabase/client.server")).supabaseAdmin;}
 type DB=Awaited<ReturnType<typeof db>>;
-type Link=NonNullable<Awaited<ReturnType<DB["from"]>> extends never ? never : {id:string;user_id:string;external_chat_id:string;mission_id:string|null}>;
+type Link={id:string;user_id:string;external_chat_id:string;mission_id:string|null};
 const chat=z.object({id:z.number().int().safe(),type:z.string().max(30),username:z.string().max(64).optional()});
 export const updateSchema=z.object({update_id:z.number().int().nonnegative().safe(),message:z.object({chat,text:z.string().max(2000).optional()}).optional(),callback_query:z.object({id:z.string().max(128),data:z.string().max(64).optional(),from:z.object({id:z.number().int().safe()}),message:z.object({chat}).optional()}).optional()});
 async function callbackButton(link:Link,target:{id:string|null;kind:"action"|"artifact"|"resume";version:number},operation:"approve"|"reject"|"confirm"|"resume",confirmed=false) {

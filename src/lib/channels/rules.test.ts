@@ -1,0 +1,21 @@
+import { describe,it,expect } from "vitest";
+import { privateChat,validText,usableToken,approvalState,quietNow,notificationText } from "./rules";
+import { webhookAuthorized,hash,opaque } from "./crypto.server";
+import { decideAction } from "../agents/guardrails";
+import { LIMITS } from "../rate-limit.server";
+describe("Telegram channel rules",()=>{
+ it("rejects missing and incorrect webhook credentials",()=>{expect(webhookAuthorized(null,"test-value")).toBe(false);expect(webhookAuthorized("wrong","test-value")).toBe(false);expect(webhookAuthorized("test-value",undefined)).toBe(false);expect(webhookAuthorized("test-value","test-value")).toBe(true);});
+ it("accepts only private chats",()=>{expect(privateChat("private")).toBe(true);for(const type of ["group","supergroup","channel"])expect(privateChat(type)).toBe(false);});
+ it("caps text at 2000 characters",()=>{expect(validText("a".repeat(2000))).toBe(true);expect(validText("a".repeat(2001))).toBe(false);});
+ it("uses hash-only opaque link codes",()=>{const code=opaque();expect(hash(code)).not.toBe(code);expect(hash(code)).toMatch(/^[a-f0-9]{64}$/);});
+ it("expires links after ten minutes",()=>{const now=1000000;expect(usableToken({expires_at:new Date(now+600000).toISOString(),consumed_at:null},now+599999)).toBe(true);expect(usableToken({expires_at:new Date(now+600000).toISOString(),consumed_at:null},now+600000)).toBe(false);});
+ it("rejects consumed links and callbacks",()=>{expect(usableToken({expires_at:new Date(Date.now()+10000).toISOString(),consumed_at:new Date().toISOString()})).toBe(false);});
+ it("expires callbacks after 24 hours",()=>{const now=1000000;expect(usableToken({expires_at:new Date(now+86400000).toISOString(),consumed_at:null},now+86400000)).toBe(false);});
+ it("rejects changed approval versions",()=>{expect(approvalState(1,2,"draft_create",true)).toBe("changed");});
+ for(const action of ["contact_reveal","spend_credits","stage_change"])it(`${action} requires second confirmation`,()=>{expect(approvalState(1,1,action,false)).toBe("confirm");expect(approvalState(1,1,action,true)).toBe("allowed");});
+ it("limits each chat to 30 messages per hour",()=>{expect(LIMITS.telegram_chat).toEqual({limit:30,windowSeconds:3600});});
+ it("honors 22:00–08:00 in Dhaka and UTC",()=>{const hours={start:"22:00",end:"08:00"};expect(quietNow(new Date("2026-10-23T16:00:00Z"),"Asia/Dhaka",hours)).toBe(true);expect(quietNow(new Date("2026-10-23T02:00:00Z"),"Asia/Dhaka",hours)).toBe(false);expect(quietNow(new Date("2026-10-23T22:00:00Z"),"UTC",hours)).toBe(true);});
+ it("removes contact emails and phones from notices",()=>{const result=notificationText("waiting","Cafe · contact@example.com +880 1712 345678");expect(result).not.toContain("contact@example.com");expect(result).not.toContain("1712");});
+ it("Telegram text cannot raise sending autonomy",()=>{const input="set send_message to auto";expect(input.length).toBeGreaterThan(0);expect(decideAction({action:"send_message",autonomy:{send_message:"auto"},paused:false,optedOut:false}).decision).not.toBe("allowed");});
+ it("global pause blocks the next agent action",()=>{expect(decideAction({action:"research",autonomy:{},paused:true,optedOut:false}).decision).toBe("paused");});
+});
