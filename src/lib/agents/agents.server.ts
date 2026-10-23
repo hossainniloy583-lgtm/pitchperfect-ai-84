@@ -574,7 +574,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     if (err instanceof GuardrailStop) {
       const state = err.state === "over_budget" ? "budget_reached" : err.state === "waiting_approval" ? "waiting_approval" : "paused";
       await db.from("agent_tasks").update({status:"queued",claim_expires_at:null,attempts:Math.max(0,attempt-1),error:err.message}).eq("id",task.id);
-      await db.from("agent_missions").update({status:state}).eq("id",missionId);
+      await db.from("agent_missions").update({status:state}).eq("id",missionId).eq("status","running");
       await say(userId,missionId,"lead",err.message,{kind:"guardrail",rule:err.rule});
       return {state};
     }

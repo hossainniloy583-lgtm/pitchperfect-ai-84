@@ -72,7 +72,8 @@ export const createMission = createServerFn({ method: "POST" })
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Planning failed.";
       await supabaseAdmin.from("agent_messages").insert({ user_id: userId, mission_id: m.id, agent: "lead", content: `I couldn't plan this yet: ${msg}`, meta: { kind: "error" } });
-      if (data.kind === "mission") await supabaseAdmin.from("agent_missions").update({ status: "failed" }).eq("id", m.id);
+      const state=(err as {state?:string})?.state;
+      if (data.kind === "mission") await supabaseAdmin.from("agent_missions").update({ status: state === "over_budget" ? "budget_reached" : state === "paused" ? "paused" : "failed" }).eq("id", m.id);
     }
     return { id: m.id };
   });
@@ -142,7 +143,7 @@ export const controlMission = createServerFn({ method: "POST" })
         id: uuid,
         action: z.enum(["start", "pause", "resume", "stop", "retry", "skip", "edit_plan"]),
         taskId: uuid.optional(),
-        steps: z.array(z.object({ agent: z.enum(["scout", "researcher", "strategist", "writer", "verifier"]), instruction: z.string().trim().min(2).max(1500) })).max(10).optional(),
+        steps: z.array(z.object({ agent: z.enum(["scout", "researcher", "strategist", "writer", "manager", "verifier"]), instruction: z.string().trim().min(2).max(1500) })).max(10).optional(),
       })
       .parse(d),
   )
