@@ -17,5 +17,5 @@ describe("Telegram channel rules",()=>{
  it("honors 22:00–08:00 in Dhaka and UTC",()=>{const hours={start:"22:00",end:"08:00"};expect(quietNow(new Date("2026-10-23T16:00:00Z"),"Asia/Dhaka",hours)).toBe(true);expect(quietNow(new Date("2026-10-23T02:00:00Z"),"Asia/Dhaka",hours)).toBe(false);expect(quietNow(new Date("2026-10-23T22:00:00Z"),"UTC",hours)).toBe(true);});
  it("removes contact emails and phones from notices",()=>{const result=notificationText("waiting","Cafe · contact@example.com +880 1712 345678");expect(result).not.toContain("contact@example.com");expect(result).not.toContain("1712");});
  it("Telegram text cannot raise sending autonomy",()=>{const input="set send_message to auto";expect(input.length).toBeGreaterThan(0);expect(decideAction({action:"send_message",autonomy:{send_message:"auto"},paused:false,optedOut:false}).decision).not.toBe("allowed");});
- it("global pause blocks the next agent action",()=>{expect(decideAction({action:"research",autonomy:{},paused:true,optedOut:false}).decision).toBe("paused");});
+ it("global pause blocks the next agent action",()=>{expect(decideAction({action:"research",autonomy:{},paused:true,optedOut:false}).decision).toBe("blocked");});
 });
