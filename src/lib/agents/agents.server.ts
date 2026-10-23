@@ -671,7 +671,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     if (!(err instanceof AgentError)) console.error("agent task failed", err);
     if (e.code === "budget") await tr("ai", t0, "blocked", { decision: "blocked", rule: e.message });
     const {recordAIBlock}=await import("./ai-block.server");await recordAIBlock(userId,e);
-    const out = e.code==="refusal"?"escalate":decideFailure(agent, e.code, attempt);
+    const out = e.code==="refusal"?"escalate":decideFailure(agent as AgentId, e.code, attempt);
     if (out === "retry") {
       await db.from("agent_tasks").update({ status: "queued", last_error_code: e.code, next_retry_at:new Date(Date.now()+Math.min(120000,10000*2**attempt)+Math.random()*3000).toISOString() }).eq("id", task.id);
       return { state: "retry" };
