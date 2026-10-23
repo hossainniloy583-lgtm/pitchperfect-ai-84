@@ -2633,6 +2633,7 @@ export type Database = {
         Args: { _kind: string; _name: string; _org: string }
         Returns: string
       }
+      finish_routine_failure: { Args: { _routine: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
