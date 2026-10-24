@@ -1,0 +1,12 @@
+import { Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { courtSummary, checkDraft } from '@/lib/court-phase3.functions';
+import { needsAttention } from '@/lib/verify/phase3';
+import { Button } from './ui/button';
+import { toast } from 'sonner';
+export function useCourtDocket(){const fetch=useServerFn(courtSummary);return useQuery({queryKey:['court-summary'],queryFn:()=>fetch(),staleTime:30000});}
+export function CourtQueue(){const {data}=useCourtDocket();const rows=(data?.rows??[]).filter(needsAttention);return <section className="surface p-5"><h2 className="font-semibold">Waiting on you <span className="text-muted-foreground">{rows.length}</span></h2><ul className="mt-3 divide-y divide-border">{rows.slice(0,8).map(r=><li key={r.id} className="py-3 text-sm"><p className="truncate font-medium">{r.title}</p><p className="text-xs text-muted-foreground">{r.criticals} critical · {r.warnings} warning</p><Button asChild size="sm" variant="ghost"><Link to="/verifier" search={{case:r.id}}>Review in court</Link></Button></li>)}</ul>{!rows.length&&<p className="mt-3 text-sm text-muted-foreground">No decisions waiting.</p>}</section>;}
+export function CourtBadge({prospectId,channel}:{prospectId:string;channel?:string}){const {data}=useCourtDocket();const v=(data?.rows??[]).find(r=>r.prospect_id===prospectId&&(!channel||r.title===`${channel} outreach`));const label=!v?'Not checked':v.verdict==='pass'?'Verified':v.verdict==='pass_with_warnings'?'Warnings':'Needs fixes';return <Button asChild size="sm" variant="ghost" className="h-auto whitespace-normal px-1 py-1 text-xs"><Link to="/verifier" search={v?{case:v.id}:{}}>{label} · Review in court</Link></Button>;}
+export function DraftCopy({prospectId,channel,body}:{prospectId:string;channel:string;body:string}){const check=useServerFn(checkDraft);return <Button size="sm" variant="outline" onClick={async()=>{try{await check({data:{prospectId,channel,trigger:'copy'}});await navigator.clipboard.writeText(body);toast.success('Copied');}catch(e){toast.error(e instanceof Error?e.message:'Draft check failed.');}}}>Copy</Button>;}
+export function CourtBriefLine(){const {data}=useCourtDocket();const n=(data?.rows??[]).filter(r=>r.status==='pending'&&['revision_required','insufficient_evidence'].includes(r.verdict)).length;return <Link to="/verifier" className="block py-2 text-xs text-muted-foreground">{n} drafts need fixes in Verifier Court</Link>;}
