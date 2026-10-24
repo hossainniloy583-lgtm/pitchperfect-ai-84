@@ -416,6 +416,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          learned_from_cases: string[]
           learned_from_id: string | null
           learned_from_kind: string | null
           pinned: boolean
@@ -428,6 +429,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          learned_from_cases?: string[]
           learned_from_id?: string | null
           learned_from_kind?: string | null
           pinned?: boolean
@@ -440,6 +442,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          learned_from_cases?: string[]
           learned_from_id?: string | null
           learned_from_kind?: string | null
           pinned?: boolean
@@ -3199,6 +3202,30 @@ export type Database = {
         }
         Relationships: []
       }
+      verifier_ai_cache: {
+        Row: {
+          body_hash: string
+          result: Json | null
+          source_id: string
+          state: string
+          user_id: string
+        }
+        Insert: {
+          body_hash: string
+          result?: Json | null
+          source_id: string
+          state?: string
+          user_id: string
+        }
+        Update: {
+          body_hash?: string
+          result?: Json | null
+          source_id?: string
+          state?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       verifier_rulebooks: {
         Row: {
           created_at: string
@@ -3250,6 +3277,33 @@ export type Database = {
         }
         Relationships: []
       }
+      verifier_suggestions: {
+        Row: {
+          count: number
+          created_at: string
+          id: string
+          rule: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          count: number
+          created_at?: string
+          id?: string
+          rule: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          created_at?: string
+          id?: string
+          rule?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -3270,6 +3324,10 @@ export type Database = {
           _tz: string
         }
         Returns: string
+      }
+      claim_verifier_ai: {
+        Args: { _hash: string; _source: string; _user: string }
+        Returns: boolean
       }
       consume_rate_limit: {
         Args: {

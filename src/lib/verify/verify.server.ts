@@ -24,16 +24,16 @@ export async function loadRulebook(db: Db, userId: string): Promise<RulebookSnap
   const { data } = await db.from("verifier_rulebooks").select("version,snapshot").eq("user_id", userId).order("version", { ascending: false }).limit(1).maybeSingle();
   if (!data) return EMPTY_RULEBOOK;
   const s = (data.snapshot ?? {}) as Partial<RulebookSnapshot>;
-  return { version: data.version, overrides: s.overrides ?? {}, custom: s.custom ?? [] };
+  return { version: data.version, overrides: s.overrides ?? {}, custom: s.custom ?? [], aiMode: s.aiMode ?? 'on_open' };
 }
 
 /** Write a new rulebook version from the current overrides + custom rules. */
-export async function bumpRulebook(userId: string, overrides?: RulebookSnapshot["overrides"]) {
+export async function bumpRulebook(userId: string, overrides?: RulebookSnapshot["overrides"], aiMode?: RulebookSnapshot['aiMode']) {
   const db = await admin();
   const cur = await loadRulebook(db, userId);
   const { data: custom } = await db.from("verifier_rules").select("id,kind,config,severity,enabled").eq("user_id", userId).order("created_at");
-  const snap: RulebookSnapshot = { version: cur.version + 1, overrides: overrides ?? cur.overrides, custom: (custom ?? []) as never };
-  const { error } = await db.from("verifier_rulebooks").insert({ user_id: userId, version: snap.version, snapshot: { overrides: snap.overrides, custom: snap.custom } as never });
+  const snap: RulebookSnapshot = { version: cur.version + 1, overrides: overrides ?? cur.overrides, custom: (custom ?? []) as never, aiMode: aiMode ?? cur.aiMode ?? 'on_open' };
+  const { error } = await db.from("verifier_rulebooks").insert({ user_id: userId, version: snap.version, snapshot: { overrides: snap.overrides, custom: snap.custom, aiMode: snap.aiMode } as never });
   if (error) throw new Error("Could not save the rulebook. Try again.");
   return snap;
 }
@@ -61,7 +61,7 @@ export async function verifyOutput(input: VerifyInput) {
   const book = await loadRulebook(db, input.userId);
   const { data: prev } = await db.from("verifications").select("id,version,body_hash,status,rounds,verdict,rulebook_version,ai_status").eq("source_kind", input.sourceKind).eq("source_id", input.sourceId).eq("user_id", input.userId).order("version", { ascending: false }).limit(1).maybeSingle();
   // Same body, same rulebook, nothing new to ask: keep the existing case (old cases are never silently re-judged).
-  if (prev && !input.force && prev.body_hash === hash && !input.ai && !input.aiVerdict) return { id: prev.id as string, verdict: prev.verdict as CourtVerdict, reused: true, aiNote: null };
+  if (prev && !input.force && prev.body_hash === hash && ((!input.ai && !input.aiVerdict) || (input.ai && prev.ai_status === 'done' && prev.rulebook_version === book.version))) return { id: prev.id as string, verdict: prev.verdict as CourtVerdict, reused: true, aiNote: null };
 
   let workspaceId: string | null = null;
   if (input.prospectId) {
@@ -87,12 +87,21 @@ export async function verifyOutput(input: VerifyInput) {
 
     if (input.ai) {
       try {
+        const { data: cached } = await db.from('verifier_ai_cache').select('state,result').eq('user_id', input.userId).eq('source_id', input.sourceId).eq('body_hash', hash).maybeSingle();
+        let raw: string;
+        if (cached?.state === 'done' && typeof cached.result === 'string') raw = cached.result;
+        else {
         const missionId = input.missionId ?? await courtMissionId(input.userId);
         const { enforceAction } = await import("../agents/guardrails.server");
         await enforceAction(input.userId, missionId, "verifier", "research", { aiStep: true });
+        const { data: claimed, error: claimError } = await db.rpc('claim_verifier_ai', { _user: input.userId, _source: input.sourceId, _hash: hash });
+        if (claimError || !claimed) throw new Error('AI check already requested for this draft.');
         const { fenceUntrusted } = await import("../agents/guardrails");
         const { callAi } = await import("../ai.server");
-        const raw = await callAi({ system: AI_SYSTEM, json: true, user: `Draft sentences:\n${fenceUntrusted(sentences.map((s, i) => ({ i, s })))}\n\nEvidence:\n${fenceUntrusted(ctx.evidence.map((e) => ({ id: e.id, text: e.text, excerpt: e.excerpt, status: e.status })))}\n\nProof:\n${fenceUntrusted(ctx.proof)}` });
+        raw = await callAi({ system: AI_SYSTEM, json: true, user: `Draft sentences:\n${fenceUntrusted(sentences.map((s, i) => ({ i, s })))}\n\nEvidence:\n${fenceUntrusted(ctx.evidence.map((e) => ({ id: e.id, text: e.text, excerpt: e.excerpt, status: e.status })))}\n\nProof:\n${fenceUntrusted(ctx.proof)}` });
+        parseAi(raw, sentences, new Set(ctx.evidence.map((e) => e.id)));
+        await db.from('verifier_ai_cache').update({ state: 'done', result: raw }).eq('user_id', input.userId).eq('source_id', input.sourceId).eq('body_hash', hash);
+        }
         const parsed = parseAi(raw, sentences, new Set(ctx.evidence.map((e) => e.id)));
         for (const [k, ids] of Object.entries(parsed.evidence)) evidenceBySentence[Number(k)] = [...new Set([...(evidenceBySentence[Number(k)] ?? []), ...ids])];
         findings = mergeFindings(findings, parsed.findings);
@@ -135,7 +144,9 @@ export function parseAi(raw: string, sentences: string[], known: Set<string>) {
     const idx = Number(o["sentence_index"]);
     if (!Number.isInteger(idx) || idx < 0 || idx >= sentences.length) return [];
     const rule = ["ai_unsupported", "ai_inference_as_fact"].includes(String(o["rule"])) ? String(o["rule"]) : "ai_other";
-    return [{ sentence_index: idx, sentence: sentences[idx]!, rule, severity: o["severity"] === "critical" ? "critical" : "warning", reason: String(o["reason"] ?? "").slice(0, 400), suggestion: o["suggestion"] ? String(o["suggestion"]).slice(0, 400) : null, evidence_ids: [], origin: "ai" } as Finding];
+    const sentence = sentences[idx];
+    if (!sentence) return [];
+    return [{ sentence_index: idx, sentence, rule, severity: o["severity"] === "critical" ? "critical" : "warning", reason: String(o["reason"] ?? "").slice(0, 400), suggestion: o["suggestion"] ? String(o["suggestion"]).slice(0, 400) : null, evidence_ids: [], origin: "ai" } as Finding];
   });
   return { evidence: sanitizeAiEvidence(parsed.evidence, known), findings, verdict: mapAiVerdict(parsed.verdict) };
 }
@@ -174,7 +185,8 @@ export async function verifyOutreach(userId: string, prospectId: string, channel
   const db = await admin();
   const { data } = await db.from("outreach_messages").select("id,content,channel").eq("prospect_id", prospectId).eq("user_id", userId).eq("channel", channel).maybeSingle();
   if (!data) return null;
-  return verifyOutput({ userId, sourceKind: "outreach_message", sourceId: data.id, prospectId, missionId: null, body: data.content, kind: channel, title: `${channel} outreach`, author: "writer", ai, force });
+  const book = await loadRulebook(db, userId);
+  return verifyOutput({ userId, sourceKind: "outreach_message", sourceId: data.id, prospectId, missionId: null, body: data.content, kind: channel, title: `${channel} outreach`, author: "writer", ai: ai || book.aiMode === 'always', force });
 }
 
 /** Re-capture the prospect's site through enforceAction(site_check, aiStep), refresh evidence capture dates, return ok. */
@@ -204,9 +216,15 @@ export async function recheckEvidence(userId: string, prospectId: string, missio
 export async function assertSendable(userId: string, sourceKind: SourceKind | null, sourceId: string, body: string, ensure: () => Promise<unknown>) {
   const db = await admin();
   const hash = await bodyHash(body.slice(0, 8000));
-  const latest = async () => { let q = db.from("verifications").select("id,verdict,body_hash,status").eq("source_id", sourceId); if (sourceKind) q = q.eq("source_kind", sourceKind); return (await q.eq("user_id", userId).neq("status", "superseded").order("version", { ascending: false }).limit(1).maybeSingle()).data; };
+  const latest = async () => { let q = db.from("verifications").select("id,verdict,body_hash,status,ai_checked,source_kind").eq("source_id", sourceId); if (sourceKind) q = q.eq("source_kind", sourceKind); return (await q.eq("user_id", userId).neq("status", "superseded").order("version", { ascending: false }).limit(1).maybeSingle()).data; };
   let v = await latest();
   if (!v || v.body_hash !== hash) { await ensure(); v = await latest(); }
+  if (v && v.source_kind !== 'action_approval' && !v.ai_checked) {
+    const src = await loadSource(db, userId, v.source_kind, sourceId);
+    if (src) await verifyOutput({ userId, sourceKind: v.source_kind, sourceId, prospectId: src.prospect_id, missionId: src.mission_id, body: src.body, kind: src.kind, author: src.author, ai: true });
+    v = await latest();
+    if (!v?.ai_checked) throw new Error('CLAIMS_UNVERIFIED: AI double-check is pending or unavailable. Open the case in Verifier Court.');
+  }
   const { data: fs } = v ? await db.from("verification_findings").select("severity,resolved").eq("verification_id", v.id) : { data: [] };
   const gate = sendGate(v ?? null, fs ?? [], hash);
   if (!gate.allowed) throw new Error(`CLAIMS_UNVERIFIED: ${gate.reason}`);

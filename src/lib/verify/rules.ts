@@ -175,7 +175,7 @@ export function runCustomRules(text: string, rules: CustomRule[], ctx: RuleConte
 
 // ---------------- Rulebook overrides ----------------
 export type BuiltinOverride = { enabled?: boolean; severity?: "warning" | "critical" };
-export type RulebookSnapshot = { version: number; overrides: Record<string, BuiltinOverride>; custom: CustomRule[] };
+export type RulebookSnapshot = { version: number; overrides: Record<string, BuiltinOverride>; custom: CustomRule[]; aiMode?: import('./phase3').AiMode };
 export const EMPTY_RULEBOOK: RulebookSnapshot = { version: 0, overrides: {}, custom: [] };
 
 /** Refuse anything that would relax a locked rule. Warnings may be turned off or raised to critical only. */
