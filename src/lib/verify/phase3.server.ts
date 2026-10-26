@@ -17,6 +17,8 @@ export async function courtAnalytics(userId:string,days:number) {
   if(fe)throw new Error('Could not load court stats.');
   for(const s of suggestionRules(findings??[],userId)) await sb.from('verifier_suggestions').upsert({user_id:userId,...s},{onConflict:'user_id,rule',ignoreDuplicates:true});
   const {data:suggestions}=await sb.from('verifier_suggestions').select('id,rule,count,status').eq('user_id',userId).eq('status','pending');
+  // Writer learning is idempotent per rule and respects the learning switch; failures here never block stats.
+  await learnCourtFailures(userId).catch(() => null);
   return {...courtStats(userId,cases??[],findings??[],days),suggestions:suggestions??[]};
 }
 export async function decideSuggestion(userId:string,id:string,accept:boolean) {
@@ -53,3 +55,11 @@ export async function recentFailureSummary(userId:string,agent:string,prospectId
   return fenceUntrusted({recentFailures:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([rule,count])=>({rule:ruleName(rule)??rule,count}))});
 }
 export async function courtAttentionCount(userId:string){return (await courtDocketForUser(userId)).filter(needsAttention).length;}
+/** Fenced recent-failure summary for writer/manager prompts; empty when learning is off for that agent. */
+export async function writerGuidance(userId:string,agent:string,prospectId:string|null) {
+  const sb=await db();
+  const {data:settings}=await sb.from('desk_settings').select('learning_off').eq('user_id',userId).maybeSingle();
+  const {learningOn}=await import('../agents/learning');
+  if(!learningOn(settings?.learning_off as string[]|null,agent))return "";
+  return recentFailureSummary(userId,agent,prospectId);
+}

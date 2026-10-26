@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { RulebookPanel, ProofPanel, ProofForm, PROOF_LABEL } from "@/components/verifier-panels";
+import { CourtStats } from "@/components/court-stats";
 import { PROOF_FOR_RULE, type ProofKind } from "@/lib/verify/rules";
 import { listProof } from "@/lib/verify.functions";
 import { useMemo, useState } from "react";
@@ -29,13 +30,14 @@ export const Route = createFileRoute("/_authenticated/verifier")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  validateSearch: (s: Record<string, unknown>): { tab?: "docket" | "rulebook" | "proof"; rule?: string } => ({
-    ...(s["tab"] === "rulebook" || s["tab"] === "proof" ? { tab: s["tab"] } : {}),
+  validateSearch: (s: Record<string, unknown>): { tab?: "docket" | "rulebook" | "proof" | "stats"; rule?: string; case?: string } => ({
+    ...(s["tab"] === "rulebook" || s["tab"] === "proof" || s["tab"] === "stats" ? { tab: s["tab"] } : {}),
     ...(typeof s["rule"] === "string" ? { rule: s["rule"].slice(0, 80) } : {}),
+    ...(typeof s["case"] === "string" ? { case: s["case"].slice(0, 64) } : {}),
   }),
   component: VerifierCourt,
 });
-const TABS = [{ id: "docket", label: "Docket" }, { id: "rulebook", label: "Rulebook" }, { id: "proof", label: "Proof library" }] as const;
+const TABS = [{ id: "docket", label: "Docket" }, { id: "rulebook", label: "Rulebook" }, { id: "proof", label: "Proof library" }, { id: "stats", label: "Stats" }] as const;
 
 const VERDICT: Record<CourtVerdict, { label: string; cls: string; Icon: typeof Check }> = {
   pass: { label: "Pass", cls: "text-success border-success/30", Icon: CircleCheck },
@@ -61,7 +63,7 @@ function VerifierCourt() {
   const navigate = useNavigate({ from: "/verifier" });
   return <AppShell title="Verifier court" subtitle="Everything that leaves Rover is reviewed here">
     <div role="tablist" aria-label="Court sections" className="mb-5 flex gap-1 border-b border-border">{TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => navigate({ search: t.id === "docket" ? {} : { tab: t.id } })} className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === t.id ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{t.label}</button>)}</div>
-    {tab === "rulebook" ? <RulebookPanel focus={rule ?? null} /> : tab === "proof" ? <ProofPanel /> : <Docket />}
+    {tab === "rulebook" ? <RulebookPanel focus={rule ?? null} /> : tab === "proof" ? <ProofPanel /> : tab === "stats" ? <CourtStats /> : <Docket />}
   </AppShell>;
 }
 
@@ -70,7 +72,8 @@ function Docket() {
   const { data, isPending, isError, refetch, isFetching } = useQuery({ queryKey: ["court-docket"], queryFn: () => fetchDocket() });
   const [filter, setFilter] = useState<DocketFilter>("needs_you");
   const [q, setQ] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const caseParam = Route.useSearch().case ?? null;
+  const [openId, setOpenId] = useState<string | null>(caseParam);
   const rows = useMemo(() => filterDocket(data?.rows ?? [], filter, q), [data, filter, q]);
   const pendingCount = (data?.rows ?? []).filter((r) => r.status === "pending").length;
 
