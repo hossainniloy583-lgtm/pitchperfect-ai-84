@@ -55,3 +55,11 @@ export async function recentFailureSummary(userId:string,agent:string,prospectId
   return fenceUntrusted({recentFailures:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([rule,count])=>({rule:ruleName(rule)??rule,count}))});
 }
 export async function courtAttentionCount(userId:string){return (await courtDocketForUser(userId)).filter(needsAttention).length;}
+/** Fenced recent-failure summary for writer/manager prompts; empty when learning is off for that agent. */
+export async function writerGuidance(userId:string,agent:string,prospectId:string|null) {
+  const sb=await db();
+  const {data:settings}=await sb.from('desk_settings').select('learning_off').eq('user_id',userId).maybeSingle();
+  const {learningOn}=await import('../agents/learning');
+  if(!learningOn(settings?.learning_off as string[]|null,agent))return "";
+  return recentFailureSummary(userId,agent,prospectId);
+}
