@@ -71,7 +71,8 @@ function Docket() {
   const { data, isPending, isError, refetch, isFetching } = useQuery({ queryKey: ["court-docket"], queryFn: () => fetchDocket() });
   const [filter, setFilter] = useState<DocketFilter>("needs_you");
   const [q, setQ] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const caseParam = Route.useSearch().case ?? null;
+  const [openId, setOpenId] = useState<string | null>(caseParam);
   const rows = useMemo(() => filterDocket(data?.rows ?? [], filter, q), [data, filter, q]);
   const pendingCount = (data?.rows ?? []).filter((r) => r.status === "pending").length;
 
