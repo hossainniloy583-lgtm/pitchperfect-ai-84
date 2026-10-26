@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { getRulebook, setBuiltinRule, saveCustomRule, deleteCustomRule, listProof, saveProof, deleteProof, proofFileUrl } from "@/lib/verify.functions";
+import { setAiMode } from "@/lib/court-phase3.functions";
 import { PROOF_FILE_TYPES, PROOF_KINDS, PROOF_MAX_BYTES, type ProofKind } from "@/lib/verify/rules";
 
 const err = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong.");
@@ -19,6 +20,13 @@ function Sev({ s }: { s: keyof typeof SEV }) { return <span className={cn("round
 
 const CUSTOM_LABEL: Record<string, string> = { banned_phrase: "Banned phrases", required_phrase: "Required phrase", max_words: "Maximum words", no_price_first_touch: "No price in a first message", no_emoji: "No emoji" };
 const SCOPE_LABEL: Record<string, string> = { email_first_touch: "First emails", all_emails: "All emails", proposals: "Proposals" };
+
+const AI_MODES = [{ id: "on_open", label: "On open (default)" }, { id: "always", label: "Always" }, { id: "before_send", label: "Only before sending" }] as const;
+function AiModeSelect({ current, onSaved }: { current: string; onSaved: () => void }) {
+  const save = useServerFn(setAiMode);
+  const [pending, setPending] = useState(false);
+  return <div className="mt-3 flex flex-wrap gap-2">{AI_MODES.map((m) => <Button key={m.id} size="sm" variant={current === m.id ? "default" : "outline"} disabled={pending} onClick={async () => { setPending(true); try { await save({ data: { mode: m.id } }); onSaved(); } catch (e) { err(e); } finally { setPending(false); } }} aria-pressed={current === m.id}>{m.label}</Button>)}</div>;
+}
 
 export function RulebookPanel({ focus }: { focus?: string | null }) {
   const qc = useQueryClient();
@@ -37,6 +45,11 @@ export function RulebookPanel({ focus }: { focus?: string | null }) {
     custom.mutate({ kind: draft.kind, config, severity: draft.severity });
   };
   return <div className="space-y-6">
+    <section className="surface p-4 sm:p-5">
+      <h2 className="font-semibold">AI double-check</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Rule checks are free and always run. The AI Verifier adds a second opinion and uses one AI step per draft version.</p>
+      <AiModeSelect current={data.aiMode} onSaved={done} />
+    </section>
     <section className="surface p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">Built-in rules</h2><span className="shell-label text-muted-foreground">Rulebook v{data.version}</span></div>
       <p className="mb-4 text-sm text-muted-foreground">Criticals are locked on. Warnings can be switched off or raised to critical. Changes apply to new checks only.</p>
