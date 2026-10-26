@@ -29,9 +29,10 @@ export const Route = createFileRoute("/_authenticated/verifier")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  validateSearch: (s: Record<string, unknown>): { tab?: "docket" | "rulebook" | "proof"; rule?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: "docket" | "rulebook" | "proof"; rule?: string; case?: string } => ({
     ...(s["tab"] === "rulebook" || s["tab"] === "proof" ? { tab: s["tab"] } : {}),
     ...(typeof s["rule"] === "string" ? { rule: s["rule"].slice(0, 80) } : {}),
+    ...(typeof s["case"] === "string" ? { case: s["case"].slice(0, 64) } : {}),
   }),
   component: VerifierCourt,
 });
