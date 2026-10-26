@@ -17,6 +17,8 @@ export async function courtAnalytics(userId:string,days:number) {
   if(fe)throw new Error('Could not load court stats.');
   for(const s of suggestionRules(findings??[],userId)) await sb.from('verifier_suggestions').upsert({user_id:userId,...s},{onConflict:'user_id,rule',ignoreDuplicates:true});
   const {data:suggestions}=await sb.from('verifier_suggestions').select('id,rule,count,status').eq('user_id',userId).eq('status','pending');
+  // Writer learning is idempotent per rule and respects the learning switch; failures here never block stats.
+  await learnCourtFailures(userId).catch(() => null);
   return {...courtStats(userId,cases??[],findings??[],days),suggestions:suggestions??[]};
 }
 export async function decideSuggestion(userId:string,id:string,accept:boolean) {

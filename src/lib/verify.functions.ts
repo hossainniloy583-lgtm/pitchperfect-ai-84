@@ -200,7 +200,7 @@ export const getRulebook = createServerFn({ method: "POST" })
     const { BUILTIN_RULES, CUSTOM_RULE_LIMITS } = await import("./verify/rules");
     const { getEntitlement } = await import("./entitlements.server");
     const [book, { data: custom }, ent] = await Promise.all([vs.loadRulebook(supabase, userId), supabase.from("verifier_rules").select("id,kind,config,severity,enabled,created_at").eq("user_id", userId).order("created_at"), getEntitlement(supabase, userId)]);
-    return { version: book.version, overrides: book.overrides, builtins: BUILTIN_RULES, custom: custom ?? [], limit: CUSTOM_RULE_LIMITS[ent.plan] ?? 3, plan: ent.plan };
+    return { version: book.version, overrides: book.overrides, builtins: BUILTIN_RULES, custom: custom ?? [], limit: CUSTOM_RULE_LIMITS[ent.plan] ?? 3, plan: ent.plan, aiMode: book.aiMode ?? "on_open" };
   });
 
 export const setBuiltinRule = createServerFn({ method: "POST" })
