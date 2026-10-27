@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WorkDeskQueue } from "@/components/work-desk";
 import { CAT, OTHER, Card, DataTable, Donut, Empty, HBars, Heatmap, Sparkline, TrendChart } from "@/components/dashboard-charts";
 import { cn } from "@/lib/utils";
+import { CourtBriefLine } from "@/components/court-shared";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -84,6 +85,7 @@ function Dashboard() {
       </div>
 
       <FindLeadsBar />
+      <CourtBriefLine />
 
       {!a ? (
         <div className="dash-kpis dash-card mt-6">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div>
