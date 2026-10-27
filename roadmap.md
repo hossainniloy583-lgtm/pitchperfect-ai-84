@@ -87,5 +87,7 @@
 
 ## Verifier Court
 - [x] Phase 1: one verification pipeline, court docket/case UI, approval and send gates, tests
-- [ ] Phase 2: attach proof to clear criticals (next message)
-- [ ] Phase 3: (next message)
+- [x] Phase 2: rulebook, private proof, attach-proof and freshness gates
+- [ ] Phase 3: sidebar count, draft/pipeline review gates, brief and Telegram integration
+- [ ] Phase 3: policy assertions, full tests, automatic type/build checks and signed-in desktop/mobile checks
+- [ ] Phase 3: fixture cleanup and architecture/verification notes

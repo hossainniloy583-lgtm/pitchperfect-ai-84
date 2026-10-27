@@ -27,13 +27,15 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
     await enforceRateLimit(context.userId, "write");
     const { data: prospect } = await context.supabase.from("prospects").select("id,status").eq("id", data.prospectId).eq("user_id", context.userId).maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
-    if (data.kind === "sent" && data.channel) {
+    if (data.kind === "sent") {
+      if(!data.channel)throw new Error('Choose a draft channel before marking it sent.');
       const { sendBlocked } = await import("./claim-check");
       const { data: msg } = await context.supabase.from("outreach_messages").select("id,content,verification").eq("prospect_id", data.prospectId).eq("user_id", context.userId).eq("channel", data.channel).maybeSingle();
       if (sendBlocked(msg?.verification as never)) throw new Error("CLAIMS_UNVERIFIED: This draft contains claims Rover can't back up. Edit the flagged sentences, save, then mark it sent.");
+      if (!msg) throw new Error('Draft not found.');
       if (msg) {
         const vs = await import("./verify/verify.server");
-        await vs.assertSendable(context.userId, "outreach_message", msg.id, msg.content, () => vs.verifyOutreach(context.userId, data.prospectId, data.channel!));
+        await vs.assertSendable(context.userId, "outreach_message", msg.id, msg.content, () => vs.verifyOutreach(context.userId, data.prospectId, data.channel ?? '', true));
       }
     }
     const { error } = await context.supabase.from("prospect_activities").insert({

@@ -82,7 +82,14 @@ export const completeNextStep = createServerFn({ method: "POST" })
 
     const result = completeNextStepRules(prospect);
     if (result.kind === "prompt_lost") return { kind: "prompt_lost" as const };
-    await applyStep(supabase, userId, data.prospectId, prospect.status, result.patch!, result.activity!);
+    if (!result.patch || !result.activity) throw new Error('Next step unavailable.');
+    if (result.activity.kind === 'sent' || ['Contacted','Qualified'].includes(prospect.status)) {
+      const {data:draft}=await supabase.from('outreach_messages').select('id,content,channel').eq('user_id',userId).eq('prospect_id',data.prospectId).order('created_at',{ascending:false}).limit(1).maybeSingle();
+      if(!draft)throw new Error('No draft to review. Open Outreach drafts first.');
+      const c=await import('./verify/verify.server');
+      await c.assertSendable(userId,'outreach_message',draft.id,draft.content,()=>c.verifyOutreach(userId,data.prospectId,draft.channel,true));
+    }
+    await applyStep(supabase, userId, data.prospectId, prospect.status, result.patch, result.activity);
     return { kind: "update" as const, toast: result.toast ?? "Done", patch: result.patch };
   });
 

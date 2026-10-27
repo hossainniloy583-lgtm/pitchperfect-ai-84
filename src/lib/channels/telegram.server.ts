@@ -6,6 +6,8 @@ import { createMissionForUser, sendMissionMessageForUser, saveTeamRulesForUser, 
 import { localDate } from "../desk";
 import { agentSettings } from "../agents/guardrails.server";
 import { enforceRateLimit } from "../rate-limit.server";
+import { telegramCanApprove } from '../verify/phase3';
+import { bodyHash } from '../verify/verify';
 async function db(){return (await import("@/integrations/supabase/client.server")).supabaseAdmin;}
 type Link={id:string;user_id:string;external_chat_id:string;mission_id:string|null};
 const chat=z.object({id:z.number().int().safe(),type:z.string().max(30),username:z.string().max(64).optional()});
@@ -24,9 +26,27 @@ async function approvals(link:Link) {
     // External sends stay forbidden, even a human cannot authorize agent sending through Telegram.
     if(["send_message","external_post","delete_data"].includes(row.action_type))continue;
     const target={id:row.id,kind:"action" as const,version:row.version};
-    await sendTelegram(link.external_chat_id,`${row.action_type.replaceAll("_"," ")} · version ${row.version}. Review the exact content in Rover before approving.`,{inline_keyboard:[[await callbackButton(link,target,"approve"),await callbackButton(link,target,"reject")],[{text:"Open in Rover",url:`${APP_URL}/team`}]]});
+    await sendApproval(link,target,row.action_type);
   }
-  for(const row of b.data??[]){if(row.verdict!=="PASS")continue;const target={id:row.id,kind:"artifact" as const,version:row.approval_version};await sendTelegram(link.external_chat_id,`${row.kind} · version ${row.approval_version}. Review the exact content in Rover before approving.`,{inline_keyboard:[[await callbackButton(link,target,"approve"),await callbackButton(link,target,"reject")],[{text:"Open in Rover",url:`${APP_URL}/team`}]]});}
+  for(const row of b.data??[]){await sendApproval(link,{id:row.id,kind:'artifact',version:row.approval_version},row.kind);}
+}
+async function approvalCourt(userId:string,id:string,kind:'action'|'artifact') {
+  const sb=await db();
+  const {data:v}=await sb.from('verifications').select('id,source_kind,body_hash,verdict,status,ai_checked,verification_findings(severity,resolved)').eq('user_id',userId).eq('source_id',id).order('version',{ascending:false}).limit(1).maybeSingle();
+  if(!v)return {v:null,criticals:0,warnings:0,allowed:false};
+  const {loadSource}=await import('../verify/verify.server');
+  const src=await loadSource(sb,userId,v.source_kind as import('../verify/verify').SourceKind,id);
+  const open=(v.verification_findings??[]).filter(f=>f.resolved==='open');
+  const criticals=open.filter(f=>f.severity==='critical').length,warnings=open.filter(f=>f.severity==='warning').length;
+  const expected=kind==='action'?v.source_kind==='action_approval':v.source_kind!=='action_approval';
+  const allowed=expected&&src?.status==='pending'&&v.status==='pending'&&v.body_hash===await bodyHash(src.body.slice(0,8000))&&telegramCanApprove({...v,criticals});
+  return {v,criticals,warnings,allowed};
+}
+async function sendApproval(link:Link,target:{id:string;kind:'action'|'artifact';version:number},label:string) {
+  const c=await approvalCourt(link.user_id,target.id,target.kind);
+  const open={text:'Open in Rover',url:c.v?`${APP_URL}/verifier?case=${c.v.id}`:`${APP_URL}/verifier`};
+  const buttons=c.allowed?[[await callbackButton(link,target,'approve'),await callbackButton(link,target,'reject')],[open]]:[[open]];
+  await sendTelegram(link.external_chat_id,`${label.replaceAll('_',' ')} · version ${target.version}\n${c.v?.verdict.replaceAll('_',' ')??'Not checked'} · ${c.criticals} critical · ${c.warnings} warning`,{inline_keyboard:buttons});
 }
 async function handleCallback(link:Link,id:string) {
   const sb=await db();const {data:token,error}=await sb.from("channel_callbacks").select("*").eq("id",id).eq("user_id",link.user_id).eq("link_id",link.id).maybeSingle();
@@ -44,6 +64,7 @@ async function handleCallback(link:Link,id:string) {
   if(["send_message","external_post","delete_data"].includes(action))return "This action is not available in Telegram.";
   const state=approvalState(token.version,version,action,token.confirmed);
   if(state==="changed")return "This draft changed. Review the new version";
+  if(token.operation!=='reject'&&!(await approvalCourt(link.user_id,row.id,token.target_kind as 'action'|'artifact')).allowed)return 'This case needs review. Open in Rover.';
   if(state==="confirm"&&token.operation!=="reject"){
     await sendTelegram(link.external_chat_id,`Confirm ${action.replaceAll("_"," ")} for this exact version?`,{inline_keyboard:[[await callbackButton(link,{id:token.target_id,kind:token.target_kind as "action"|"artifact",version},"confirm",true)]]});return "Second confirmation required.";
   }
@@ -81,7 +102,7 @@ export async function processTelegramUpdate(input:unknown) {
   if(command==="/resume"){await sendTelegram(chatId,"Resume all agents?",{inline_keyboard:[[await callbackButton(link,{id:null,kind:"resume",version:1},"resume")]]});return {ok:true};}
   if(command==="/help"){await sendTelegram(chatId,"/brief · Today's brief\n/today · Due follow-ups\n/approvals · Waiting on you\n/pause · Pause all agents\n/resume · Confirm resume\n/disconnect · Disconnect\nNothing is sent to prospects from Telegram.");return {ok:true};}
   if(command==="/approvals"){await approvals(link);return {ok:true};}
-  if(command==="/brief"){const settings=await agentSettings(link.user_id);const {data:b}=await sb.from("daily_briefs").select("items").eq("user_id",link.user_id).eq("brief_date",localDate(new Date().toISOString(),settings.timezone)).maybeSingle();await sendTelegram(chatId,safeTelegramText((b?.items as {summary?:string}|null)?.summary??"Today's brief is not ready yet."));return {ok:true};}
+  if(command==="/brief"){const settings=await agentSettings(link.user_id);const {data:b}=await sb.from("daily_briefs").select("items").eq("user_id",link.user_id).eq("brief_date",localDate(new Date().toISOString(),settings.timezone)).maybeSingle();const {courtDocketForUser}=await import('../verify/phase3.server');const n=(await courtDocketForUser(link.user_id)).filter(v=>v.status==='pending'&&['revision_required','insufficient_evidence'].includes(v.verdict)).length;await sendTelegram(chatId,safeTelegramText(`${(b?.items as {summary?:string}|null)?.summary??"Today's brief is not ready yet."}\n${n} drafts need fixes in Verifier Court\n${APP_URL}/verifier`));return {ok:true};}
   if(command==="/today"){const {briefContext}=await import("../routines.server");const c=await briefContext(link.user_id);await sendTelegram(chatId,c.due.length?c.due.map(p=>`${p.name} · Due follow-up\n${APP_URL}/prospects/${p.id}`).join("\n\n"):"No due follow-ups.");return {ok:true};}
   const settings=await agentSettings(link.user_id);if(settings.paused||settings.blocked){await sendTelegram(chatId,"All agents are paused. Open Rover to review.");return {ok:true};}
   let missionId=link.mission_id;
@@ -119,7 +140,10 @@ export async function deliverTelegramNotifications() {
           if(m?.prospect_id){const {data:p}=await sb.from("prospects").select("business_name").eq("id",m.prospect_id).eq("user_id",row.user_id).maybeSingle();business=p?.business_name??"";destination=`${APP_URL}/prospects/${m.prospect_id}/agents/${missionId}`;}
         }
       }
-      await sendTelegram(link.external_chat_id,notificationText(row.kind,business),{inline_keyboard:[[{text:"Open in Rover",url:destination}]]});
+      let courtLine='';
+      if(row.kind==='waiting'&&row.target_id){const {data:v}=await sb.from('verifications').select('id,verdict,verification_findings(severity,resolved)').eq('user_id',row.user_id).eq('source_id',row.target_id).order('version',{ascending:false}).limit(1).maybeSingle();const open=(v?.verification_findings??[]).filter(f=>f.resolved==='open');courtLine=`\n${v?.verdict.replaceAll('_',' ')??'Not checked'} · ${open.filter(f=>f.severity==='critical').length} critical · ${open.filter(f=>f.severity==='warning').length} warning`;destination=v?`${APP_URL}/verifier?case=${v.id}`:`${APP_URL}/verifier`;}
+      if(row.kind==='daily_brief'){const {courtDocketForUser}=await import('../verify/phase3.server');const n=(await courtDocketForUser(row.user_id)).filter(v=>v.status==='pending'&&['revision_required','insufficient_evidence'].includes(v.verdict)).length;courtLine=`\n${n} drafts need fixes in Verifier Court\n${APP_URL}/verifier`;}
+      await sendTelegram(link.external_chat_id,notificationText(row.kind,business)+courtLine,{inline_keyboard:[[{text:"Open in Rover",url:destination}]]});
       await sb.from("channel_notifications").update({delivered_at:new Date().toISOString()}).eq("id",row.id);delivered++;
     }catch{ /* Retry later without logging bodies or credentials. */ }
   }return {delivered};

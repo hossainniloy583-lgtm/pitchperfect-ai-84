@@ -5,6 +5,7 @@ import { Check, Plus, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/app-shell";
+import { CourtBadge } from "@/components/court-shared";
 import { LockedPage, usePlan } from "@/components/plan-gate";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -604,6 +605,7 @@ function PipelineCard({
           drafts
         </Link>
       )}
+      <CourtBadge prospectId={r.id} />
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
         <span className={cn(!r.deal_value && "text-muted-foreground/90")}>
           {formatMoney(r.deal_value) ?? "No value"}
@@ -969,6 +971,7 @@ function DetailSheet({
                 {row.recommended_service ?? row.industry} · score {row.opportunity_score ?? "—"}
               </SheetDescription>
             </SheetHeader>
+            <CourtBadge prospectId={row.id} />
             {phase && (
               <div>
                 <p className="mb-2 font-mono text-[11px] uppercase text-muted-foreground">Stage</p>

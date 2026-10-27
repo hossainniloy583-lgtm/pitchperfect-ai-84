@@ -281,6 +281,13 @@
       "when": 1792813494262,
       "tag": "0039_court_phase3",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1793070476464,
+      "tag": "0040_court_explicit_private_privileges",
+      "breakpoints": true
     }
   ]
 }

@@ -44,6 +44,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Logo } from "@/components/brand";
 import { cn } from "@/lib/utils";
+import { useServerFn } from "@tanstack/react-start";
+import { courtAttention } from "@/lib/court-phase3.functions";
 
 function useIdentitySync() {
   const { data } = useQuery({
@@ -96,6 +98,8 @@ export function AppShell({
   });
   const orgId = useRouterState({ select: (s) => (s.location.search as { org?: string }).org });
   const { data } = useMyContext();
+  const attention = useServerFn(courtAttention);
+  const { data: courtCount } = useQuery({ queryKey: ["court-attention"], queryFn: () => attention(), refetchInterval: 30000 });
   useIdentitySync();
   const plan = data?.plan ?? "Free";
   const { data: agency } = useQuery({
@@ -220,6 +224,7 @@ export function AppShell({
             key={item.to}
             {...item}
             pathname={pathname}
+            badge={item.to === "/verifier" && (courtCount?.count ?? 0) > 0 ? <span aria-label={`${courtCount?.count} court decisions`} className="rounded-md bg-secondary px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground">{courtCount?.count}</span> : undefined}
             locked={"feature" in item && !hasFeature(plan, item.feature as Feature)}
           />
         ))}
@@ -386,12 +391,14 @@ function NavItem({
   icon: Icon,
   pathname,
   locked,
+  badge,
 }: {
   to: string;
   label: string;
   icon: typeof Users;
   pathname: string;
   locked?: boolean;
+  badge?: ReactNode;
 }) {
   const active = pathname === to || (to !== "/dashboard" && pathname.startsWith(`${to}/`));
   return (
@@ -408,6 +415,7 @@ function NavItem({
       <Link to={to} aria-current={active ? "page" : undefined}>
         <Icon className="size-[18px] shrink-0" />
         <span className="min-w-0 flex-1 truncate">{label}</span>
+        {badge}
         {locked && <Lock className="size-3 shrink-0 opacity-60" aria-label="Upgrade required" />}
       </Link>
     </Button>
