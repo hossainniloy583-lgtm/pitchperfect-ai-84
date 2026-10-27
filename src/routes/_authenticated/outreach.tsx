@@ -11,6 +11,7 @@ import { CHANNELS } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-shared";
 
 export const Route = createFileRoute("/_authenticated/outreach")({
   head: () => ({
@@ -35,11 +36,6 @@ function OutreachPage() {
     () => (data ?? []).filter((m) => channel === "all" || m.channel === channel),
     [data, channel],
   );
-
-  async function copy(text: string) {
-    await navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard");
-  }
 
   return (
     <AppShell title="Outreach" subtitle="Messages generated from your prospect reports">
@@ -99,18 +95,13 @@ function OutreachPage() {
                       {label} · {formatDistanceToNow(new Date(m.created_at), { addSuffix: true })}
                     </p>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => copy(m.content)}
-                    aria-label={`Copy ${label} message`}
-                  >
-                    <Copy className="size-3.5" /> Copy
-                  </Button>
                 </div>
                 <p className="mt-4 line-clamp-[10] text-sm whitespace-pre-wrap text-muted-foreground">
                   {m.content}
                 </p>
+                <DraftOpenCheck prospectId={m.prospect_id} channel={m.channel} body={m.content}/>
+                <CourtBadge prospectId={m.prospect_id} channel={m.channel}/>
+                <div className="mt-3 flex flex-wrap gap-2"><DraftActions prospectId={m.prospect_id} channel={m.channel} body={m.content}/></div>
               </article>
             );
           })}

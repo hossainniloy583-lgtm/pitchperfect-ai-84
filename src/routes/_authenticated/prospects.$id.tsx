@@ -44,6 +44,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CrmPanel } from "@/components/crm-panel";
 import { WatchProspect } from "@/components/work-desk";
+import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-shared";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -768,21 +769,12 @@ function OutreachPanel({
                <div className="mb-3 text-xs text-muted-foreground">Recipient: {contactEmail ?? "No email on record — verify in Discover"}</div>
                <Textarea aria-label={`${c.label} message`} className="min-h-48 font-sans text-sm" value={drafts[c.key] ?? message?.content ?? ""} onChange={(e) => setDrafts((old) => ({ ...old, [c.key]: e.target.value }))} placeholder="Generate a message for this channel" />
                <ClaimCheckNote check={(message as any)?.verification} />
+               {message && <DraftOpenCheck prospectId={prospectId} channel={c.key} body={message.content}/>}
+               <CourtBadge prospectId={prospectId} channel={c.key}/>
                {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the prospect report available when this draft was generated. Review observed and inferred findings in the Research tab before sending.</details>}
               <div className="mt-4 flex flex-wrap gap-2 print:hidden">
                  <Button size="sm" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] ?? message?.content ?? "" } }); await onChanged(); toast.success("Draft saved"); } catch { toast.error("Could not save draft"); } }}>Save draft</Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                   disabled={!((drafts[c.key] ?? message?.content ?? "").trim())}
-                  onClick={async () => {
-                     await navigator.clipboard.writeText(drafts[c.key] ?? message?.content ?? "");
-                    toast.success("Copied to clipboard");
-                  }}
-                >
-                  <Copy className="size-3.5" /> Copy
-                </Button>
-                 <Button size="sm" variant="outline" disabled={!message || !((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { const edited = drafts[c.key]; if (edited !== undefined && edited !== message?.content) { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: edited } }); await onChanged(); } catch { toast.error("Save the draft before marking it sent"); return; } } await onSent(c.key); }}><CheckCircle2 className="size-3.5" /> Mark as sent</Button>
+                <DraftActions prospectId={prospectId} channel={c.key} body={drafts[c.key] ?? message?.content ?? ""} beforeCheck={async()=>{const body=drafts[c.key] ?? message?.content ?? "";if(body!==message?.content){await saveOutreach({data:{prospect_id:prospectId,channel:c.key,content:body}});await onChanged();}}} onSent={()=>onSent(c.key)}/>
                 <Button size="sm" variant="outline" disabled={busy === c.key} onClick={() => regen(c.key)}>
                   <RefreshCw className="size-3.5" /> {busy === c.key ? "Writing…" : "Regenerate"}
                 </Button>
