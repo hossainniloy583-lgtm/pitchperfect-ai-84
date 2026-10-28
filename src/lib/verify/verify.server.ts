@@ -220,10 +220,13 @@ export async function assertSendable(userId: string, sourceKind: SourceKind | nu
   let v = await latest();
   if (!v || v.body_hash !== hash) { await ensure(); v = await latest(); }
   if (v && v.source_kind !== 'action_approval' && !v.ai_checked) {
-    const src = await loadSource(db, userId, v.source_kind as SourceKind, sourceId);
-    if (src) await verifyOutput({ userId, sourceKind: v.source_kind as SourceKind, sourceId, prospectId: src.prospect_id, missionId: src.mission_id, body: src.body, kind: src.kind, author: src.author, ai: true });
-    v = await latest();
-    if (!v?.ai_checked) throw new Error('CLAIMS_UNVERIFIED: AI double-check is pending or unavailable. Open the case in Verifier Court.');
+    const book = await loadRulebook(db, userId);
+    if (book.aiMode === 'always' || book.aiMode === 'before_send') {
+      const src = await loadSource(db, userId, v.source_kind as SourceKind, sourceId);
+      if (src) await verifyOutput({ userId, sourceKind: v.source_kind as SourceKind, sourceId, prospectId: src.prospect_id, missionId: src.mission_id, body: src.body, kind: src.kind, author: src.author, ai: true });
+      v = await latest();
+      if (!v?.ai_checked) throw new Error('CLAIMS_UNVERIFIED: AI double-check is pending or unavailable. Open the case in Verifier Court.');
+    }
   }
   const { data: fs } = v ? await db.from("verification_findings").select("severity,resolved").eq("verification_id", v.id) : { data: [] };
   const gate = sendGate(v ?? null, fs ?? [], hash);
