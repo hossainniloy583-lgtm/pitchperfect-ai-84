@@ -36,13 +36,13 @@ describe("court table policies and grants (migration SQL)", () => {
   it.each(COURT_TABLES)("%s grants authenticated SELECT only, never writes", (table) => {
     // 0040 revoked all client privileges before re-granting SELECT, so earlier wider grants are retired.
     const revoked = sql.includes(`revoke all on public.${table} from public, anon, authenticated`) ||
-      new RegExp(`revoke all on public\\.[a-z_, ]*\\b${table}\\b[a-z_, ]* from public, anon, authenticated`).test(sql);
+      new RegExp(`revoke all on public\\.[a-z_., ]*\\b${table}\\b[a-z_., ]* from public, anon, authenticated`).test(sql);
     expect(revoked).toBe(true);
-    const grants = sql.match(new RegExp(`grant [^;]+on public\\.[a-z_, ]*\\b${table}\\b[a-z_, ]* to authenticated`, "g")) ?? [];
+    const grants = sql.match(new RegExp(`grant [^;]+on public\\.[a-z_., ]*\\b${table}\\b[a-z_., ]* to authenticated`, "g")) ?? [];
     expect(grants.length).toBeGreaterThan(0);
     for (const g of grants) expect(g).toMatch(/grant select\b/);
     for (const g of grants) expect(g).not.toMatch(/insert|update|delete/);
-    expect(sql).toMatch(new RegExp(`grant all on public\\.[a-z_, ]*\\b${table}\\b[a-z_, ]* to service_role`));
+    expect(sql).toMatch(new RegExp(`grant all on public\\.[a-z_., ]*\\b${table}\\b[a-z_., ]* to service_role`));
   });
 
   it("verifier_ai_cache is service-role only: RLS on, no client grant, no client policy", () => {
