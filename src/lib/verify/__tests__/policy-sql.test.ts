@@ -6,7 +6,7 @@ import { join } from "node:path";
 // RLS-enabled, owner-readable only, and client-write-proof; the proof bucket must
 // be private with owner-prefixed paths. Complements the live isolation tests,
 // which need a session and skip without one.
-const dir = join(__dirname, "../../../drizzle/migrations");
+const dir = join(process.cwd(), "drizzle/migrations");
 const sql = readdirSync(dir)
   .filter((f) => /verifier|court|proof/.test(f))
   .map((f) => readFileSync(join(dir, f), "utf8"))
