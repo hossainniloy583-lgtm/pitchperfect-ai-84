@@ -54,7 +54,7 @@ describe("court table policies and grants (migration SQL)", () => {
       const policy = sql.match(new RegExp(`create policy [^;]+on storage\\.objects[^;]+for ${cmd}[^;]+`, "g")) ?? [];
       const proof = policy.filter((p) => p.includes("'proof'"));
       expect(proof.length).toBe(1);
-      expect(proof[0]).toContain("foldername(name))[1] = (auth.uid())::text");
+      expect(proof[0]).toMatch(/foldername\(name\)\)\[1\] = \(?auth\.uid\(\)\)?::text/);
     }
     // No UPDATE policy: proof files are immutable once uploaded.
     expect(sql).not.toMatch(/create policy [^;]+on storage\.objects[^;]+for update[^;]+'proof'/);
