@@ -51,8 +51,6 @@ async function sendApproval(link:Link,target:{id:string;kind:'action'|'artifact'
 async function handleCallback(link:Link,id:string) {
   const sb=await db();const {data:token,error}=await sb.from("channel_callbacks").select("*").eq("id",id).eq("user_id",link.user_id).eq("link_id",link.id).maybeSingle();
   if(error||!token||!usableToken(token)||!secureEqual(token.signature,signCallback(token)))return "This button expired or was already used. Open in Rover.";
-  const {data:used,error:claimError}=await sb.from("channel_callbacks").update({consumed_at:new Date().toISOString()}).eq("id",id).is("consumed_at",null).gt("expires_at",new Date().toISOString()).select("id");
-  if(claimError||!used?.length)return "This button was already used.";
   const {data:active}=await sb.from("channel_links").select("id").eq("id",link.id).is("revoked_at",null).maybeSingle();if(!active)return "Telegram disconnected.";
   const context={supabase:sb,userId:link.user_id};
   if(token.target_kind==="resume") {await saveTeamRulesForUser(context,{paused:false});return "Agents resumed.";}
@@ -66,8 +64,13 @@ async function handleCallback(link:Link,id:string) {
   if(state==="changed")return "This draft changed. Review the new version";
   if(token.operation!=='reject'&&!(await approvalCourt(link.user_id,row.id,token.target_kind as 'action'|'artifact')).allowed)return 'This case needs review. Open in Rover.';
   if(state==="confirm"&&token.operation!=="reject"){
-    await sendTelegram(link.external_chat_id,`Confirm ${action.replaceAll("_"," ")} for this exact version?`,{inline_keyboard:[[await callbackButton(link,{id:token.target_id,kind:token.target_kind as "action"|"artifact",version},"confirm",true)]]});return "Second confirmation required.";
+    // Mark THIS token confirmed atomically, then re-issue the same button; the token is consumed only on the confirming tap.
+    const {data:marked}=await sb.from("channel_callbacks").update({confirmed:true}).eq("id",id).eq("confirmed",false).is("consumed_at",null).select("id");
+    if(!marked?.length)return "This button was already used.";
+    await sendTelegram(link.external_chat_id,`Confirm ${action.replaceAll("_"," ")} for this exact version?`,{inline_keyboard:[[{text:"Confirm",callback_data:token.id}]]});return "Second confirmation required.";
   }
+  const {data:used,error:claimError}=await sb.from("channel_callbacks").update({consumed_at:new Date().toISOString()}).eq("id",id).is("consumed_at",null).gt("expires_at",new Date().toISOString()).select("id");
+  if(claimError||!used?.length)return "This button was already used.";
   const settings=await agentSettings(link.user_id);if(settings.paused&&token.operation!=="reject")return "All agents are paused. Resume in Rover first.";
   const op=token.operation==="reject"?"reject":"approve";
   if(token.target_kind==="action")await decideAgentActionForUser(context,{id:row.id,version:token.version,action:op});
