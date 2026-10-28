@@ -34,9 +34,8 @@ describe("court table policies and grants (migration SQL)", () => {
   });
 
   it.each(COURT_TABLES)("%s grants authenticated SELECT only, never writes", (table) => {
-    // 0040 revoked all client privileges before re-granting SELECT, so earlier wider grants are retired.
-    const revoked = sql.includes(`revoke all on public.${table} from public, anon, authenticated`) ||
-      new RegExp(`revoke all on public\\.[a-z_., ]*\\b${table}\\b[a-z_., ]* from public, anon, authenticated`).test(sql);
+    // Client privileges were revoked (0037/0040) before re-granting SELECT, so earlier wider grants are retired.
+    const revoked = new RegExp(`revoke all on public\\.[a-z_., ]*\\b${table}\\b[a-z_., ]* from (public, )?anon, authenticated`).test(sql);
     expect(revoked).toBe(true);
     const grants = sql.match(new RegExp(`grant [^;]+on public\\.[a-z_., ]*\\b${table}\\b[a-z_., ]* to authenticated`, "g")) ?? [];
     expect(grants.length).toBeGreaterThan(0);
