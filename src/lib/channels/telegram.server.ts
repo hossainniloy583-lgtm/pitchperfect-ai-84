@@ -40,6 +40,7 @@ async function approvalCourt(userId:string,id:string,kind:'action'|'artifact') {
   const criticals=open.filter(f=>f.severity==='critical').length,warnings=open.filter(f=>f.severity==='warning').length;
   const expected=kind==='action'?v.source_kind==='action_approval':v.source_kind!=='action_approval';
   const allowed=expected&&src?.status==='pending'&&v.status==='pending'&&v.body_hash===await bodyHash(src.body.slice(0,8000))&&telegramCanApprove({...v,criticals});
+  if(process.env.VITEST)console.log("GATE",JSON.stringify({expected,srcStatus:src?.status,vStatus:v.status,hashMatch:v.body_hash===await bodyHash(src.body.slice(0,8000)),can:telegramCanApprove({...v,criticals}),ai:v.ai_checked,verdict:v.verdict,srcBody:src?.body?.slice(0,60)}));
   return {v,criticals,warnings,allowed};
 }
 async function sendApproval(link:Link,target:{id:string;kind:'action'|'artifact';version:number},label:string) {
