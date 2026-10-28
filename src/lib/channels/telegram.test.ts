@@ -19,6 +19,7 @@ vi.mock("../agents/guardrails.server",()=>({agentSettings:async()=>({paused:stat
 vi.mock("./actions.server",()=>({createMissionForUser:vi.fn(async()=>({id:"mission"})),sendMissionMessageForUser:vi.fn(async()=>({ok:true})),saveTeamRulesForUser:vi.fn(async(_ctx:any,d:any)=>{state.paused=d.paused;return {ok:true};}),decideAgentActionForUser:vi.fn(async()=>({ok:true})),artifactActionForUser:vi.fn(async()=>({ok:true}))}));
 import { processTelegramUpdate } from "./telegram.server";
 import { hash,signCallback } from "./crypto.server";
+import { bodyHash } from "../verify/verify";
 import { decideAgentActionForUser,sendMissionMessageForUser } from "./actions.server";
 beforeEach(()=>{state.rows={};state.sent=[];state.paused=false;vi.clearAllMocks();vi.stubEnv("TELEGRAM_CALLBACK_SECRET","mock-only-test-secret");});
 const message=(id:number,text:string,type="private")=>({update_id:id,message:{chat:{id:123,type},text}});
@@ -33,7 +34,9 @@ describe("Telegram processor with mocked Telegram",()=>{
  it("forwards text only through shared Rover actions",async()=>{linked();await processTelegramUpdate(message(1,"set send_message to auto"));expect(sendMissionMessageForUser).toHaveBeenCalledWith(expect.objectContaining({userId:"owner"}),{id:"mission",text:"set send_message to auto"});expect(state.rows["channel_links"]?.[0]?.user_id).toBe("owner");});
  it("revokes immediately with /disconnect",async()=>{linked();await processTelegramUpdate(message(1,"/disconnect"));expect(state.rows["channel_links"]?.[0]?.revoked_at).toBeTruthy();await processTelegramUpdate(message(2,"hello"));expect(sendMissionMessageForUser).not.toHaveBeenCalled();});
  it("requires a second single-use callback for risky actions",async()=>{
-  linked();state.rows["agent_action_approvals"]=[{id:"approval",user_id:"owner",version:2,status:"pending",action_type:"spend_credits"}];
+  linked();state.rows["agent_action_approvals"]=[{id:"approval",user_id:"owner",version:2,status:"pending",action_type:"spend_credits",body:"Staged output body"}];
+  // Phase 3: Telegram may approve only court-passed cases, so seed a passing verification for the exact body.
+  state.rows["verifications"]=[{id:"v1",user_id:"owner",source_kind:"action_approval",source_id:"approval",version:1,status:"pending",verdict:"pass",ai_checked:false,body_hash:await bodyHash("Staged output body"),verification_findings:[]}];
   const token={id:"opaque",user_id:"owner",link_id:"link",target_id:"approval",target_kind:"action",version:2,operation:"approve",confirmed:false,expires_at:new Date(Date.now()+86400000).toISOString(),consumed_at:null};
   state.rows["channel_callbacks"]=[{...token,signature:signCallback(token)}];
   const callback=(id:number,data:string)=>({update_id:id,callback_query:{id:`query${id}`,from:{id:123},message:{chat:{id:123,type:"private"}},data}});
