@@ -3666,6 +3666,7 @@ export type Database = {
         Args: { _org: string; _space: string; _user: string }
         Returns: boolean
       }
+      chat_list_channels: { Args: { _org: string }; Returns: Json }
       chat_moderator: { Args: { _channel: string }; Returns: boolean }
       chat_storage_access: { Args: { _path: string }; Returns: boolean }
       chat_storage_delete: { Args: { _path: string }; Returns: boolean }

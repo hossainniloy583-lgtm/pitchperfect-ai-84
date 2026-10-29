@@ -295,6 +295,13 @@
       "when": 1793248634624,
       "tag": "0041_workspace_chat_foundations",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1793248707420,
+      "tag": "0042_workspace_chat_sidebar_and_hardening",
+      "breakpoints": true
     }
   ]
 }
