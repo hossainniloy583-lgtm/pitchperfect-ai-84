@@ -288,6 +288,13 @@
       "when": 1793070476464,
       "tag": "0040_court_explicit_private_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1793248634624,
+      "tag": "0041_workspace_chat_foundations",
+      "breakpoints": true
     }
   ]
 }
