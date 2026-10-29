@@ -3,6 +3,11 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHAT_LIMITS, cleanMessage, channelSlug, validateEmoji, validateFile } from "./chat";
 
+function required<T>(result: { data: T | null; error: { message: string } | null }): T {
+  const data = checked(result);
+  if (data === null) throw new Error("Record unavailable.");
+  return data;
+}
 const uuid = z.string().uuid();
 const channel = z.object({ channelId: uuid });
 const message = z.object({ messageId: uuid });
@@ -10,34 +15,176 @@ function checked<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
   return result.data;
 }
-const write = <S extends z.ZodTypeAny>(action: string, schema: S) => createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: z.input<S>) => schema.parse(input) as z.output<S>)
+const sendMessageSchema = channel.extend({ body: z.string().transform(cleanMessage), mentions: z.array(uuid).max(200).default([]), parentId: uuid.optional() });
+export const sendMessage = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof sendMessageSchema>) => sendMessageSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write", undefined, true);
-    return checked(await context.supabase.rpc("chat_command", { _action: action, _data: data }));
+    return checked(await context.supabase.rpc("chat_command", { _action: "send", _data: data }));
   });
 
-export const sendMessage = write("send", channel.extend({ body: z.string().transform(cleanMessage), mentions: z.array(uuid).max(200).default([]), parentId: uuid.optional() }));
-export const editMessage = write("edit", message.extend({ body: z.string().transform(cleanMessage), mentions: z.array(uuid).max(200).default([]) }));
-export const deleteMessage = write("delete", message);
-export const toggleReaction = write("reaction", message.extend({ emoji: z.string().transform(validateEmoji) }));
-export const markRead = write("read", channel);
-export const createChannel = write("create", z.object({ orgId: uuid, spaceId: uuid.optional(), name: z.string().transform(channelSlug), kind: z.enum(["public", "private"]), topic: z.string().max(250).default("") }));
-export const archiveChannel = write("archive", channel);
-export const renameChannel = write("rename", channel.extend({ name: z.string().transform(channelSlug) }));
-export const setTopic = write("topic", channel.extend({ topic: z.string().max(250) }));
-export const joinChannel = write("join", channel);
-export const leaveChannel = write("leave", channel);
-export const addMembers = write("add", channel.extend({ userIds: z.array(uuid).min(1).max(100) }));
-export const removeMember = write("remove", channel.extend({ userId: uuid }));
-export const openDm = write("dm", z.object({ orgId: uuid, spaceId: uuid.optional(), userIds: z.array(uuid).min(1).max(7) }));
-export const pin = write("pin", message);
-export const unpin = write("unpin", message);
-export const save = write("save", message);
-export const unsave = write("unsave", message);
-export const attachFile = write("attach", message.extend({ path: z.string().max(300) }));
+const editMessageSchema = message.extend({ body: z.string().transform(cleanMessage), mentions: z.array(uuid).max(200).default([]) });
+export const editMessage = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof editMessageSchema>) => editMessageSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "edit", _data: data }));
+  });
+
+const deleteMessageSchema = message;
+export const deleteMessage = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof deleteMessageSchema>) => deleteMessageSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "delete", _data: data }));
+  });
+
+const toggleReactionSchema = message.extend({ emoji: z.string().transform(validateEmoji) });
+export const toggleReaction = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof toggleReactionSchema>) => toggleReactionSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "reaction", _data: data }));
+  });
+
+const markReadSchema = channel;
+export const markRead = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof markReadSchema>) => markReadSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "read", _data: data }));
+  });
+
+const createChannelSchema = z.object({ orgId: uuid, spaceId: uuid.optional(), name: z.string().transform(channelSlug), kind: z.enum(["public", "private"]), topic: z.string().max(250).default("") });
+export const createChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof createChannelSchema>) => createChannelSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "create", _data: data }));
+  });
+
+const archiveChannelSchema = channel;
+export const archiveChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof archiveChannelSchema>) => archiveChannelSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "archive", _data: data }));
+  });
+
+const renameChannelSchema = channel.extend({ name: z.string().transform(channelSlug) });
+export const renameChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof renameChannelSchema>) => renameChannelSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "rename", _data: data }));
+  });
+
+const setTopicSchema = channel.extend({ topic: z.string().max(250) });
+export const setTopic = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof setTopicSchema>) => setTopicSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "topic", _data: data }));
+  });
+
+const joinChannelSchema = channel;
+export const joinChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof joinChannelSchema>) => joinChannelSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "join", _data: data }));
+  });
+
+const leaveChannelSchema = channel;
+export const leaveChannel = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof leaveChannelSchema>) => leaveChannelSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "leave", _data: data }));
+  });
+
+const addMembersSchema = channel.extend({ userIds: z.array(uuid).min(1).max(100) });
+export const addMembers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof addMembersSchema>) => addMembersSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "add", _data: data }));
+  });
+
+const removeMemberSchema = channel.extend({ userId: uuid });
+export const removeMember = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof removeMemberSchema>) => removeMemberSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "remove", _data: data }));
+  });
+
+const openDmSchema = z.object({ orgId: uuid, spaceId: uuid.optional(), userIds: z.array(uuid).min(1).max(7) });
+export const openDm = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof openDmSchema>) => openDmSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "dm", _data: data }));
+  });
+
+const pinSchema = message;
+export const pin = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof pinSchema>) => pinSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "pin", _data: data }));
+  });
+
+const unpinSchema = message;
+export const unpin = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof unpinSchema>) => unpinSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "unpin", _data: data }));
+  });
+
+const saveSchema = message;
+export const save = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof saveSchema>) => saveSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "save", _data: data }));
+  });
+
+const unsaveSchema = message;
+export const unsave = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof unsaveSchema>) => unsaveSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "unsave", _data: data }));
+  });
+
+const attachFileSchema = message.extend({ path: z.string().max(300) });
+export const attachFile = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof attachFileSchema>) => attachFileSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { enforceRateLimit } = await import("./rate-limit.server");
+    await enforceRateLimit(context.userId, "write", undefined, true);
+    return checked(await context.supabase.rpc("chat_command", { _action: "attach", _data: data }));
+  });
 
 export const listChannels = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: { orgId: string }) => z.object({ orgId: uuid }).parse(input))
@@ -56,7 +203,7 @@ export const getMessages = createServerFn({ method: "GET" }).middleware([require
 export const getThread = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: { messageId: string; cursor?: { createdAt: string; id: string } }) => message.extend({ cursor: z.object({ createdAt: z.string().datetime({ offset: true }), id: uuid }).optional() }).parse(input))
   .handler(async ({ data, context }) => {
-    const root = checked(await context.supabase.from("messages").select("*").eq("id", data.messageId).is("parent_id", null).single());
+    const root = required(await context.supabase.from("messages").select("*").eq("id", data.messageId).is("parent_id", null).single());
     let query = context.supabase.from("messages").select("*,message_reactions(*),message_files(*)").eq("parent_id", root.id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50);
     if (data.cursor) query = query.or(`created_at.lt.${data.cursor.createdAt},and(created_at.eq.${data.cursor.createdAt},id.lt.${data.cursor.id})`);
     const rows = checked(await query); const last = rows?.at(-1);
@@ -78,16 +225,16 @@ export const uploadFile = createServerFn({ method: "POST" }).middleware([require
     const ticket = checked(await context.supabase.rpc("chat_command", { _action: "upload", _data: { ...data, name } })) as { path?: string };
     if (!ticket.path) throw new Error("Upload authorization unavailable.");
     // User-scoped Storage client: authorization is not bypassed with an admin signer.
-    const signed = checked(await context.supabase.storage.from("workspace-files").createSignedUploadUrl(ticket.path));
+    const signed = required(await context.supabase.storage.from("workspace-files").createSignedUploadUrl(ticket.path));
     return { path: ticket.path, signedUrl: signed.signedUrl, token: signed.token };
   });
 
 export const getFileUrl = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: { fileId: string }) => z.object({ fileId: uuid }).parse(input))
   .handler(async ({ data, context }) => {
-    const file = checked(await context.supabase.from("message_files").select("path,message_id").eq("id", data.fileId).single());
-    const msg = checked(await context.supabase.from("messages").select("deleted_at").eq("id", file.message_id).single());
+    const file = required(await context.supabase.from("message_files").select("path,message_id").eq("id", data.fileId).single());
+    const msg = required(await context.supabase.from("messages").select("deleted_at").eq("id", file.message_id).single());
     if (msg.deleted_at) throw new Error("Message deleted.");
-    const signed = checked(await context.supabase.storage.from("workspace-files").createSignedUrl(file.path, CHAT_LIMITS.signedUrlSeconds, { download: true }));
+    const signed = required(await context.supabase.storage.from("workspace-files").createSignedUrl(file.path, CHAT_LIMITS.signedUrlSeconds, { download: true }));
     return { url: signed.signedUrl, expiresIn: CHAT_LIMITS.signedUrlSeconds };
   });
