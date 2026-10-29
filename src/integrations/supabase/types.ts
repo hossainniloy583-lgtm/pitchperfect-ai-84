@@ -1093,6 +1093,51 @@ export type Database = {
         }
         Relationships: []
       }
+      channel_members: {
+        Row: {
+          channel_id: string
+          joined_at: string
+          last_read_at: string | null
+          notify: string
+          org_id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          joined_at?: string
+          last_read_at?: string | null
+          notify?: string
+          org_id: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          joined_at?: string
+          last_read_at?: string | null
+          notify?: string
+          org_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_members_channel_id_org_id_fkey"
+            columns: ["channel_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "channel_members_org_id_user_id_fkey"
+            columns: ["org_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["org_id", "user_id"]
+          },
+        ]
+      }
       channel_notifications: {
         Row: {
           claim_until: string | null
@@ -1134,6 +1179,140 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "channel_links"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_pins: {
+        Row: {
+          channel_id: string
+          created_at: string
+          message_id: string
+          pinned_by: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          message_id: string
+          pinned_by: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          message_id?: string
+          pinned_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_pins_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_pins_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channels: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          dm_key: string | null
+          id: string
+          kind: string
+          name: string
+          org_id: string
+          space_id: string | null
+          topic: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by: string
+          dm_key?: string | null
+          id?: string
+          kind: string
+          name: string
+          org_id: string
+          space_id?: string | null
+          topic?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
+          dm_key?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          org_id?: string
+          space_id?: string | null
+          topic?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channels_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channels_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_uploads: {
+        Row: {
+          attached_at: string | null
+          channel_id: string
+          expires_at: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+          user_id: string
+        }
+        Insert: {
+          attached_at?: string | null
+          channel_id: string
+          expires_at?: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+          user_id: string
+        }
+        Update: {
+          attached_at?: string | null
+          channel_id?: string
+          expires_at?: string
+          mime?: string
+          name?: string
+          org_id?: string
+          path?: string
+          size?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_uploads_channel_id_org_id_fkey"
+            columns: ["channel_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "org_id"]
           },
         ]
       }
@@ -1893,6 +2072,146 @@ export type Database = {
           },
         ]
       }
+      message_files: {
+        Row: {
+          channel_id: string
+          created_at: string
+          id: string
+          message_id: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          id?: string
+          message_id: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          id?: string
+          message_id?: string
+          mime?: string
+          name?: string
+          org_id?: string
+          path?: string
+          size?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_files_channel_id_org_id_fkey"
+            columns: ["channel_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "message_files_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      messages: {
+        Row: {
+          agent_id: string | null
+          author_id: string | null
+          author_kind: string
+          body: string
+          channel_id: string
+          created_at: string
+          deleted_at: string | null
+          edited_at: string | null
+          id: string
+          mentions: string[]
+          org_id: string
+          parent_id: string | null
+        }
+        Insert: {
+          agent_id?: string | null
+          author_id?: string | null
+          author_kind?: string
+          body: string
+          channel_id: string
+          created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          mentions?: string[]
+          org_id: string
+          parent_id?: string | null
+        }
+        Update: {
+          agent_id?: string | null
+          author_id?: string | null
+          author_kind?: string
+          body?: string
+          channel_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          mentions?: string[]
+          org_id?: string
+          parent_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_channel_id_org_id_fkey"
+            columns: ["channel_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "messages_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offers: {
         Row: {
           created_at: string
@@ -2500,6 +2819,32 @@ export type Database = {
             columns: ["routine_id"]
             isOneToOne: false
             referencedRelation: "agent_routines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saved_items: {
+        Row: {
+          created_at: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_items_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
             referencedColumns: ["id"]
           },
         ]
@@ -3314,6 +3659,18 @@ export type Database = {
         Args: { _key: string; _seconds: number; _token: string }
         Returns: boolean
       }
+      channel_access: { Args: { _channel: string }; Returns: boolean }
+      channel_role: { Args: { _channel: string }; Returns: string }
+      chat_command: { Args: { _action: string; _data: Json }; Returns: Json }
+      chat_guest_space: {
+        Args: { _org: string; _space: string; _user: string }
+        Returns: boolean
+      }
+      chat_list_channels: { Args: { _org: string }; Returns: Json }
+      chat_moderator: { Args: { _channel: string }; Returns: boolean }
+      chat_storage_access: { Args: { _path: string }; Returns: boolean }
+      chat_storage_delete: { Args: { _path: string }; Returns: boolean }
+      chat_storage_upload: { Args: { _path: string }; Returns: boolean }
       claim_routine_run: {
         Args: {
           _day: string

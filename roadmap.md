@@ -1,5 +1,10 @@
 # Roadmap
 
+## Workspace chat — Step 1a
+- [ ] Add schema, database write authorization, private files and realtime change publication
+- [ ] Implement authenticated chat server functions and pure validation helpers (no UI/tasks)
+- [ ] Test access, isolation, limits and realtime; inspect automatic type/build checks; remove fixtures and document policies
+
 ## Rover Team HQ — Phase D
 - [x] Telegram private linking, secure webhook, commands, signed single-use approvals and ID-only notification outbox with bounded delivery
 - [x] Channels controls and inactive Slack/WhatsApp/email cards; bot token absent, Connect disabled
