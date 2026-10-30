@@ -1,12 +1,11 @@
-# Workspace chat — Step 1a
+# Workspace chat — Step 1b
 
-Add the chat data model, authenticated server operations, private file storage and database-enforced access rules without changing UI or tasks.
+Build the Workspace conversation UI, preserving existing Tasks, Docs, Members and Activity inside a Space tab. No new tasks, agents or security changes.
 
-- Preserve existing organizations, spaces, invitations and workspace permissions.
-- Enforce public/private/DM visibility, guest client-space boundaries, canonical DMs, membership, moderation, archived-channel locks, mentions and rate limits in database functions.
-- Add paginated messages, threads, reactions, pins, private saves, scoped search and validated signed file access.
-- Enable row-secured message/reaction/member change subscriptions. Implement private typing/presence authorization only within the platform's supported security boundaries; document any limitation rather than enable insecure rooms.
-- Test pure rules and live database access/isolation, run the full suite, inspect automatic type/build checks, remove fixtures and document exact policies.
+- Add the organization/channel/DM/space rail, channel conversations, threads, members, pinned/saved panels and existing invite dialog.
+- Add safe markdown, mentions, reactions, edit/delete, optimistic send/retry, cursor history, signed file previews/uploads, channel and DM dialogs and message search.
+- Connect existing body-free realtime notices, read counts and authorized typing/presence; provide mobile full-screen navigation and keyboard controls.
+- Add renderer and conversation helper tests, run the full suite, inspect automatic type/build results, and verify signed-in desktop/mobile flows. Remove test fixtures and document remaining limitations.
 
-## Technical details
-Use authenticated TanStack server functions, existing workspace helpers and rate limiter, additive migrations, explicit SELECT/service-role grants and private storage. No client write grants on chat tables. Agent/system posting is not exposed to users.
+## Technical boundaries
+Use existing authenticated chat functions and authorized RPCs only. The current notice contains no channel ID, so invalidate the visible chat queries and rail on each notice. Existing contracts may not expose persistent availability status, notification settings, last-read timestamps or a jump-to-message fetch; unsupported controls will not pretend to save changes. Document any such gaps without changing database security.
