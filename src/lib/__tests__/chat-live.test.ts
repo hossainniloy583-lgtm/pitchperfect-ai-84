@@ -25,7 +25,7 @@ it.skipIf(!session)("live chat: role/privacy/guest/write/DM/mention/rate/file/se
     ok(await admin.from("spaces").insert([{ id: space, org_id: org, name: "Client fixture", kind: "client" }, { id: otherSpace, org_id: org, name: "Other client fixture", kind: "client" }]));
     ok(await admin.from("space_members").insert([{ org_id: org, space_id: space, user_id: uid }, { org_id: org, space_id: space, user_id: other }]));
     ok(await admin.from("channels").insert([{ id: pub, org_id: org, space_id: space, name: "public-fixture", kind: "public", created_by: other }, { id: privateId, org_id: org, name: "private-fixture", kind: "private", created_by: other }, { id: dm, org_id: org, name: "dm-fixture", kind: "dm", dm_key: `${other}:${third}`, created_by: other }, { id: foreignCh, org_id: foreignOrg, name: "foreign-fixture", kind: "public", created_by: other }]));
-    ok(await admin.from("channel_members").insert([{ org_id: org, channel_id: privateId, user_id: other, role: "admin" }, { org_id: org, channel_id: dm, user_id: other }, { org_id: org, channel_id: dm, user_id: third }]));
+    ok(await admin.from("channel_members").insert([{ org_id: org, channel_id: privateId, user_id: other, role: "admin" }, { org_id: org, channel_id: dm, user_id: other, role: "member" }, { org_id: org, channel_id: dm, user_id: third, role: "member" }]));
     for (const role of ["owner", "admin", "manager", "member"] as const) {
       ok(await admin.from("members").update({ role }).eq("org_id", org).eq("user_id", uid));
       expect((await client.from("channels").select("id").eq("id", pub)).data).toEqual([{ id: pub }]);
