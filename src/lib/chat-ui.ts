@@ -1,0 +1,33 @@
+import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
+
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+export type ChatMessage = Row<"messages"> & { message_reactions?: Row<"message_reactions">[]; message_files?: Row<"message_files">[]; pending?: "sending" | "failed" };
+export type ChatPerson = { user_id: string; label: string; role: string; spaceIds: string[] };
+export const channelViewSchema = z.object({ id: z.string(), org_id: z.string(), space_id: z.string().nullable(), name: z.string(), kind: z.enum(["public", "private", "dm", "group_dm"]), topic: z.string(), archived_at: z.string().nullable(), created_by: z.string(), members: z.array(z.object({ user_id: z.string(), role: z.string(), notify: z.string() })), unread_count: z.number(), mention_count: z.number() });
+export type ChatChannel = z.infer<typeof channelViewSchema>;
+export function safeChatUrl(url: string) {
+  const value = url.trim();
+  if (/^(https?:\/\/|mailto:)/i.test(value)) return value;
+  return undefined;
+}
+export function groupMessage(previous: ChatMessage | undefined, current: ChatMessage) {
+  if (!previous || previous.deleted_at || current.deleted_at) return false;
+  const gap = Date.parse(current.created_at) - Date.parse(previous.created_at);
+  return previous.author_id === current.author_id && previous.author_kind === current.author_kind && previous.agent_id === current.agent_id && gap >= 0 && gap <= 300000 && new Date(previous.created_at).toDateString() === new Date(current.created_at).toDateString();
+}
+export function unreadDivider(messages: ChatMessage[], lastRead: string | null | undefined, userId: string) {
+  return messages.findIndex(m => !m.deleted_at && m.author_id !== userId && (!lastRead || Date.parse(m.created_at) > Date.parse(lastRead)));
+}
+export function mentionOptions(query: string, people: ChatPerson[], memberIds: string[], wholeChannel: boolean) {
+  const term = query.toLowerCase();
+  const list = people.filter(p => memberIds.includes(p.user_id) && p.label.toLowerCase().includes(term)).map(p => ({ id: p.user_id, label: p.label }));
+  if (wholeChannel) for (const label of ["channel", "here"]) if (label.includes(term)) list.push({ id: label, label });
+  return list.slice(0, 8);
+}
+export function mentionedIds(body: string, people: ChatPerson[], memberIds: string[]) {
+  return people.filter(p => memberIds.includes(p.user_id) && body.includes(`@${p.label}`)).map(p => p.user_id);
+}
+export function channelLabel(channel: ChatChannel, people: ChatPerson[], userId: string) {
+  return channel.kind === "dm" || channel.kind === "group_dm" ? channel.members.filter(m => m.user_id !== userId).map(m => people.find(p => p.user_id === m.user_id)?.label ?? `Member ${m.user_id.slice(0, 6)}`).join(", ") : channel.name;
+}

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Plus, UserPlus, FileText, Copy, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { WorkspaceChat } from "@/components/workspace-chat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,16 +40,19 @@ export const Route = createFileRoute("/_authenticated/workspace")({
   validateSearch: z.object({
     org: z.string().uuid().optional().catch(undefined),
     space: z.string().uuid().optional().catch(undefined),
+    channel: z.string().uuid().optional().catch(undefined),
+    message: z.string().uuid().optional().catch(undefined),
+    tab: z.enum(["chat", "space"]).optional().catch(undefined),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(orgOptions),
   head: () => ({
     meta: [
-      { title: "Shared Workspace — Rover" },
+      { title: "Workspace Chat — Rover" },
       {
         name: "description",
-        content: "Your organization’s tasks, documents, members and workspace activity.",
+        content: "Team channels, private conversations and shared spaces in Rover.",
       },
-      { property: "og:title", content: "Shared Workspace — Rover" },
+      { property: "og:title", content: "Workspace Chat — Rover" },
       {
         property: "og:description",
         content: "Collaborate safely in team, client and shared spaces.",
@@ -127,8 +131,15 @@ function WorkspacePage() {
           <p className="mb-6 text-sm text-muted-foreground">No organizations yet.</p>
           <Button onClick={() => open("org")}>Create organization</Button>
         </div>
+      ) : search.tab !== "space" && orgId ? (
+        <WorkspaceChat orgId={orgId} orgs={orgs} workspace={data} channelId={search.channel} messageId={search.message}
+          onOrg={org => navigate({ search: { org } })}
+          onChannel={(channel, message) => navigate({ search: { org: orgId, channel, message } })}
+          onSpace={space => navigate({ search: { org: orgId, space, tab: "space" } })}
+          onInvite={() => open("invite")} />
       ) : (
         <>
+          <Button variant="outline" className="mb-4" onClick={() => navigate({ search: { org: orgId } })}>Back to chat</Button>
           <div className="mb-6 flex flex-wrap items-end gap-3">
             <div className="w-full sm:w-60">
               <Label>Organization</Label>
