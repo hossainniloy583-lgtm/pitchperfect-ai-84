@@ -80,11 +80,13 @@ it.skipIf(!session)("live chat: role/privacy/guest/write/DM/mention/rate/file/se
     // Counter boundary uses unique fixture subjects and the real atomic limiter.
     for (const [name, limit, window] of [["messages", 20, 60], ["reactions", 60, 60], ["uploads", 30, 3600]] as const) {
       const subject = `chat-fixture:${org}:${name}`;
-      for (let i = 0; i < limit; i++) expect((await admin.rpc("consume_rate_limit", { _subject: subject, _action: name, _limit: limit, _window_seconds: window })).data).toMatchObject({ allowed: true });
+      const results = await Promise.all(Array.from({ length: limit }, () => admin.rpc("consume_rate_limit", { _subject: subject, _action: name, _limit: limit, _window_seconds: window })));
+      for (const r of results) expect(r.data).toMatchObject({ allowed: true });
       expect((await admin.rpc("consume_rate_limit", { _subject: subject, _action: name, _limit: limit, _window_seconds: window })).data).toMatchObject({ allowed: false });
       ok(await admin.from("rate_limits").delete().eq("subject", subject));
     }
   } finally {
+    ok(await admin.from("rate_limits").delete().like("subject", "chat-fixture:%"));
     if (objects.length) ok(await admin.storage.from("workspace-files").remove(objects));
     ok(await admin.from("orgs").delete().in("id", [org, foreignOrg]));
     expect((await admin.from("orgs").select("id").in("id", [org, foreignOrg])).data).toEqual([]);
