@@ -4,7 +4,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 const sessionPath = `${homedir()}/.cache/lovable-auth/session.json`;
-const session = process.env["LOVABLE_BROWSER_SUPABASE_SESSION_JSON"] ?? (existsSync(sessionPath) ? JSON.stringify(JSON.parse(readFileSync(sessionPath, "utf8")).session) : undefined);
+const session = process.env["LOVABLE_BROWSER_SUPABASE_SESSION_JSON"] || (existsSync(sessionPath) ? JSON.stringify(JSON.parse(readFileSync(sessionPath, "utf8")).session) : undefined);
 
 it.skipIf(!session)("live chat: role/privacy/guest/write/DM/mention/rate/file/search/presence isolation", async () => {
   if (!session) throw new Error("Session required");
