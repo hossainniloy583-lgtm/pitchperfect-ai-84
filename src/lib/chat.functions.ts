@@ -3,9 +3,9 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHAT_LIMITS, cleanMessage, channelSlug, validateEmoji, validateFile } from "./chat";
 
-function required<T>(result: { data: T | null; error: { message: string } | null }): T {
+function required<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> {
   if (result.error) throw new Error(result.error.message);
-  if (result.data === null) throw new Error("Record unavailable.");
+  if (result.data == null) throw new Error("Record unavailable.");
   return result.data;
 }
 const uuid = z.string().uuid();
