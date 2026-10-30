@@ -4,9 +4,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHAT_LIMITS, cleanMessage, channelSlug, validateEmoji, validateFile } from "./chat";
 
 function required<T>(result: { data: T | null; error: { message: string } | null }): T {
-  const data = checked(result);
-  if (data === null) throw new Error("Record unavailable.");
-  return data;
+  if (result.error) throw new Error(result.error.message);
+  if (result.data === null) throw new Error("Record unavailable.");
+  return result.data;
 }
 const uuid = z.string().uuid();
 const channel = z.object({ channelId: uuid });
@@ -238,3 +238,15 @@ export const getFileUrl = createServerFn({ method: "POST" }).middleware([require
     const signed = required(await context.supabase.storage.from("workspace-files").createSignedUrl(file.path, CHAT_LIMITS.signedUrlSeconds, { download: true }));
     return { url: signed.signedUrl, expiresIn: CHAT_LIMITS.signedUrlSeconds };
   });
+
+export const updatePresence = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: { channelId: string; typing: boolean }) => channel.extend({ typing: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    checked(await context.supabase.rpc("chat_heartbeat", { _channel: data.channelId, _typing: data.typing }));
+    return { ok: true };
+  });
+
+export const getPresence = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: { channelId: string }) => channel.parse(input))
+  .handler(async ({ data, context }) => checked(await context.supabase.from("chat_presence")
+    .select("user_id,typing_until,online_until").eq("channel_id", data.channelId).gt("online_until", new Date().toISOString())));
