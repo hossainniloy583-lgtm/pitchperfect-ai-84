@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHAT_LIMITS, cleanMessage, channelSlug, validateEmoji, validateFile } from "./chat";
+import { channelViewSchema } from "./chat-ui";
 
 function required<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> {
   if (result.error) throw new Error(result.error.message);
@@ -188,16 +189,34 @@ export const attachFile = createServerFn({ method: "POST" }).middleware([require
 
 export const listChannels = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: { orgId: string }) => z.object({ orgId: uuid }).parse(input))
-  .handler(async ({ data, context }) => checked(await context.supabase.rpc("chat_list_channels", { _org: data.orgId })));
+  .handler(async ({ data, context }) => {
+    const [channels, members, spaces] = await Promise.all([
+      context.supabase.rpc("chat_list_channels", { _org: data.orgId }),
+      context.supabase.from("members").select("user_id,email,role").eq("org_id", data.orgId),
+      context.supabase.from("space_members").select("user_id,space_id").eq("org_id", data.orgId),
+    ]);
+    const rows = z.array(channelViewSchema).parse(checked(channels) ?? []);
+    const memberRows = checked(members) ?? []; const spaceRows = checked(spaces) ?? [];
+    const ids = [...new Set([...memberRows.map(m => m.user_id), ...spaceRows.map(m => m.user_id), ...rows.flatMap(c => c.members.map(m => m.user_id))])];
+    return { userId: context.userId, channels: rows, people: ids.map(user_id => {
+      const person = memberRows.find(m => m.user_id === user_id);
+      return { user_id, label: person?.email ?? `Member ${user_id.slice(0, 6)}`, role: person?.role ?? "member", spaceIds: spaceRows.filter(m => m.user_id === user_id).map(m => m.space_id) };
+    }) };
+  });
 
 export const getMessages = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: { channelId: string; cursor?: { createdAt: string; id: string } }) => channel.extend({ cursor: z.object({ createdAt: z.string().datetime({ offset: true }), id: uuid }).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     let query = context.supabase.from("messages").select("*,message_reactions(*),message_files(*)").eq("channel_id", data.channelId).is("parent_id", null).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(CHAT_LIMITS.pageSize);
     if (data.cursor) query = query.or(`created_at.lt.${data.cursor.createdAt},and(created_at.eq.${data.cursor.createdAt},id.lt.${data.cursor.id})`);
-    const rows = checked(await query);
+    const [result, member, pins, saved] = await Promise.all([query,
+      context.supabase.from("channel_members").select("last_read_at").eq("channel_id", data.channelId).eq("user_id", context.userId).maybeSingle(),
+      context.supabase.from("channel_pins").select("message_id").eq("channel_id", data.channelId),
+      context.supabase.from("saved_items").select("message_id,messages(*)").eq("user_id", context.userId),
+    ]);
+    const rows = checked(result);
     const last = rows?.at(-1);
-    return { messages: rows ?? [], nextCursor: rows?.length === 50 && last ? { createdAt: last.created_at, id: last.id } : null };
+    return { messages: rows ?? [], lastRead: checked(member)?.last_read_at ?? null, pinIds: (checked(pins) ?? []).map(p => p.message_id), saved: checked(saved) ?? [], nextCursor: rows?.length === 50 && last ? { createdAt: last.created_at, id: last.id } : null };
   });
 
 export const getThread = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
