@@ -302,6 +302,13 @@
       "when": 1793248707420,
       "tag": "0042_workspace_chat_sidebar_and_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1793333282211,
+      "tag": "0043_workspace_chat_authorized_presence",
+      "breakpoints": true
     }
   ]
 }

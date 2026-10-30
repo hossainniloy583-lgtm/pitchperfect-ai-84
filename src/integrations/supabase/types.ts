@@ -1272,6 +1272,35 @@ export type Database = {
           },
         ]
       }
+      chat_presence: {
+        Row: {
+          channel_id: string
+          online_until: string
+          typing_until: string
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          online_until?: string
+          typing_until?: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          online_until?: string
+          typing_until?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_presence_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_uploads: {
         Row: {
           attached_at: string | null
@@ -3665,6 +3694,10 @@ export type Database = {
       chat_guest_space: {
         Args: { _org: string; _space: string; _user: string }
         Returns: boolean
+      }
+      chat_heartbeat: {
+        Args: { _channel: string; _typing: boolean }
+        Returns: undefined
       }
       chat_list_channels: { Args: { _org: string }; Returns: Json }
       chat_moderator: { Args: { _channel: string }; Returns: boolean }
