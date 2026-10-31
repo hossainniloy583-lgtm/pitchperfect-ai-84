@@ -1,9 +1,10 @@
 # Roadmap
 
-## Workspace chat — Step 1b
-- [ ] Build chat UI and preserve existing Space tabs without changing security
-- [ ] Add safe renderer/helper tests and verify signed-in desktop/mobile flows
-- [ ] Run full suite, inspect automatic checks, clean fixtures and update architecture notes
+## Workspace chat — Step 1b-i
+- [x] Build chat core and preserve existing Space tabs without changing security
+- [x] Add safe renderer/helper tests and verify signed-in desktop/mobile send/react/edit/delete
+- [x] Run full suite (377 passed, 5 existing skipped), automatic type/build clean; clean fixtures and update architecture notes
+- Deferred by user: threads, upload UI, pins/saved, DM picker, search and members sheet
 
 ## Workspace chat — Step 1a
 - [ ] Add schema, database write authorization, private files and realtime change publication
