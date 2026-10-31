@@ -64,7 +64,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
   const mention = body.slice(0, caret).match(/(?:^|\s)@([^\s@]*)$/);
   const options = mention ? mentionOptions(mention[1] ?? "", people, members, wholeChannel) : [];
   const rows = [...new Map((messages.data?.pages.flatMap(p => p.messages) ?? []).map(m => [m.id, m])).values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-  const threadSummaries = useQueries({ queries: rows.filter(m => !m.deleted_at).map(m => ({ queryKey: ["chat-thread", m.id], queryFn: () => getThread({ data: { messageId: m.id } }), staleTime: 15000 })) });
+  const threadSummaries = useQueries({ queries: rows.map(m => ({ queryKey: ["chat-thread", m.id], queryFn: () => getThread({ data: { messageId: m.id } }), enabled: !m.deleted_at, staleTime: 15000 })) });
   const pinIds = messages.data?.pages[0]?.pinIds ?? [];
   const saved = messages.data?.pages[0]?.saved ?? [];
   const moderator = ownMember?.role === "admin" || (channel?.kind === "public" && ["owner", "admin"].includes(workspace?.role ?? ""));
@@ -97,7 +97,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
   }, [id, channelId]);
   useEffect(() => { setBody(""); setEditing(undefined); setReacting(undefined); setPanel(undefined); }, [id]);
   useEffect(() => { if (messages.data?.pages.length === 1) bottom.current?.scrollIntoView({ block: "nearest" }); }, [id, rows.length, pending.length, messages.data?.pages.length]);
-  useEffect(() => { if (!messageId) return; const node = document.getElementById(`chat-${messageId}`); if (node) { node.scrollIntoView({ block: "center" }); setHighlight(messageId); const timer = setTimeout(() => setHighlight(undefined), 4000); return () => clearTimeout(timer); } if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage(); }, [messageId, rows.length, messages.hasNextPage, messages.isFetchingNextPage]);
+  useEffect(() => { if (!messageId) return; const node = document.getElementById(`chat-${messageId}`); if (node) { node.scrollIntoView({ block: "center" }); setHighlight(messageId); const timer = setTimeout(() => setHighlight(undefined), 4000); return () => clearTimeout(timer); } if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage(); return undefined; }, [messageId, rows.length, messages.hasNextPage, messages.isFetchingNextPage]);
   useEffect(() => { function keys(e: KeyboardEvent) { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPanel("search"); } if (e.key === "Escape") { setPanel(undefined); setReacting(undefined); setEditing(undefined); } if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); const items = data?.channels ?? []; const next = items[(items.findIndex(c => c.id === id) + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]; if (next) onChannel(next.id); } } window.addEventListener("keydown", keys); return () => window.removeEventListener("keydown", keys); }, [data, id, onChannel]);
 
   async function deliver(item: ChatMessage) {
