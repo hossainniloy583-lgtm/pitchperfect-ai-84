@@ -78,7 +78,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
     const read = () => { if (document.visibilityState === "visible" && (window.innerWidth >= 768 || channelId)) void markRead({ data: { channelId: id } }).then(() => client.invalidateQueries({ queryKey: ["chat-channels", orgId] })).catch(() => {}); };
     read(); window.addEventListener("focus", read);
     return () => window.removeEventListener("focus", read);
-  }, [id, channelId, messages.isSuccess, client, orgId]);
+  }, [id, channelId, messages.isSuccess, rows.at(-1)?.id, client, orgId]);
 
   useEffect(() => {
     if (!id || (window.innerWidth < 768 && !channelId)) return;
