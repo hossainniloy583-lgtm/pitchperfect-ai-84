@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Hash, Lock, Plus, Send, Smile, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
     getNextPageParam: page => page.nextCursor ?? undefined,
   });
   const presence = useQuery({ queryKey: ["chat-presence", id], enabled: Boolean(id), queryFn: () => { if (!id) throw new Error("Choose a channel."); return getPresence({ data: { channelId: id } }); }, refetchInterval: 4000 });
+  const dmPresence = useQueries({ queries: (data?.channels.filter(c => c.kind === "dm" || c.kind === "group_dm") ?? []).map(c => ({ queryKey: ["chat-presence", c.id], queryFn: () => getPresence({ data: { channelId: c.id } }), refetchInterval: 20000 })) });
   const [pending, setPending] = useState<ChatMessage[]>([]);
   const [body, setBody] = useState("");
   const [editing, setEditing] = useState<string>();
@@ -67,9 +68,9 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
     let disposed = false; let stop: (() => unknown) | undefined;
     // The private user topic carries no channel IDs: refetch only authorized reads.
     void subscribeChatChanges(() => { void client.invalidateQueries({ queryKey: ["chat-channels"] }); void client.invalidateQueries({ queryKey: ["chat-messages"] }); void client.invalidateQueries({ queryKey: ["chat-presence"] }); }).then(cleanup => { if (disposed) cleanup(); else stop = cleanup; }).catch(() => { toast.error("Live updates unavailable. Reconnecting with periodic refresh."); });
-    const timer = setInterval(() => { if (document.visibilityState === "visible") { void client.invalidateQueries({ queryKey: ["chat-channels", orgId] }); void client.invalidateQueries({ queryKey: ["chat-messages", id] }); } }, 15000);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") { void client.invalidateQueries({ queryKey: ["chat-channels", orgId] }); void client.invalidateQueries({ queryKey: ["chat-messages"] }); } }, 15000);
     return () => { disposed = true; stop?.(); clearInterval(timer); };
-  }, [client, orgId, id]);
+  }, [client, orgId]);
 
   useEffect(() => {
     if (!id || !messages.data) return;
@@ -103,7 +104,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
     const item: ChatMessage = { id: crypto.randomUUID(), org_id: orgId, channel_id: id, body: body.trim(), author_id: userId, author_kind: "user", agent_id: null, parent_id: null, created_at: new Date().toISOString(), deleted_at: null, edited_at: null, mentions: mentionedIds(body, people, members), pending: "sending" };
     setPending(p => [...p, item]); setBody(""); void deliver(item);
   }
-  const online = new Set(presence.data?.map(p => p.user_id));
+  const online = new Set([...presence.data ?? [], ...dmPresence.flatMap(p => p.data ?? [])].filter(p => Date.parse(p.online_until) > Date.now()).map(p => p.user_id));
   const typing = presence.data?.filter(p => p.user_id !== userId && Date.parse(p.typing_until) > Date.now()).map(p => people.find(person => person.user_id === p.user_id)?.label ?? "A teammate") ?? [];
   const label = channel ? channelLabel(channel, people, userId) : "Choose a channel";
   return <div className="flex h-[calc(100dvh-180px)] min-h-96 overflow-hidden rounded-lg border border-border bg-card">
