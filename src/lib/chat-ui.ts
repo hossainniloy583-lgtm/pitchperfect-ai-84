@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
+import { CHAT_LIMITS, FILE_TYPES } from "./chat";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 export type ChatMessage = Row<"messages"> & { message_reactions?: Row<"message_reactions">[]; message_files?: Row<"message_files">[]; pending?: "sending" | "failed" };
@@ -31,3 +32,16 @@ export function mentionedIds(body: string, people: ChatPerson[], memberIds: stri
 export function channelLabel(channel: ChatChannel, people: ChatPerson[], userId: string) {
   return channel.kind === "dm" || channel.kind === "group_dm" ? channel.members.filter(m => m.user_id !== userId).map(m => people.find(p => p.user_id === m.user_id)?.label ?? `Member ${m.user_id.slice(0, 6)}`).join(", ") : channel.name;
 }
+
+export function dmPeople(people: ChatPerson[], userId: string, role: string, spaceIds: string[], query = "") {
+  return people.filter(p => p.user_id !== userId && p.label.toLowerCase().includes(query.toLowerCase()) && (role !== "guest" || p.spaceIds.some(s => spaceIds.includes(s))));
+}
+export function fileRejection(file: { name: string; type: string; size: number }): string | undefined {
+  if (file.size > CHAT_LIMITS.fileBytes) return "File exceeds the 25 MB limit.";
+  if (file.size < 1) return "Empty files cannot be uploaded.";
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!FILE_TYPES[ext]) return "This file type is blocked. Choose an image, PDF, document, spreadsheet, ZIP or text file.";
+  if (!FILE_TYPES[ext]?.includes(file.type)) return "File type does not match its extension.";
+  return undefined;
+}
+export const CHAT_EMOJIS = ["👍", "👎", "❤️", "😀", "😂", "😊", "😍", "🤔", "😢", "😮", "🎉", "👀", "🚀", "🔥", "🙏", "👋", "👏", "💯", "💡", "📌", "🤝", "💪", "🙌", "🎯", "⭐", "🛠️", "📣", "🧠"];
