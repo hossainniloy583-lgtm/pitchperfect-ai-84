@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMarkdown } from "../../components/chat-markdown";
-import { groupMessage, mentionOptions, safeChatUrl, unreadDivider, type ChatMessage } from "../chat-ui";
+import { dmPeople, fileRejection, groupMessage, mentionOptions, safeChatUrl, unreadDivider, type ChatMessage } from "../chat-ui";
 
 const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: "one", org_id: "org", channel_id: "channel", author_id: "alice", author_kind: "user", agent_id: null, body: "hello", mentions: [], parent_id: null, created_at: "2026-10-31T10:00:00Z", edited_at: null, deleted_at: null, ...overrides });
+describe("DM people picker", () => {
+  const people = [{ user_id: "me", label: "Me", role: "guest", spaceIds: ["client"] }, { user_id: "a", label: "Alice", role: "member", spaceIds: ["client"] }, { user_id: "b", label: "Bob", role: "admin", spaceIds: ["other"] }];
+  it("guests see only their client-space peers", () => expect(dmPeople(people, "me", "guest", ["client"]).map(p => p.user_id)).toEqual(["a"]));
+  it("guests without a permitted space see nobody", () => expect(dmPeople(people, "me", "guest", [])).toEqual([]));
+  it("non-guests can search peers but never themselves", () => expect(dmPeople(people, "me", "member", [], "BO").map(p => p.user_id)).toEqual(["b"]));
+});
+describe("file rejection reasons", () => {
+  it("accepts exactly 25 MB", () => expect(fileRejection({ name: "a.pdf", type: "application/pdf", size: 25 * 1024 * 1024 })).toBeUndefined());
+  it("rejects over 25 MB with a size reason", () => expect(fileRejection({ name: "a.pdf", type: "application/pdf", size: 25 * 1024 * 1024 + 1 })).toBe("File exceeds the 25 MB limit."));
+  it.each(["a.svg", "a.html", "a.exe"])("blocks %s", name => expect(fileRejection({ name, type: "text/plain", size: 10 })).toContain("blocked"));
+  it("rejects mismatched image MIME", () => expect(fileRejection({ name: "a.png", type: "application/pdf", size: 10 })).toContain("does not match"));
+  it("rejects empty files", () => expect(fileRejection({ name: "a.pdf", type: "application/pdf", size: 0 })).toContain("Empty"));
+});
 describe("chat rendering safety", () => {
   it.each(["javascript:alert(1)", " JAVASCRIPT:alert(1)", "data:text/html,<script>alert(1)</script>", "java\nscript:alert(1)", "//example.com", "vbscript:test"])("blocks unsafe URL %s", url => expect(safeChatUrl(url)).toBeUndefined());
   it("allows explicit web and mail URLs", () => { expect(safeChatUrl("https://rover.example/path")).toBe("https://rover.example/path"); expect(safeChatUrl("mailto:team@example.com")).toBe("mailto:team@example.com"); });

@@ -1,5 +1,10 @@
 # Roadmap
 
+## Workspace chat — Step 1b-ii
+- [ ] Threads, files, pins/saved, permitted DM picker, members, channel menu, search and keyboard controls using existing functions only
+- [ ] People-picker and file-message tests; full suite and automatic type/build checks
+- [ ] Signed-in 1280/390 browser flows, fixture cleanup and verification notes
+
 ## Workspace chat — Step 1b-i
 - [x] Build chat core and preserve existing Space tabs without changing security
 - [x] Add safe renderer/helper tests and verify signed-in desktop/mobile send/react/edit/delete
