@@ -15,8 +15,8 @@ import type { getWorkspace, listWorkspaceOrgs } from "@/lib/workspaces.functions
 
 type Props = {
   orgId: string; orgs: Awaited<ReturnType<typeof listWorkspaceOrgs>>;
-  workspace?: Awaited<ReturnType<typeof getWorkspace>>;
-  channelId?: string; messageId?: string;
+  workspace?: Awaited<ReturnType<typeof getWorkspace>> | undefined;
+  channelId?: string | undefined; messageId?: string | undefined;
   onOrg: (id: string) => unknown; onChannel: (id?: string, message?: string) => unknown;
   onSpace: (id: string) => unknown; onInvite: () => void;
 };
@@ -36,7 +36,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
   const wholeChannel = members.length <= 50 || ownMember?.role === "admin" || workspace?.role === "owner" || workspace?.role === "admin";
   const messages = useInfiniteQuery({
     queryKey: ["chat-messages", id], enabled: Boolean(id), initialPageParam: undefined as Cursor,
-    queryFn: ({ pageParam }) => { if (!id) throw new Error("Choose a channel."); return getMessages({ data: { channelId: id, cursor: pageParam } }); },
+    queryFn: ({ pageParam }) => { if (!id) throw new Error("Choose a channel."); return getMessages({ data: { channelId: id, ...(pageParam ? { cursor: pageParam } : {}) } }); },
     getNextPageParam: page => page.nextCursor ?? undefined,
   });
   const presence = useQuery({ queryKey: ["chat-presence", id], enabled: Boolean(id), queryFn: () => { if (!id) throw new Error("Choose a channel."); return getPresence({ data: { channelId: id } }); }, refetchInterval: 4000 });
@@ -58,8 +58,8 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
   const mention = body.slice(0, caret).match(/(?:^|\s)@([^\s@]*)$/);
   const options = mention ? mentionOptions(mention[1] ?? "", people, members, wholeChannel) : [];
   const rows = [...new Map((messages.data?.pages.flatMap(p => p.messages) ?? []).map(m => [m.id, m])).values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-  const all = [...rows, ...pending.filter(m => m.channel_id === id)];
-  const unread = unreadDivider(all, readAt?.id === id ? readAt.at : messages.data?.pages[0]?.lastRead, userId);
+  const all: ChatMessage[] = [...rows, ...pending.filter(m => m.channel_id === id)];
+  const unread = unreadDivider(all, readAt && readAt.id === id ? readAt.at : messages.data?.pages[0]?.lastRead, userId);
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["chat-channels", orgId] }), client.invalidateQueries({ queryKey: ["chat-messages", id] }), client.invalidateQueries({ queryKey: ["chat-presence", id] })]);
   async function action(fn: () => Promise<unknown>) { try { await fn(); await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save."); } }
 
@@ -77,7 +77,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
     const read = () => { if (document.visibilityState === "visible" && (window.innerWidth >= 768 || channelId)) void markRead({ data: { channelId: id } }).then(() => client.invalidateQueries({ queryKey: ["chat-channels", orgId] })).catch(() => {}); };
     read(); window.addEventListener("focus", read);
     return () => window.removeEventListener("focus", read);
-  }, [id, channelId, messages.data, client, orgId]);
+  }, [id, channelId, messages.isSuccess, client, orgId]);
 
   useEffect(() => {
     if (!id || (window.innerWidth < 768 && !channelId)) return;
@@ -148,6 +148,6 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
         <Button size="icon" aria-label="Send message" title="Send message" disabled={!body.trim()}><Send /></Button>
       </form>}
     </section>
-    <Dialog open={dialog} onOpenChange={setDialog}><DialogContent className="app-theme"><DialogHeader><DialogTitle>Create a channel</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={async e => { e.preventDefault(); setBusy(true); try { const result = await createChannel({ data: { orgId, name, kind } }); await channels.refetch(); setDialog(false); setName(""); if (result && typeof result === "object" && !Array.isArray(result) && typeof result.id === "string") onChannel(result.id); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create channel."); } finally { setBusy(false); } }}><label className="block text-sm" htmlFor="chat-channel-name">Name</label><Input id="chat-channel-name" value={name} onChange={e => setName(e.target.value)} pattern="[a-z0-9][a-z0-9_-]{0,59}" maxLength={60} required /><Select value={kind} onValueChange={(value: "public" | "private") => setKind(value)}><SelectTrigger aria-label="Channel visibility"><SelectValue /></SelectTrigger><SelectContent className="app-theme"><SelectItem value="public">Public</SelectItem><SelectItem value="private">Private</SelectItem></SelectContent></Select><Button disabled={busy || !name}>Create channel</Button></form></DialogContent></Dialog>
+    <Dialog open={dialog} onOpenChange={setDialog}><DialogContent className="app-theme"><DialogHeader><DialogTitle>Create a channel</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={async e => { e.preventDefault(); setBusy(true); try { const result = await createChannel({ data: { orgId, name, kind } }); await channels.refetch(); setDialog(false); setName(""); if (result && typeof result === "object" && !Array.isArray(result) && typeof result["id"] === "string") onChannel(result["id"]); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create channel."); } finally { setBusy(false); } }}><label className="block text-sm" htmlFor="chat-channel-name">Name</label><Input id="chat-channel-name" value={name} onChange={e => setName(e.target.value)} pattern="[a-z0-9][a-z0-9_-]{0,59}" maxLength={60} required /><Select value={kind} onValueChange={(value: "public" | "private") => setKind(value)}><SelectTrigger aria-label="Channel visibility"><SelectValue /></SelectTrigger><SelectContent className="app-theme"><SelectItem value="public">Public</SelectItem><SelectItem value="private">Private</SelectItem></SelectContent></Select><Button disabled={busy || !name}>Create channel</Button></form></DialogContent></Dialog>
   </div>;
 }
