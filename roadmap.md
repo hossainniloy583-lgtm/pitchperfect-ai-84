@@ -1,5 +1,12 @@
 # Roadmap
 
+## Workspace work — Step 2a and chat leftovers
+- [ ] Caller-only channel notification action and menu
+- [ ] Chat interaction checks at 1280/390 and fixture cleanup
+- [ ] Work schema, legacy copy/read-only transition, database authorization and private files
+- [ ] Authenticated work functions and pure helpers; no new UI
+- [ ] Security/behavior tests, full suite, automatic type/build checks and notes
+
 ## Workspace chat — Step 1b-ii
 - [ ] Threads, files, pins/saved, permitted DM picker, members, channel menu, search and keyboard controls using existing functions only
 - [ ] People-picker and file-message tests; full suite and automatic type/build checks
