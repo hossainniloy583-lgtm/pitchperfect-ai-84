@@ -269,3 +269,10 @@ export const getPresence = createServerFn({ method: "GET" }).middleware([require
   .inputValidator((input: { channelId: string }) => channel.parse(input))
   .handler(async ({ data, context }) => checked(await context.supabase.from("chat_presence")
     .select("user_id,typing_until,online_until").eq("channel_id", data.channelId).gt("online_until", new Date().toISOString())));
+
+export const setChannelNotify = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: { channelId: string; notify: "all" | "mentions" | "none" }) => channel.extend({ notify: z.enum(["all", "mentions", "none"]) }).parse(input))
+  .handler(async ({ data, context }) => {
+    checked(await context.supabase.rpc("set_channel_notify", { _channel: data.channelId, _notify: data.notify }));
+    return { ok: true };
+  });
