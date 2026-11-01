@@ -2181,6 +2181,36 @@ export type Database = {
           },
         ]
       }
+      message_task_links: {
+        Row: {
+          message_id: string
+          task_id: string
+        }
+        Insert: {
+          message_id: string
+          task_id: string
+        }
+        Update: {
+          message_id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_task_links_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_task_links_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           agent_id: string | null
@@ -3259,6 +3289,461 @@ export type Database = {
         }
         Relationships: []
       }
+      task_activity: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          from: Json | null
+          id: string
+          kind: string
+          task_id: string
+          to: Json | null
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          from?: Json | null
+          id?: string
+          kind: string
+          task_id: string
+          to?: Json | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          from?: Json | null
+          id?: string
+          kind?: string
+          task_id?: string
+          to?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_activity_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_assignees: {
+        Row: {
+          assigned_by: string
+          created_at: string
+          task_id: string
+          user_id: string
+        }
+        Insert: {
+          assigned_by: string
+          created_at?: string
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          assigned_by?: string
+          created_at?: string
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_assignees_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_attachments: {
+        Row: {
+          created_at: string
+          id: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+          task_id: string
+          uploaded_by: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+          task_id: string
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mime?: string
+          name?: string
+          org_id?: string
+          path?: string
+          size?: number
+          task_id?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_attachments_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_attachments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_checklist_items: {
+        Row: {
+          done: boolean
+          id: string
+          position: number
+          task_id: string
+          text: string
+        }
+        Insert: {
+          done?: boolean
+          id?: string
+          position?: number
+          task_id: string
+          text: string
+        }
+        Update: {
+          done?: boolean
+          id?: string
+          position?: number
+          task_id?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_checklist_items_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          deleted_at: string | null
+          edited_at: string | null
+          id: string
+          internal: boolean
+          mentions: string[]
+          org_id: string
+          task_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          internal?: boolean
+          mentions?: string[]
+          org_id: string
+          task_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          edited_at?: string | null
+          id?: string
+          internal?: boolean
+          mentions?: string[]
+          org_id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comments_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_comments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_lists: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          org_id: string
+          position: number
+          space_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          org_id: string
+          position?: number
+          space_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          org_id?: string
+          position?: number
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_lists_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
+      task_statuses: {
+        Row: {
+          category: string
+          color: string
+          id: string
+          name: string
+          org_id: string
+          position: number
+          space_id: string
+        }
+        Insert: {
+          category: string
+          color: string
+          id?: string
+          name: string
+          org_id: string
+          position?: number
+          space_id: string
+        }
+        Update: {
+          category?: string
+          color?: string
+          id?: string
+          name?: string
+          org_id?: string
+          position?: number
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_statuses_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
+      task_uploads: {
+        Row: {
+          attached_at: string | null
+          expires_at: string
+          mime: string
+          name: string
+          path: string
+          size: number
+          task_id: string
+          user_id: string
+        }
+        Insert: {
+          attached_at?: string | null
+          expires_at?: string
+          mime: string
+          name: string
+          path: string
+          size: number
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          attached_at?: string | null
+          expires_at?: string
+          mime?: string
+          name?: string
+          path?: string
+          size?: number
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_uploads_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_watchers: {
+        Row: {
+          task_id: string
+          user_id: string
+        }
+        Insert: {
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_watchers_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks: {
+        Row: {
+          archived_at: string | null
+          client_visible: boolean
+          completed_at: string | null
+          created_at: string
+          created_by: string
+          description: string
+          due_date: string | null
+          estimate_minutes: number | null
+          id: string
+          legacy_space_task_id: string | null
+          list_id: string
+          org_id: string
+          parent_id: string | null
+          position: number
+          priority: string | null
+          prospect_id: string | null
+          space_id: string
+          start_date: string | null
+          status_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          client_visible?: boolean
+          completed_at?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          due_date?: string | null
+          estimate_minutes?: number | null
+          id?: string
+          legacy_space_task_id?: string | null
+          list_id: string
+          org_id: string
+          parent_id?: string | null
+          position?: number
+          priority?: string | null
+          prospect_id?: string | null
+          space_id: string
+          start_date?: string | null
+          status_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          client_visible?: boolean
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          due_date?: string | null
+          estimate_minutes?: number | null
+          id?: string
+          legacy_space_task_id?: string | null
+          list_id?: string
+          org_id?: string
+          parent_id?: string | null
+          position?: number
+          priority?: string | null
+          prospect_id?: string | null
+          space_id?: string
+          start_date?: string | null
+          status_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_list_id_org_id_space_id_fkey"
+            columns: ["list_id", "org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "task_lists"
+            referencedColumns: ["id", "org_id", "space_id"]
+          },
+          {
+            foreignKeyName: "tasks_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+          {
+            foreignKeyName: "tasks_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_status_id_org_id_space_id_fkey"
+            columns: ["status_id", "org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "task_statuses"
+            referencedColumns: ["id", "org_id", "space_id"]
+          },
+        ]
+      }
       telegram_unknown_chats: {
         Row: {
           chat_hash: string
@@ -3802,7 +4287,18 @@ export type Database = {
         Args: { _id: string; _reason?: string; _status: string }
         Returns: string
       }
+      task_access: { Args: { _task: string }; Returns: boolean }
       wake_agent_runner: { Args: never; Returns: undefined }
+      work_init_space: { Args: { _space: string }; Returns: undefined }
+      work_person_access: {
+        Args: {
+          _allow_guest?: boolean
+          _org: string
+          _space: string
+          _user: string
+        }
+        Returns: boolean
+      }
       workspace_access: {
         Args: { _org: string; _space: string }
         Returns: boolean

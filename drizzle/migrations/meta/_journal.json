@@ -316,6 +316,13 @@
       "when": 1793514259993,
       "tag": "0044_chat_own_notification_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1793514345387,
+      "tag": "0045_workspace_work_foundations",
+      "breakpoints": true
     }
   ]
 }
