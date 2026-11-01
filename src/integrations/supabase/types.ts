@@ -4289,6 +4289,7 @@ export type Database = {
       }
       task_access: { Args: { _task: string }; Returns: boolean }
       wake_agent_runner: { Args: never; Returns: undefined }
+      work_command: { Args: { _action: string; _data: Json }; Returns: Json }
       work_init_space: { Args: { _space: string }; Returns: undefined }
       work_person_access: {
         Args: {
@@ -4299,6 +4300,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      work_storage_read: { Args: { _path: string }; Returns: boolean }
       workspace_access: {
         Args: { _org: string; _space: string }
         Returns: boolean
