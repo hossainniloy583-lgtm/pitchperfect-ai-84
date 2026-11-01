@@ -3794,6 +3794,10 @@ export type Database = {
         }
         Returns: Json
       }
+      set_channel_notify: {
+        Args: { _channel: string; _notify: string }
+        Returns: undefined
+      }
       settle_usage: {
         Args: { _id: string; _reason?: string; _status: string }
         Returns: string

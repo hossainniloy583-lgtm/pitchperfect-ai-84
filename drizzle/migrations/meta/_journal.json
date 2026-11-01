@@ -309,6 +309,13 @@
       "when": 1793333282211,
       "tag": "0043_workspace_chat_authorized_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1793514259993,
+      "tag": "0044_chat_own_notification_setting",
+      "breakpoints": true
     }
   ]
 }
