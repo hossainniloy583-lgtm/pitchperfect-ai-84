@@ -330,6 +330,13 @@
       "when": 1793514398229,
       "tag": "0046_workspace_work_commands",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1793676459242,
+      "tag": "0047_workspace_work_files_and_guards",
+      "breakpoints": true
     }
   ]
 }
