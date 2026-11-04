@@ -1,5 +1,9 @@
 # Roadmap
 
+## Focused Step 2a direct-write fix
+- [x] Confirm default work/chat client privileges and apply explicit revoke/read-only/service-only grants
+- [ ] Run privilege regression/full suite, verify effective database grants and preview checks, update work notes
+
 ## Workspace work — Step 2a and chat leftovers
 - [ ] Caller-only channel notification action and menu
 - [ ] Chat interaction checks at 1280/390 and fixture cleanup
