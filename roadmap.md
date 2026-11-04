@@ -2,7 +2,8 @@
 
 ## Focused Step 2a direct-write fix
 - [x] Confirm default work/chat client privileges and apply explicit revoke/read-only/service-only grants
-- [ ] Run privilege regression/full suite, verify effective database grants and preview checks, update work notes
+- [x] Run privilege regression/full suite (444 passed, 7 skipped), verify 420 database grants and clean preview build, update work notes
+- NOT RUN: session-dependent direct-write test and separate typecheck confirmation; no injected session or separate automatic typecheck diagnostic
 
 ## Workspace work — Step 2a and chat leftovers
 - [ ] Caller-only channel notification action and menu
