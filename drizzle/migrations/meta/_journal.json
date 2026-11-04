@@ -337,6 +337,13 @@
       "when": 1793676459242,
       "tag": "0047_workspace_work_files_and_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1793770826769,
+      "tag": "0048_workspace_work_chat_explicit_privileges",
+      "breakpoints": true
     }
   ]
 }

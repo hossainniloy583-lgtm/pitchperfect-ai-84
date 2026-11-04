@@ -1,0 +1,9 @@
+-- Remove inherited/default client privileges, including TRUNCATE (which bypasses RLS).
+REVOKE ALL ON public.tasks, public.task_lists, public.task_statuses, public.task_assignees, public.task_watchers, public.task_checklist_items, public.task_comments, public.task_attachments, public.task_activity, public.message_task_links, public.task_uploads FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.tasks, public.task_lists, public.task_statuses, public.task_assignees, public.task_watchers, public.task_checklist_items, public.task_comments, public.task_attachments, public.task_activity, public.message_task_links TO authenticated;
+GRANT ALL ON public.tasks, public.task_lists, public.task_statuses, public.task_assignees, public.task_watchers, public.task_checklist_items, public.task_comments, public.task_attachments, public.task_activity, public.message_task_links, public.task_uploads TO service_role;
+
+-- Cover every chat table introduced in 0041–0044; upload tickets remain service-only.
+REVOKE ALL ON public.channels, public.channel_members, public.messages, public.message_reactions, public.message_files, public.saved_items, public.channel_pins, public.chat_uploads, public.chat_presence FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.channels, public.channel_members, public.messages, public.message_reactions, public.message_files, public.saved_items, public.channel_pins, public.chat_presence TO authenticated;
+GRANT ALL ON public.channels, public.channel_members, public.messages, public.message_reactions, public.message_files, public.saved_items, public.channel_pins, public.chat_uploads, public.chat_presence TO service_role;
