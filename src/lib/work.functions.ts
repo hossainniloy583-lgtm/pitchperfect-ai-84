@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Tables } from "@/integrations/supabase/types";
+import { escapeLike } from "./work-ui";
 import { cleanWorkText, groupMyWork, validateTaskFile, WORK_LIMITS } from "./work";
 
 const uuid = z.string().uuid();
@@ -101,15 +103,55 @@ export const getLists = createServerFn({ method: "GET" }).middleware([requireSup
 export const getStatuses = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof scope>) => scope.parse(input))
   .handler(async ({ data, context }) => checked(await context.supabase.from("task_statuses").select("*").eq("org_id", data.orgId).eq("space_id", data.spaceId).order("position").order("id")));
-const filter = scope.extend({ listId: uuid.optional(), statusId: uuid.optional(), parentId: uuid.nullable().optional(), offset: z.number().int().min(0).max(100000).default(0) });
+const filter = scope.extend({
+  listId: uuid.optional(), statusId: uuid.optional(), parentId: uuid.nullable().optional(),
+  assigneeId: uuid.optional(), priority: z.enum(["urgent", "high", "normal", "low"]).optional(),
+  dueFrom: z.string().date().optional(), dueTo: z.string().date().optional(),
+  search: z.string().max(100).optional(),
+  cursor: z.object({ position: z.number().finite(), id: uuid }).nullable().optional(),
+  limit: z.number().int().min(1).max(100).default(100),
+});
 export const getTasks = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof filter>) => filter.parse(input))
   .handler(async ({ data, context }) => {
-    let query = context.supabase.from("tasks").select("*,task_assignees(*)").eq("org_id", data.orgId).eq("space_id", data.spaceId).is("archived_at", null).order("position").order("id").range(data.offset, data.offset + 99);
+    // RLS-scoped caller client; the inner assignee embed only narrows rows, the plain embed returns every assignee.
+    const select = `*,task_assignees(user_id),subtasks:tasks!tasks_parent_id_fkey(count),task_checklist_items(done)${data.assigneeId ? ",assignee_filter:task_assignees!inner(user_id)" : ""}`;
+    let query = context.supabase.from("tasks").select(select).eq("org_id", data.orgId).eq("space_id", data.spaceId).is("archived_at", null).order("position").order("id").limit(data.limit);
     if (data.listId) query = query.eq("list_id", data.listId);
     if (data.statusId) query = query.eq("status_id", data.statusId);
     if (data.parentId) query = query.eq("parent_id", data.parentId); else if (data.parentId === null) query = query.is("parent_id", null);
-    return checked(await query);
+    if (data.assigneeId) query = query.eq("assignee_filter.user_id", data.assigneeId);
+    if (data.priority) query = query.eq("priority", data.priority);
+    if (data.dueFrom) query = query.gte("due_date", data.dueFrom);
+    if (data.dueTo) query = query.lte("due_date", data.dueTo);
+    const term = data.search?.trim();
+    if (term) query = query.ilike("title", `%${escapeLike(term)}%`);
+    if (data.cursor) query = query.or(`position.gt.${data.cursor.position},and(position.eq.${data.cursor.position},id.gt.${data.cursor.id})`);
+    type Raw = Record<string, unknown> & { id: string; position: number; task_assignees: { user_id: string }[]; subtasks: { count: number }[]; task_checklist_items: { done: boolean }[] };
+    const raw = (checked(await query) ?? []) as unknown as Raw[];
+    const rows = raw.map(({ subtasks, task_checklist_items, assignee_filter: _f, ...row }) => ({
+      ...(row as Omit<Raw, "subtasks" | "task_checklist_items">),
+      subtask_count: subtasks?.[0]?.count ?? 0,
+      checklist_done: task_checklist_items.filter(i => i.done).length,
+      checklist_total: task_checklist_items.length,
+    })) as unknown as TaskRow[];
+    const last = rows.at(-1);
+    return { rows, nextCursor: rows.length === data.limit && last ? { position: Number(last.position), id: last.id } : null };
+  });
+export type TaskRow = Tables<"tasks"> & { task_assignees: { user_id: string }[]; subtask_count: number; checklist_done: number; checklist_total: number };
+export const listSpacePeople = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: z.input<typeof scope>) => scope.parse(input))
+  .handler(async ({ data, context }) => {
+    const access = checked(await context.supabase.rpc("workspace_access", { _org: data.orgId, _space: data.spaceId }));
+    if (!access) throw new Error("Space access denied.");
+    const [members, spaceRows] = await Promise.all([
+      context.supabase.from("members").select("user_id,email,role").eq("org_id", data.orgId),
+      context.supabase.from("space_members").select("user_id").eq("org_id", data.orgId).eq("space_id", data.spaceId),
+    ]);
+    const inSpace = new Set((checked(spaceRows) ?? []).map(r => r.user_id));
+    // Mirrors work_person_access: owners/admins see every space; everyone else needs a space membership.
+    return (checked(members) ?? []).filter(m => ["owner", "admin"].includes(m.role) || inSpace.has(m.user_id))
+      .map(m => ({ id: m.user_id, name: m.email ?? `Member ${m.user_id.slice(0, 6)}`, avatar: null as string | null, role: m.role, is_guest: m.role === "guest" }));
   });
 export const getTask = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof task>) => task.parse(input))

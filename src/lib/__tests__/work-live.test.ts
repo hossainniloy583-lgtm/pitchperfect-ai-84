@@ -61,6 +61,15 @@ it.skipIf(!session)("live work role, guest, comments, assignment, files, isolati
       ok(await command("task_update", { taskId: tid, title: role }));
       const status = await command("status_save", { orgId: org, spaceId: space, name: "Active", color: "blue", category: "active" });
       if (role === "member") deny(status); else ok(status);
+      const current = (await client.from("tasks").select("client_visible").eq("id", tid).single()).data?.client_visible;
+      const toggle = await command("task_update", { taskId: tid, clientVisible: !current });
+      if (role === "member") { deny(toggle); deny(await command("task_create", { ...base, clientVisible: true })); }
+      else {
+        ok(toggle); ok(await command("task_update", { taskId: tid, clientVisible: true }));
+        const log = (await client.from("task_activity").select("kind,from,to").eq("task_id", tid).eq("kind", "client_visible")).data ?? [];
+        expect(log.length).toBeGreaterThan(0);
+        expect(log.every(r => typeof r.to === "boolean")).toBe(true);
+      }
     }
     deny(await command("status_save", { orgId: org, spaceId: space, statusId: todo.id, name: "Not todo", color: "blue", category: "active" }));
     ok(await admin.from("members").update({ role: "guest" }).eq("org_id", org).eq("user_id", uid));
