@@ -54,11 +54,12 @@ export function parseFilters(raw: string | null | undefined): { view: TaskView; 
     const filters: TaskFilters = {};
     if (typeof f["statusId"] === "string" && UUID.test(f["statusId"])) filters.statusId = f["statusId"];
     if (typeof f["assigneeId"] === "string" && UUID.test(f["assigneeId"])) filters.assigneeId = f["assigneeId"];
-    if (typeof f["priority"] === "string" && PRIORITIES.has(f["priority"])) filters.priority = f["priority"] as TaskFilters["priority"];
+    if (typeof f["priority"] === "string" && PRIORITIES.has(f["priority"])) filters.priority = f["priority"] as NonNullable<TaskFilters["priority"]>;
     if (typeof f["dueFrom"] === "string" && DATE.test(f["dueFrom"])) filters.dueFrom = f["dueFrom"];
     if (typeof f["dueTo"] === "string" && DATE.test(f["dueTo"])) filters.dueTo = f["dueTo"];
     if (typeof f["search"] === "string") filters.search = f["search"].slice(0, 100);
-    return { view: value.view === "board" ? "board" : "list", listId: typeof value.listId === "string" && UUID.test(value.listId) ? value.listId : undefined, filters };
+    const listId = typeof value.listId === "string" && UUID.test(value.listId) ? value.listId : undefined;
+    return { view: value.view === "board" ? "board" : "list", ...(listId ? { listId } : {}), filters };
   } catch { return fallback; }
 }
 

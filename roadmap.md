@@ -1,5 +1,12 @@
 # Roadmap
 
+## Workspace work — Step 2b-i
+- [ ] Fix preview type errors and reuse chat display names in scoped people reads
+- [ ] Build per-space Tasks List/Board, filters, quick-add, task panel and My Work
+- [ ] Add task notice invalidation, accessibility, empty states and helper tests
+- [ ] Run full suite, confirm clean type/build, clean fixtures and update notes
+- Deferred: Calendar, custom status editor, chat message→task, old Space migration and chat browser checks
+
 ## Focused Step 2a direct-write fix
 - [x] Confirm default work/chat client privileges and apply explicit revoke/read-only/service-only grants
 - [x] Run privilege regression/full suite (444 passed, 7 skipped), verify 420 database grants and clean preview build, update work notes

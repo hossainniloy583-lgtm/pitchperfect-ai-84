@@ -6,6 +6,7 @@ import { Plus, UserPlus, FileText, Copy, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceChat } from "@/components/workspace-chat";
+import { WorkspaceTasks } from "@/components/workspace-tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,17 +43,17 @@ export const Route = createFileRoute("/_authenticated/workspace")({
     space: z.string().uuid().optional().catch(undefined),
     channel: z.string().uuid().optional().catch(undefined),
     message: z.string().uuid().optional().catch(undefined),
-    tab: z.enum(["chat", "space"]).optional().catch(undefined),
+    tab: z.enum(["chat", "space", "tasks", "my-work"]).optional().catch(undefined),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(orgOptions),
   head: () => ({
     meta: [
-      { title: "Workspace Chat — Rover" },
+      { title: "Workspace Collaboration — Rover" },
       {
         name: "description",
         content: "Team channels, private conversations and shared spaces in Rover.",
       },
-      { property: "og:title", content: "Workspace Chat — Rover" },
+      { property: "og:title", content: "Workspace Collaboration — Rover" },
       {
         property: "og:description",
         content: "Collaborate safely in team, client and shared spaces.",
@@ -131,11 +132,19 @@ function WorkspacePage() {
           <p className="mb-6 text-sm text-muted-foreground">No organizations yet.</p>
           <Button onClick={() => open("org")}>Create organization</Button>
         </div>
+      ) : (search.tab === "tasks" || search.tab === "my-work") && orgId ? (
+        data ? <WorkspaceTasks orgId={orgId} orgs={orgs} workspace={data} spaceId={selected} mode={search.tab === "my-work" ? "mine" : "space"}
+          onOrg={org => navigate({ search: { org, tab: search.tab === "my-work" ? "my-work" : "tasks" } })}
+          onSpace={space => navigate({ search: { org: orgId, space, tab: "tasks" } })}
+          onMode={mode => navigate({ search: { org: orgId, ...(mode === "space" && selected ? { space: selected } : {}), tab: mode === "mine" ? "my-work" : "tasks" } })}
+          onChat={() => navigate({ search: { org: orgId } })} /> : <p className="py-16 text-center text-sm text-muted-foreground">Loading workspace…</p>
       ) : search.tab !== "space" && orgId ? (
         <WorkspaceChat orgId={orgId} orgs={orgs} workspace={data} channelId={search.channel} messageId={search.message}
           onOrg={org => navigate({ search: { org } })}
           onChannel={(channel, message) => navigate({ search: { org: orgId, channel, message } })}
           onSpace={space => navigate({ search: { org: orgId, space, tab: "space" } })}
+          onTasks={space => navigate({ search: { org: orgId, space, tab: "tasks" } })}
+          onMyWork={() => navigate({ search: { org: orgId, tab: "my-work" } })}
           onInvite={() => open("invite")} />
       ) : (
         <>

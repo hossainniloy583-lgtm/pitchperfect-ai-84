@@ -150,8 +150,21 @@ export const listSpacePeople = createServerFn({ method: "GET" }).middleware([req
     ]);
     const inSpace = new Set((checked(spaceRows) ?? []).map(r => r.user_id));
     // Mirrors work_person_access: owners/admins see every space; everyone else needs a space membership.
-    return (checked(members) ?? []).filter(m => ["owner", "admin"].includes(m.role) || inSpace.has(m.user_id))
-      .map(m => ({ id: m.user_id, name: m.email ?? `Member ${m.user_id.slice(0, 6)}`, avatar: null as string | null, role: m.role, is_guest: m.role === "guest" }));
+    const visible = (checked(members) ?? []).filter(m => ["owner", "admin"].includes(m.role) || inSpace.has(m.user_id));
+    const profiles = visible.length
+      ? checked(await context.supabase.from("profiles").select("id,full_name").in("id", visible.map(m => m.user_id))) ?? []
+      : [];
+    return visible.map(m => {
+      const profile = profiles.find(p => p.id === m.user_id);
+      const emailName = m.email?.split("@")[0]?.trim();
+      return {
+        id: m.user_id,
+        name: profile?.full_name?.trim() || emailName || `Member ${m.user_id.slice(0, 6)}`,
+        avatar: null as string | null,
+        role: m.role,
+        is_guest: m.role === "guest",
+      };
+    });
   });
 export const getTask = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof task>) => task.parse(input))
