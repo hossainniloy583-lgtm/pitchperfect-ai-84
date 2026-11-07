@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, Check, CheckCircle2, ChevronDown, Flag, LayoutList, MoreHorizontal, Plus, SquareKanban, UserRound } from "lucide-react";
+import { Archive, ArrowLeft, CalendarDays, Check, CheckCircle2, ChevronDown, Flag, LayoutList, MoreHorizontal, Plus, Settings2, SquareKanban, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,9 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { subscribeChatChanges } from "@/lib/chat-realtime";
-import { firstDoneStatus, groupByStatus, isOverdue, optimisticMove, parseFilters, positionAt, serializeFilters, userTimezone, type TaskFilters, type TaskView, type UiStatus } from "@/lib/work-ui";
+import { firstDoneStatus, groupByStatus, isOverdue, optimisticDueDate, optimisticMove, parseFilters, positionAt, serializeFilters, userTimezone, type TaskFilters, type TaskView, type UiStatus } from "@/lib/work-ui";
 import { WORK_GROUPS } from "@/lib/work";
-import { archiveList, createList, createTask, getLists, getStatuses, getTasks, listSpacePeople, moveTask, myWork, renameList, type TaskRow } from "@/lib/work.functions";
+import { archiveList, createList, createTask, getLists, getStatuses, getTasks, listSpacePeople, moveTask, myWork, renameList, updateTask, type TaskRow } from "@/lib/work.functions";
+import { WorkspaceCalendar } from "./workspace-calendar";
+import { WorkspaceStatusEditor } from "./workspace-status-editor";
 import type { getWorkspace, listWorkspaceOrgs } from "@/lib/workspaces.functions";
 import { WorkspaceTaskPanel } from "./workspace-task-panel";
 
@@ -36,6 +38,7 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
   const [selectedTask, setSelectedTask] = useState<string>();
   const [quick, setQuick] = useState<Record<string, string>>({});
   const [listDialog, setListDialog] = useState<ListDialog>(null);
+  const [statusEditor, setStatusEditor] = useState(false);
   const [listName, setListName] = useState("");
   const [rows, setRows] = useState<TaskRow[]>([]);
   const quickFocus = useRef(0);
@@ -105,7 +108,9 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
   function focusNewTask() {
     const first = statuses[0]; if (!first) return;
     quickFocus.current += 1;
-    document.getElementById(`${view === "board" ? "quick-add-board" : "quick-add"}-${first.id}`)?.focus();
+    const targetView = view === "board" ? "board" : "list";
+    if (view === "calendar") setView("list");
+    window.setTimeout(() => document.getElementById(`${targetView === "board" ? "quick-add-board" : "quick-add"}-${first.id}`)?.focus(), 0);
   }
   async function invalidate() {
     await Promise.all([client.invalidateQueries({ queryKey: ["work-tasks"] }), client.invalidateQueries({ queryKey: ["my-work"] }), client.invalidateQueries({ queryKey: ["work-lists", orgId, activeSpaceId] })]);
@@ -128,6 +133,11 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
     const result = optimisticMove(rows, taskId, statusId, position); setRows(result.next);
     try { await moveTask({ data: { taskId, listId: task.list_id, statusId, position } }); await invalidate(); }
     catch (error) { setRows(result.rollback()); toast.error(error instanceof Error ? error.message : "Move failed. The card was restored."); }
+  }
+  async function changeDueDate(taskId: string, dueDate: string) {
+    const result = optimisticDueDate(rows, taskId, dueDate); setRows(result.next);
+    try { await updateTask({ data: { taskId, dueDate } }); await invalidate(); toast.success("Due date updated"); }
+    catch (error) { setRows(result.rollback()); toast.error(error instanceof Error ? error.message : "Date update failed. The task was restored."); }
   }
   function drop(event: React.DragEvent, statusId: string, index: number) {
     event.preventDefault(); if (!canWrite) return;
@@ -153,7 +163,8 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
             <div className="flex flex-wrap items-center gap-2">
               <Select value={selectedListId ?? ""} onValueChange={setListId}><SelectTrigger aria-label="Task list" className="w-44"><SelectValue placeholder="Choose a list" /></SelectTrigger><SelectContent className="app-theme">{lists.map(list => <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>)}</SelectContent></Select>
               {canWrite && <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="List actions"><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent className="app-theme"><DropdownMenuItem onSelect={() => { setListName(""); setListDialog("create"); }}><Plus />Create list</DropdownMenuItem><DropdownMenuItem disabled={!selectedListId} onSelect={() => { setListName(lists.find(list => list.id === selectedListId)?.name ?? ""); setListDialog("rename"); }}>Rename list</DropdownMenuItem>{canManage && <DropdownMenuItem disabled={lists.length < 2 || !selectedListId} onSelect={() => { if (selectedListId && window.confirm("Archive this list? Its tasks will no longer appear here.")) void run(() => archiveList({ data: { listId: selectedListId } }), "List archived").then(() => setListId(undefined)); }}><Archive />Archive list</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>}
-              <Tabs value={view} onValueChange={value => setView(value as TaskView)}><TabsList><TabsTrigger value="list"><LayoutList />List</TabsTrigger><TabsTrigger value="board"><SquareKanban />Board</TabsTrigger></TabsList></Tabs>
+              <Tabs value={view} onValueChange={value => setView(value as TaskView)}><TabsList><TabsTrigger value="list"><LayoutList />List</TabsTrigger><TabsTrigger value="board"><SquareKanban />Board</TabsTrigger><TabsTrigger value="calendar"><CalendarDays />Calendar</TabsTrigger></TabsList></Tabs>
+              {canManage && <Button variant="outline" size="sm" onClick={() => setStatusEditor(true)}><Settings2 />Statuses</Button>}
             </div>
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
               <Select value={filters.statusId ?? "all"} onValueChange={value => changeFilter("statusId", value === "all" ? undefined : value)}><SelectTrigger aria-label="Filter by status"><SelectValue placeholder="All statuses" /></SelectTrigger><SelectContent className="app-theme"><SelectItem value="all">All statuses</SelectItem>{statuses.map(status => <SelectItem key={status.id} value={status.id}>{status.name}</SelectItem>)}</SelectContent></Select>
@@ -166,13 +177,14 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
           </header>
           {tasksQuery.isPending && <p className="py-16 text-center text-sm text-muted-foreground">Loading tasks…</p>}
           {tasksQuery.error && <p role="alert" className="py-10 text-center text-sm text-destructive">Tasks could not be loaded. <Button variant="link" onClick={() => tasksQuery.refetch()}>Retry</Button></p>}
-          {!tasksQuery.isPending && !tasksQuery.error && selectedListId && (view === "list" ? <div className="divide-y divide-border">{groups.map(group => <section key={group.status.id} className="py-4"><div className="mb-2 flex items-center gap-2"><StatusDot status={group.status} /><h3 className="text-sm font-semibold">{group.status.name}</h3><span className="text-xs text-muted-foreground">{group.tasks.length}</span></div><div>{group.tasks.map(task => <TaskRowView key={task.id} task={task} people={people} onOpen={() => setSelectedTask(task.id)} />)}</div>{canWrite && <div className="mt-2 max-w-xl">{quickInput(group.status.id)}</div>}</section>)}</div> : <div className="mt-4 flex snap-x gap-3 overflow-x-auto pb-4">{groups.map(group => <section key={group.status.id} className="w-72 shrink-0 snap-start rounded-lg bg-muted/60 p-3" onDragOver={event => { if (canWrite) event.preventDefault(); }} onDrop={event => drop(event, group.status.id, group.tasks.length)}><div className="mb-3 flex items-center gap-2"><StatusDot status={group.status} /><h3 className="text-sm font-semibold">{group.status.name}</h3><span className="text-xs text-muted-foreground">{group.tasks.length}</span></div>{canWrite && <div className="mb-3">{quickInput(group.status.id, `quick-add-board-${group.status.id}`)}</div>}<div className="space-y-2">{group.tasks.map((task, index) => <TaskCard key={task.id} task={task} people={people} statuses={statuses} canWrite={canWrite} onOpen={() => setSelectedTask(task.id)} onMove={(statusId) => void move(task.id, statusId, rows.filter(row => row.status_id === statusId).length)} onDragStart={event => event.dataTransfer.setData("text/task-id", task.id)} onDrop={event => { event.stopPropagation(); drop(event, group.status.id, index); }} />)}</div></section>)}</div>)}
+          {!tasksQuery.isPending && !tasksQuery.error && selectedListId && (view === "list" ? <div className="divide-y divide-border">{groups.map(group => <section key={group.status.id} className="py-4"><div className="mb-2 flex items-center gap-2"><StatusDot status={group.status} /><h3 className="text-sm font-semibold">{group.status.name}</h3><span className="text-xs text-muted-foreground">{group.tasks.length}</span></div><div>{group.tasks.map(task => <TaskRowView key={task.id} task={task} people={people} onOpen={() => setSelectedTask(task.id)} />)}</div>{canWrite && <div className="mt-2 max-w-xl">{quickInput(group.status.id)}</div>}</section>)}</div> : view === "board" ? <div className="mt-4 flex snap-x gap-3 overflow-x-auto pb-4">{groups.map(group => <section key={group.status.id} className="w-72 shrink-0 snap-start rounded-lg bg-muted/60 p-3" onDragOver={event => { if (canWrite) event.preventDefault(); }} onDrop={event => drop(event, group.status.id, group.tasks.length)}><div className="mb-3 flex items-center gap-2"><StatusDot status={group.status} /><h3 className="text-sm font-semibold">{group.status.name}</h3><span className="text-xs text-muted-foreground">{group.tasks.length}</span></div>{canWrite && <div className="mb-3">{quickInput(group.status.id, `quick-add-board-${group.status.id}`)}</div>}<div className="space-y-2">{group.tasks.map((task, index) => <TaskCard key={task.id} task={task} people={people} statuses={statuses} canWrite={canWrite} onOpen={() => setSelectedTask(task.id)} onMove={(statusId) => void move(task.id, statusId, rows.filter(row => row.status_id === statusId).length)} onDragStart={event => event.dataTransfer.setData("text/task-id", task.id)} onDrop={event => { event.stopPropagation(); drop(event, group.status.id, index); }} />)}</div></section>)}</div> : <WorkspaceCalendar rows={rows} statuses={statuses} canWrite={canWrite} onOpen={setSelectedTask} onMoveDate={changeDueDate} />)}
           {!tasksQuery.isPending && !tasksQuery.error && !total && <div className="py-16 text-center"><CheckCircle2 className="mx-auto mb-3 size-8 text-muted-foreground" /><h3 className="font-semibold">A clear place for your next step</h3><p className="mt-1 text-sm text-muted-foreground">Create your first task to get this space moving.</p></div>}
           {tasksQuery.hasNextPage && <div className="py-4 text-center"><Button variant="outline" disabled={tasksQuery.isFetchingNextPage} onClick={() => tasksQuery.fetchNextPage()}>{tasksQuery.isFetchingNextPage ? "Loading…" : "Load more tasks"}</Button></div>}
         </>}
       </main>
     </div>
     <WorkspaceTaskPanel taskId={selectedTask} orgId={orgId} role={workspace.role} onClose={() => setSelectedTask(undefined)} onOpenTask={setSelectedTask} />
+    {space && <WorkspaceStatusEditor open={statusEditor} onOpenChange={setStatusEditor} orgId={orgId} spaceId={space.id} statuses={statuses} onSaved={async () => { await Promise.all([client.invalidateQueries({ queryKey: ["work-statuses", orgId, space.id] }), client.invalidateQueries({ queryKey: ["work-tasks"] })]); }} />}
     <Dialog open={listDialog !== null} onOpenChange={open => { if (!open) setListDialog(null); }}><DialogContent className="app-theme"><DialogHeader><DialogTitle>{listDialog === "create" ? "Create a list" : "Rename list"}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={event => { event.preventDefault(); if (!scope || !listName.trim()) return; const action = listDialog === "create" ? createList({ data: { ...scope, name: listName, position: lists.length } }) : selectedListId ? renameList({ data: { listId: selectedListId, name: listName } }) : Promise.resolve(); void run(() => action, listDialog === "create" ? "List created" : "List renamed").then(ok => { if (ok) setListDialog(null); }); }}><Label htmlFor="work-list-name">List name</Label><Input id="work-list-name" value={listName} maxLength={80} required onChange={event => setListName(event.target.value)} /><Button disabled={!listName.trim()}>Save list</Button></form></DialogContent></Dialog>
   </div>;
 }

@@ -4,7 +4,8 @@ import { workDateGroup } from "./work";
 export type UiStatus = { id: string; name: string; color: string; category: "todo" | "active" | "done"; position: number };
 export type UiTask = { id: string; status_id: string; position: number; due_date: string | null; completed_at?: string | null };
 export type TaskFilters = { statusId?: string; assigneeId?: string; priority?: "urgent" | "high" | "normal" | "low"; dueFrom?: string; dueTo?: string; search?: string };
-export type TaskView = "list" | "board";
+export type TaskView = "list" | "board" | "calendar";
+export type CalendarMode = "month" | "week";
 
 export function escapeLike(term: string) { return term.replace(/[\\%_]/g, c => `\\${c}`); }
 
@@ -59,7 +60,8 @@ export function parseFilters(raw: string | null | undefined): { view: TaskView; 
     if (typeof f["dueTo"] === "string" && DATE.test(f["dueTo"])) filters.dueTo = f["dueTo"];
     if (typeof f["search"] === "string") filters.search = f["search"].slice(0, 100);
     const listId = typeof value.listId === "string" && UUID.test(value.listId) ? value.listId : undefined;
-    return { view: value.view === "board" ? "board" : "list", ...(listId ? { listId } : {}), filters };
+    const view: TaskView = value.view === "board" || value.view === "calendar" ? value.view : "list";
+    return { view, ...(listId ? { listId } : {}), filters };
   } catch { return fallback; }
 }
 
@@ -79,4 +81,70 @@ export function mentionIds(body: string, people: readonly { id: string; name: st
 
 export function userTimezone() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
+}
+
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+function utcDate(value: string) {
+  const match = DATE_ONLY.exec(value);
+  if (!match) throw new Error("Invalid calendar date");
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+function isoDate(value: number) { return new Date(value).toISOString().slice(0, 10); }
+
+/** The user's calendar day, rather than the browser or server's UTC day. */
+export function todayInTimezone(timezone: string, now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** Monday-first visible dates: seven for a week and a stable six-week month grid. */
+export function calendarViewDates(anchor: string, mode: CalendarMode) {
+  const anchorTime = utcDate(anchor);
+  const day = new Date(anchorTime).getUTCDay();
+  const mondayOffset = (day + 6) % 7;
+  let start: number;
+  let count: number;
+  if (mode === "week") { start = anchorTime - mondayOffset * 86400000; count = 7; }
+  else {
+    const monthStart = Date.UTC(new Date(anchorTime).getUTCFullYear(), new Date(anchorTime).getUTCMonth(), 1);
+    start = monthStart - ((new Date(monthStart).getUTCDay() + 6) % 7) * 86400000;
+    count = 42;
+  }
+  return Array.from({ length: count }, (_, index) => isoDate(start + index * 86400000));
+}
+
+export type CalendarTask = { id: string; start_date: string | null; due_date: string | null };
+/** A due-only task appears once; a valid start→due range appears on every included day. */
+export function bucketCalendarTasks<T extends CalendarTask>(rows: readonly T[], days: readonly string[]) {
+  const byDate = Object.fromEntries(days.map(day => [day, [] as T[]]));
+  const noDate: T[] = [];
+  for (const row of rows) {
+    if (!row.due_date) { noDate.push(row); continue; }
+    const spanning = row.start_date && row.start_date <= row.due_date;
+    for (const day of days) {
+      if (day === row.due_date || (spanning && day >= (row.start_date as string) && day <= row.due_date)) byDate[day]?.push(row);
+    }
+  }
+  return { byDate, noDate };
+}
+
+export function shiftCalendarAnchor(anchor: string, mode: CalendarMode, amount: number) {
+  const time = utcDate(anchor);
+  const date = new Date(time);
+  if (mode === "week") date.setUTCDate(date.getUTCDate() + amount * 7);
+  else date.setUTCMonth(date.getUTCMonth() + amount);
+  return isoDate(date.getTime());
+}
+
+export function optimisticDueDate<T extends { id: string; due_date: string | null }>(rows: readonly T[], taskId: string, dueDate: string) {
+  const snapshot = rows.map(row => ({ ...row }));
+  return { next: rows.map(row => row.id === taskId ? { ...row, due_date: dueDate } : row), rollback: () => snapshot };
+}
+
+/** Database rules remain authoritative; this gives managers feedback before any writes. */
+export function statusMinimumIssue(statuses: readonly Pick<UiStatus, "category">[]) {
+  if (!statuses.some(status => status.category === "todo")) return "Keep at least one To do status.";
+  if (!statuses.some(status => status.category === "done")) return "Keep at least one Done status.";
+  return null;
 }

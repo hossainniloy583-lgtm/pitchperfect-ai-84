@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { WorkspaceChat } from "@/components/workspace-chat";
 import { WorkspaceTasks } from "@/components/workspace-tasks";
+import { WorkspaceTaskPanel } from "@/components/workspace-task-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,7 +28,6 @@ import {
   getWorkspace,
   createOrganization,
   createSpace,
-  saveSpaceTask,
   saveSpaceDoc,
   createWorkspaceInvite,
   revokeWorkspaceInvite,
@@ -43,6 +43,7 @@ export const Route = createFileRoute("/_authenticated/workspace")({
     space: z.string().uuid().optional().catch(undefined),
     channel: z.string().uuid().optional().catch(undefined),
     message: z.string().uuid().optional().catch(undefined),
+    task: z.string().uuid().optional().catch(undefined),
     tab: z.enum(["chat", "space", "tasks", "my-work"]).optional().catch(undefined),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(orgOptions),
@@ -83,8 +84,6 @@ function WorkspacePage() {
   const [body, setBody] = useState("");
   const [docId, setDocId] = useState<string>();
   const [kind, setKind] = useState<"team" | "client" | "shared">("client");
-  const [task, setTask] = useState("");
-  const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
   const selected = data?.selected;
   const write = data && data.role !== "guest";
@@ -145,6 +144,7 @@ function WorkspacePage() {
           onSpace={space => navigate({ search: { org: orgId, space, tab: "space" } })}
           onTasks={space => navigate({ search: { org: orgId, space, tab: "tasks" } })}
           onMyWork={() => navigate({ search: { org: orgId, tab: "my-work" } })}
+          onOpenTask={task => navigate({ search: { ...search, task } })}
           onInvite={() => open("invite")} />
       ) : (
         <>
@@ -211,101 +211,11 @@ function WorkspacePage() {
                 <TabsTrigger value="activity">Activity</TabsTrigger>
               </TabsList>
               <TabsContent value="tasks" className="pt-6">
-                {write && selected && (
-                  <form
-                    className="mb-6 flex flex-col gap-3 sm:flex-row"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!orgId || !selected) return;
-                      action(
-                        () =>
-                          saveSpaceTask({
-                            data: {
-                              orgId,
-                              spaceId: selected,
-                              title: task,
-                              status: "todo",
-                              ...(due ? { dueDate: due } : {}),
-                            },
-                          }),
-                        () => {
-                          setTask("");
-                          setDue("");
-                        },
-                      );
-                    }}
-                  >
-                    <Input
-                      aria-label="Task title"
-                      placeholder="New task"
-                      value={task}
-                      onChange={(e) => setTask(e.target.value)}
-                      required
-                      maxLength={300}
-                      className="min-w-0 flex-1"
-                    />
-                    <Input
-                      aria-label="Task due date"
-                      type="date"
-                      value={due}
-                      onChange={(e) => setDue(e.target.value)}
-                      className="sm:w-44"
-                    />
-                    <Button disabled={busy || !task.trim()}>
-                      <Plus className="size-4" />
-                      Add task
-                    </Button>
-                  </form>
-                )}
-                {!data.tasks.length && <Empty title="No tasks" />}
-                <div className="divide-y divide-border">
-                  {data.tasks.map((t) => (
-                    <div key={t.id} className="flex items-center gap-3 py-4">
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words font-medium">{t.title}</p>
-                        {t.due_date && (
-                          <p className="mt-1 text-xs text-muted-foreground">Due {t.due_date}</p>
-                        )}
-                      </div>
-                      {write ? (
-                        <Select
-                          value={t.status}
-                          onValueChange={(status: "todo" | "in_progress" | "done") => {
-                            if (!orgId || !selected) return;
-                            action(() =>
-                              saveSpaceTask({
-                                data: {
-                                  orgId,
-                                  spaceId: selected,
-                                  id: t.id,
-                                  title: t.title,
-                                  status,
-                                  ...(t.due_date ? { dueDate: t.due_date } : {}),
-                                },
-                              }),
-                            );
-                          }}
-                        >
-                          <SelectTrigger
-                            aria-label={`Status of ${t.title}`}
-                            className="w-32 shrink-0"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="app-theme">
-                            <SelectItem value="todo">To do</SelectItem>
-                            <SelectItem value="in_progress">In progress</SelectItem>
-                            <SelectItem value="done">Done</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          {t.status.replaceAll("_", " ")}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                {orgId && <WorkspaceTasks orgId={orgId} orgs={orgs} workspace={data} spaceId={selected} mode="space"
+                  onOrg={org => navigate({ search: { org, tab: "tasks" } })}
+                  onSpace={space => navigate({ search: { org: orgId, space, tab: "space" } })}
+                  onMode={mode => navigate({ search: { org: orgId, ...(mode === "space" && selected ? { space: selected } : {}), tab: mode === "mine" ? "my-work" : "tasks" } })}
+                  onChat={() => navigate({ search: { org: orgId } })} />}
               </TabsContent>
               <TabsContent value="docs" className="pt-6">
                 {write && selected && (
@@ -399,6 +309,7 @@ function WorkspacePage() {
           )}
         </>
       )}
+      {data && orgId && search.task && search.tab !== "tasks" && search.tab !== "my-work" && <WorkspaceTaskPanel taskId={search.task} orgId={orgId} role={data.role} onClose={() => navigate({ search: { ...search, task: undefined } })} onOpenTask={task => navigate({ search: { ...search, task } })} />}
       <Dialog
         open={modal !== null && modal !== "invite"}
         onOpenChange={(v) => {

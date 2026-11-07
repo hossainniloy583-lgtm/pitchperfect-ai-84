@@ -1,5 +1,12 @@
 # Roadmap
 
+## Workspace work — Step 2b-ii
+- [ ] Add Calendar month/week/agenda, optimistic due-date moves and no-date tray
+- [ ] Add manager-only status editor and chat message→task dialog/chip/panel
+- [ ] Replace legacy Space task UI; verify space_tasks counts without re-migrating
+- [ ] Add calendar/status helper tests; run full suite and clean type/build
+- [ ] Run signed-in chat/task browser flows at 1280/390, clean fixtures and update notes
+
 ## Workspace work — Step 2b-i
 - [ ] Fix preview type errors and reuse chat display names in scoped people reads
 - [ ] Build per-space Tasks List/Board, filters, quick-add, task panel and My Work

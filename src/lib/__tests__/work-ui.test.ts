@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstDoneStatus, groupByStatus, isOverdue, optimisticMove, parseFilters, positionAt, serializeFilters, type UiStatus, type UiTask } from "../work-ui";
+import { bucketCalendarTasks, calendarViewDates, firstDoneStatus, groupByStatus, isOverdue, optimisticDueDate, optimisticMove, parseFilters, positionAt, serializeFilters, statusMinimumIssue, todayInTimezone, type UiStatus, type UiTask } from "../work-ui";
 
 const a = "00000000-0000-4000-8000-00000000000a";
 const b = "00000000-0000-4000-8000-00000000000b";
@@ -52,4 +52,50 @@ describe("task UI helpers", () => {
   });
 
   it("finds the first done status in configured order", () => expect(firstDoneStatus(statuses)?.id).toBe(b));
+
+  it("uses the user's timezone for the current calendar day", () => {
+    const now = new Date("2026-11-03T01:00:00Z");
+    expect(todayInTimezone("America/Los_Angeles", now)).toBe("2026-11-02");
+    expect(todayInTimezone("Asia/Dhaka", now)).toBe("2026-11-03");
+  });
+
+  it("builds Monday-first week and stable month grids", () => {
+    expect(calendarViewDates("2026-11-07", "week")).toEqual(["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"]);
+    const month = calendarViewDates("2026-11-07", "month");
+    expect(month).toHaveLength(42);
+    expect(month[0]).toBe("2026-10-26");
+    expect(month[41]).toBe("2026-12-06");
+  });
+
+  it("buckets due dates, inclusive spans and the no-date tray", () => {
+    const days = ["2026-11-02", "2026-11-03", "2026-11-04"];
+    const rows = [
+      { id: "due", start_date: null, due_date: "2026-11-03" },
+      { id: "span", start_date: "2026-11-02", due_date: "2026-11-04" },
+      { id: "reverse", start_date: "2026-11-04", due_date: "2026-11-02" },
+      { id: "none", start_date: "2026-11-02", due_date: null },
+    ];
+    const result = bucketCalendarTasks(rows, days);
+    expect(result.byDate["2026-11-02"]?.map(row => row.id)).toEqual(["span", "reverse"]);
+    expect(result.byDate["2026-11-03"]?.map(row => row.id)).toEqual(["due", "span"]);
+    expect(result.byDate["2026-11-04"]?.map(row => row.id)).toEqual(["span"]);
+    expect(result.noDate.map(row => row.id)).toEqual(["none"]);
+  });
+
+  it("moves a due date optimistically and restores it on failure", () => {
+    const original = [{ id: "one", due_date: null as string | null }];
+    const moved = optimisticDueDate(original, "one", "2026-11-08");
+    expect(moved.next[0]?.due_date).toBe("2026-11-08");
+    expect(moved.rollback()).toEqual(original);
+  });
+
+  it("requires both minimum status categories before saving", () => {
+    expect(statusMinimumIssue([{ category: "active" }, { category: "done" }])).toBe("Keep at least one To do status.");
+    expect(statusMinimumIssue([{ category: "todo" }, { category: "active" }])).toBe("Keep at least one Done status.");
+    expect(statusMinimumIssue([{ category: "todo" }, { category: "done" }])).toBeNull();
+  });
+
+  it("persists Calendar as the selected task view", () => {
+    expect(parseFilters(serializeFilters("calendar", {})).view).toBe("calendar");
+  });
 });
