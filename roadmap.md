@@ -1,11 +1,11 @@
 # Roadmap
 
 ## Phase 3a — Space Docs
-- [ ] Migration: extend space_docs (tree, body_json, visibility, archive), versions, templates (4 built-in), links, activity, image uploads; doc_access RLS; doc_command RPC; body allowlist; notices; explicit revokes
-- [ ] Server functions + pure helpers (docs.ts / docs.functions.ts)
-- [ ] Docs UI: tree, Tiptap editor (slash menu, mentions, autosave, history, conflict notice), read-only, mobile sheet
-- [ ] Tests: role reads incl. guest versions, write/archive, allowlist, image org, version throttle/cap, rate limit, notices, isolation, idempotency
-- [ ] Full suite, type check, preview build; browser check 1280/390; fixture cleanup; notes
+- [x] Migration: extend space_docs (tree, body_json, visibility, archive), versions, templates (4 built-in), links, activity, image uploads; doc_access RLS; doc_command RPC; body allowlist; notices; explicit revokes
+- [x] Server functions + pure helpers (docs.ts / docs.functions.ts)
+- [x] Docs UI: tree, Tiptap editor (slash menu, mentions, autosave, history, conflict notice), read-only, mobile sheet
+- [x] Tests: role reads incl. guest versions, write/archive, allowlist, image org, version throttle/cap, rate limit, notices, isolation, idempotency
+- [x] Full suite, type check, preview build; browser check 1280/390; fixture cleanup; notes
 
 ## Task read fix, remaining browser checks and fixtures
 - [x] Replace ambiguous subtask self-embed with RLS-scoped parent_id count; live test for 2 subtasks
