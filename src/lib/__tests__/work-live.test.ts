@@ -59,6 +59,11 @@ it.skipIf(!session)("live work role, guest, comments, assignment, files, isolati
     for (const role of ["member", "manager", "admin", "owner"] as const) {
       ok(await admin.from("members").update({ role }).eq("org_id", org).eq("user_id", uid));
       ok(await command("task_update", { taskId: tid, title: role }));
+      // Exercise both heterogeneous trigger branches as a real member too.
+      ok(await command("assignees", { taskId: tid, userIds: [uid] }));
+      expect((await client.from("task_assignees").select("user_id").eq("task_id", tid)).data).toEqual([{ user_id: uid }]);
+      ok(await command("watchers", { taskId: tid, userIds: [uid] }));
+      expect((await client.from("task_watchers").select("user_id").eq("task_id", tid)).data).toEqual([{ user_id: uid }]);
       const status = await command("status_save", { orgId: org, spaceId: space, name: "Active", color: "blue", category: "active" });
       if (role === "member") deny(status); else ok(status);
       const current = (await client.from("tasks").select("client_visible").eq("id", tid).single()).data?.client_visible;
@@ -79,6 +84,13 @@ it.skipIf(!session)("live work role, guest, comments, assignment, files, isolati
     ok(await command("comment_add", { taskId: tid, body: "Guest comment", internal: true }));
     expect((await client.from("task_comments").select("internal").eq("body", "Guest comment")).data).toEqual([{ internal: false }]);
     deny(await command("assignees", { taskId: tid, userIds: [uid] }));
+    // Even an owner cannot assign a guest with valid space access.
+    ok(await admin.from("members").update({ role: "guest" }).eq("org_id", org).eq("user_id", other));
+    ok(await admin.from("space_members").insert({ org_id: org, space_id: space, user_id: other }));
+    ok(await admin.from("members").update({ role: "owner" }).eq("org_id", org).eq("user_id", uid));
+    const guestAssignment = await command("assignees", { taskId: tid, userIds: [other] });
+    expect(guestAssignment.error?.message).toMatch(/guests cannot be assigned|Assignee needs space access/i);
+    ok(await admin.from("members").update({ role: "guest" }).eq("org_id", org).eq("user_id", uid));
     deny(await command("message_to_task", { ...base, messageId: msg.id }));
     ok(await admin.from("members").update({ role: "owner" }).eq("org_id", org).eq("user_id", uid));
     ok(await command("archiveTask" === "archiveTask" ? "task_archive" : "", { taskId: tid }));
@@ -92,6 +104,10 @@ it.skipIf(!session)("live work role, guest, comments, assignment, files, isolati
     }
   } finally {
     if (objects.length) ok(await admin.storage.from("workspace-files").remove(objects));
+    // Delete assignments while their task still exists: the existing DELETE
+    // activity trigger requires a live parent (organization cascade does not).
+    const fixtureTasks = (await admin.from("tasks").select("id").in("org_id", [org, foreign])).data ?? [];
+    if (fixtureTasks.length) ok(await admin.from("task_assignees").delete().in("task_id", fixtureTasks.map(t => t.id)));
     ok(await admin.from("orgs").delete().in("id", [org, foreign]));
     expect((await admin.from("orgs").select("id").in("id", [org, foreign])).data).toEqual([]);
     ok(await admin.from("rate_limits").delete().like("subject", `work-fixture:${org}:%`));

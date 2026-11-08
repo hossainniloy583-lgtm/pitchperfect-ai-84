@@ -68,7 +68,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
   const mention = body.slice(0, caret).match(/(?:^|\s)@([^\s@]*)$/);
   const options = mention ? mentionOptions(mention[1] ?? "", people, members, wholeChannel) : [];
   const rows = [...new Map((messages.data?.pages.flatMap(p => p.messages) ?? []).map(m => [m.id, m])).values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-  const threadSummaries = useQueries({ queries: rows.map(m => ({ queryKey: ["chat-thread", m.id], queryFn: () => getThread({ data: { messageId: m.id } }), enabled: !m.deleted_at, staleTime: 15000 })) });
+  const threadSummaries = useQueries({ queries: rows.map(m => ({ queryKey: ["chat-thread", "summary", m.id], queryFn: () => getThread({ data: { messageId: m.id } }), enabled: !m.deleted_at, staleTime: 15000 })) });
   const pinIds = messages.data?.pages[0]?.pinIds ?? [];
   const saved = messages.data?.pages[0]?.saved ?? [];
   const moderator = ownMember?.role === "admin" || (channel?.kind === "public" && ["owner", "admin"].includes(workspace?.role ?? ""));

@@ -351,6 +351,13 @@
       "when": 1793847126236,
       "tag": "0049_workspace_task_client_visibility_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1794107320590,
+      "tag": "0050_workspace_work_child_guard_nested_branches",
+      "breakpoints": true
     }
   ]
 }

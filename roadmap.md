@@ -1,5 +1,12 @@
 # Roadmap
 
+## Work child-trigger regression and deferred browser checks
+- [ ] Replace heterogeneous child-trigger conditions with nested branches; audit sibling triggers
+- [ ] Add live member assignment/watcher and guest-assignee rejection coverage
+- [ ] Diagnose blank Workspace with console, page errors and network evidence
+- [ ] Run deferred chat/tasks checks at 1280/390; clean fixtures
+- [ ] Run full suite, confirm automatic type/build and update notes
+
 ## Workspace work — Step 2b-ii
 - [ ] Add Calendar month/week/agenda, optimistic due-date moves and no-date tray
 - [ ] Add manager-only status editor and chat message→task dialog/chip/panel
