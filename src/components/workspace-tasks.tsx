@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, CalendarDays, Check, CheckCircle2, ChevronDown, Flag, LayoutList, MoreHorizontal, Plus, Settings2, SquareKanban, UserRound } from "lucide-react";
+import { Archive, ArrowLeft, FileText, CalendarDays, Check, CheckCircle2, ChevronDown, Flag, LayoutList, MoreHorizontal, Plus, Settings2, SquareKanban, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,11 +23,11 @@ type Cursor = { position: number; id: string } | undefined;
 type Props = {
   orgId: string; orgs: Awaited<ReturnType<typeof listWorkspaceOrgs>>;
   workspace: Awaited<ReturnType<typeof getWorkspace>>; spaceId?: string | undefined; mode: "space" | "mine";
-  onOrg: (id: string) => unknown; onSpace: (id: string) => unknown; onMode: (mode: "space" | "mine") => unknown; onChat: () => unknown;
+  onOrg: (id: string) => unknown; onSpace: (id: string) => unknown; onMode: (mode: "space" | "mine") => unknown; onChat: () => unknown; onDocs?: (spaceId: string) => unknown;
 };
 type ListDialog = "create" | "rename" | null;
 
-export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, onSpace, onMode, onChat }: Props) {
+export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, onSpace, onMode, onChat, onDocs }: Props) {
   const client = useQueryClient();
   const space = workspace.spaces.find(item => item.id === spaceId) ?? workspace.spaces[0];
   const activeSpaceId = mode === "space" ? space?.id : undefined;
@@ -159,7 +159,7 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
       <section aria-label="Tasks" className="min-w-0 flex-1 p-3 sm:p-5">
         {mode === "mine" ? <MyWork orgId={orgId} workspace={workspace} onOpen={setSelectedTask} /> : !space ? <div className="py-20 text-center"><h2 className="font-semibold">No spaces available</h2><p className="mt-2 text-sm text-muted-foreground">Ask a workspace manager to assign you a space.</p></div> : <>
           <header className="space-y-4 border-b border-border pb-4">
-            <div className="flex flex-wrap items-center gap-2"><div className="min-w-0 flex-1"><h2 className="truncate text-xl font-semibold">{space.name}</h2><p className="text-sm text-muted-foreground">{total} task{total === 1 ? "" : "s"}{tasksQuery.hasNextPage ? " loaded" : ""}</p></div>{canWrite && <Button disabled={!statuses.length || !selectedListId} onClick={focusNewTask}><Plus />New task</Button>}</div>
+            <div className="flex flex-wrap items-center gap-2"><div className="min-w-0 flex-1"><h2 className="truncate text-xl font-semibold">{space.name}</h2><p className="text-sm text-muted-foreground">{total} task{total === 1 ? "" : "s"}{tasksQuery.hasNextPage ? " loaded" : ""}</p></div>{onDocs && <Button variant="ghost" onClick={() => onDocs(space.id)}><FileText />Docs</Button>}{canWrite && <Button disabled={!statuses.length || !selectedListId} onClick={focusNewTask}><Plus />New task</Button>}</div>
             <div className="flex flex-wrap items-center gap-2">
               <Select value={selectedListId ?? ""} onValueChange={setListId}><SelectTrigger aria-label="Task list" className="w-44"><SelectValue placeholder="Choose a list" /></SelectTrigger><SelectContent className="app-theme">{lists.map(list => <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>)}</SelectContent></Select>
               {canWrite && <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="List actions"><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent className="app-theme"><DropdownMenuItem onSelect={() => { setListName(""); setListDialog("create"); }}><Plus />Create list</DropdownMenuItem><DropdownMenuItem disabled={!selectedListId} onSelect={() => { setListName(lists.find(list => list.id === selectedListId)?.name ?? ""); setListDialog("rename"); }}>Rename list</DropdownMenuItem>{canManage && <DropdownMenuItem disabled={lists.length < 2 || !selectedListId} onSelect={() => { if (selectedListId && window.confirm("Archive this list? Its tasks will no longer appear here.")) void run(() => archiveList({ data: { listId: selectedListId } }), "List archived").then(() => setListId(undefined)); }}><Archive />Archive list</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>}

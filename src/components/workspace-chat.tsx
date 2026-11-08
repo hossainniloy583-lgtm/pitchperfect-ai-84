@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Hash, Lock, Plus, Send, Smile, Pencil, Trash2, MessageSquare, Pin, Bookmark, Search, Users, MoreHorizontal, Paperclip, CheckCircle2, ListTodo } from "lucide-react";
+import { ArrowLeft, Hash, Lock, Plus, Send, Smile, Pencil, Trash2, MessageSquare, Pin, Bookmark, Search, Users, MoreHorizontal, Paperclip, CheckCircle2, ListTodo, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,12 +22,12 @@ type Props = {
   channelId?: string | undefined; messageId?: string | undefined;
   onOrg: (id: string) => unknown; onChannel: (id?: string, message?: string) => unknown;
   onSpace: (id: string) => unknown; onInvite: () => void;
-  onTasks: (id: string) => unknown; onMyWork: () => unknown; onOpenTask: (id: string) => unknown;
+  onTasks: (id: string) => unknown; onDocs: (id: string) => unknown; onMyWork: () => unknown; onOpenTask: (id: string) => unknown;
 };
 const emojis = CHAT_EMOJIS;
 type Cursor = { createdAt: string; id: string } | undefined;
 
-export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, onOrg, onChannel, onSpace, onInvite, onTasks, onMyWork, onOpenTask }: Props) {
+export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, onOrg, onChannel, onSpace, onInvite, onTasks, onDocs, onMyWork, onOpenTask }: Props) {
   const client = useQueryClient();
   const channels = useQuery({ queryKey: ["chat-channels", orgId], queryFn: () => listChannels({ data: { orgId } }) });
   const data = channels.data;
@@ -134,7 +134,7 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
       {data?.channels.filter(c => c.kind === "dm" || c.kind === "group_dm").map(c => <Button key={c.id} variant="ghost" className="justify-start" onClick={() => onChannel(c.id)}><span className={`size-2 shrink-0 rounded-full ${c.members.some(m => m.user_id !== userId && online.has(m.user_id)) ? "bg-success" : "bg-muted"}`} /><span className="truncate">{channelLabel(c, people, userId)}</span>{c.unread_count > 0 && <span className="text-xs text-primary">{c.unread_count}</span>}</Button>)}
       <h2 className="shell-label mt-6 mb-2 text-muted-foreground">Work</h2>
       <Button variant="ghost" className="w-full justify-start" onClick={onMyWork}><CheckCircle2 /><span>My Work</span></Button>
-      {workspace?.spaces.map(s => <div key={s.id} className="flex items-center gap-1"><Button variant="ghost" className="min-w-0 flex-1 justify-start" onClick={() => onSpace(s.id)}><Hash /><span className="truncate">{s.name}</span></Button><Button variant="ghost" size="icon" className="shrink-0" aria-label={`Tasks in ${s.name}`} title={`Tasks in ${s.name}`} onClick={() => onTasks(s.id)}><ListTodo /></Button></div>)}
+      {workspace?.spaces.map(s => <div key={s.id} className="flex items-center gap-1"><Button variant="ghost" className="min-w-0 flex-1 justify-start" onClick={() => onSpace(s.id)}><Hash /><span className="truncate">{s.name}</span></Button><Button variant="ghost" size="icon" className="shrink-0" aria-label={`Tasks in ${s.name}`} title={`Tasks in ${s.name}`} onClick={() => onTasks(s.id)}><ListTodo /></Button><Button variant="ghost" size="icon" className="shrink-0" aria-label={`Docs in ${s.name}`} title={`Docs in ${s.name}`} onClick={() => onDocs(s.id)}><FileText /></Button></div>)}
     </aside>
     <section aria-label="Channel conversation" className={`${channelId ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-3 sm:px-4"><Button variant="ghost" size="icon" aria-label="Back to channels" className="shrink-0 md:hidden" onClick={() => onChannel(undefined)}><ArrowLeft /></Button>{channel?.kind === "dm" || channel?.kind === "group_dm" ? <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /> : channel?.kind === "private" ? <Lock className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <Hash className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />}<div className="min-w-0"><h2 className="truncate font-semibold">{label}</h2>{channel?.topic && <p className="truncate text-xs text-muted-foreground">{channel.topic}</p>}</div><div className="ml-auto flex shrink-0 items-center gap-0.5"><Button variant="ghost" size="icon" aria-label="Search messages" title="Search messages" onClick={() => setPanel("search")}><Search /></Button><Button variant="ghost" size="icon" aria-label="Pinned messages" title="Pinned messages" onClick={() => setPanel("pinned")}><Pin /></Button><Button variant="ghost" size="icon" aria-label="Saved messages" title="Saved messages" onClick={() => setPanel("saved")}><Bookmark /></Button><Button variant="ghost" size="sm" aria-label="Channel members" title="Channel members" onClick={() => setPanel("members")}><Users /><span>{members.length}</span></Button><Button variant="ghost" size="icon" aria-label="Channel menu" title="Channel menu" onClick={() => setPanel("settings")}><MoreHorizontal /></Button></div></header>

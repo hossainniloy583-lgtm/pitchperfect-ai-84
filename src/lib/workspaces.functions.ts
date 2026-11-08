@@ -63,7 +63,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
       selected
         ? db
             .from("space_docs")
-            .select("*")
+            .select("id,title,parent_id,client_visible,archived_at,updated_at")
             .eq("org_id", data.orgId)
             .eq("space_id", selected)
             .order("created_at", { ascending: false })
@@ -173,46 +173,6 @@ export const saveSpaceTask = createServerFn({ method: "POST" })
           .single()
       : await context.supabase
           .from("space_tasks")
-          .insert({
-            ...row,
-            org_id: data.orgId,
-            space_id: data.spaceId,
-            created_by: context.userId,
-          })
-          .select("id")
-          .single();
-    check(result.error);
-    return { ok: true };
-  });
-
-export const saveSpaceDoc = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: { orgId: string; spaceId: string; id?: string; title: string; body: string }) =>
-      z
-        .object({
-          orgId: z.string().uuid(),
-          spaceId: z.string().uuid(),
-          id: z.string().uuid().optional(),
-          title: z.string().trim().min(1).max(200),
-          body: z.string().max(50000),
-        })
-        .parse(input),
-  )
-  .handler(async ({ data, context }) => {
-    await limit(context.userId);
-    const row = { title: data.title, body: data.body };
-    const result = data.id
-      ? await context.supabase
-          .from("space_docs")
-          .update(row)
-          .eq("org_id", data.orgId)
-          .eq("space_id", data.spaceId)
-          .eq("id", data.id)
-          .select("id")
-          .single()
-      : await context.supabase
-          .from("space_docs")
           .insert({
             ...row,
             org_id: data.orgId,

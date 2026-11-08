@@ -8,9 +8,9 @@ import { AppShell } from "@/components/app-shell";
 import { WorkspaceChat } from "@/components/workspace-chat";
 import { WorkspaceTasks } from "@/components/workspace-tasks";
 import { WorkspaceTaskPanel } from "@/components/workspace-task-panel";
+import { WorkspaceDocs } from "@/components/workspace-docs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,7 +28,6 @@ import {
   getWorkspace,
   createOrganization,
   createSpace,
-  saveSpaceDoc,
   createWorkspaceInvite,
   revokeWorkspaceInvite,
 } from "@/lib/workspaces.functions";
@@ -44,7 +43,8 @@ export const Route = createFileRoute("/_authenticated/workspace")({
     channel: z.string().uuid().optional().catch(undefined),
     message: z.string().uuid().optional().catch(undefined),
     task: z.string().uuid().optional().catch(undefined),
-    tab: z.enum(["chat", "space", "tasks", "my-work"]).optional().catch(undefined),
+    doc: z.string().uuid().optional().catch(undefined),
+    tab: z.enum(["chat", "space", "tasks", "my-work", "docs"]).optional().catch(undefined),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(orgOptions),
   head: () => ({
@@ -79,14 +79,11 @@ function WorkspacePage() {
     },
     enabled: Boolean(orgId),
   });
-  const [modal, setModal] = useState<"org" | "space" | "doc" | "invite" | null>(null);
+  const [modal, setModal] = useState<"org" | "space" | "invite" | null>(null);
   const [name, setName] = useState("");
-  const [body, setBody] = useState("");
-  const [docId, setDocId] = useState<string>();
   const [kind, setKind] = useState<"team" | "client" | "shared">("client");
   const [busy, setBusy] = useState(false);
   const selected = data?.selected;
-  const write = data && data.role !== "guest";
   const manage = data?.role === "owner" || data?.role === "admin";
   async function action(fn: () => Promise<unknown>, after?: () => void) {
     setBusy(true);
@@ -102,8 +99,6 @@ function WorkspacePage() {
   }
   function open(value: typeof modal) {
     setName("");
-    setBody("");
-    setDocId(undefined);
     setModal(value);
   }
   return (
@@ -131,12 +126,21 @@ function WorkspacePage() {
           <p className="mb-6 text-sm text-muted-foreground">No organizations yet.</p>
           <Button onClick={() => open("org")}>Create organization</Button>
         </div>
+      ) : search.tab === "docs" && orgId ? (
+        data ? <WorkspaceDocs orgId={orgId} orgs={orgs} workspace={data} spaceId={selected} docId={search.doc}
+          onOrg={org => navigate({ search: { org, tab: "docs" } })}
+          onSpace={space => navigate({ search: { org: orgId, space, tab: "docs" } })}
+          onDoc={doc => navigate({ search: { org: orgId, ...(selected ? { space: selected } : {}), tab: "docs", ...(doc ? { doc } : {}) } })}
+          onChat={() => navigate({ search: { org: orgId } })}
+          onTasks={space => navigate({ search: { org: orgId, space, tab: "tasks" } })}
+          onOpenTask={task => navigate({ search: { ...search, task } })} /> : <p className="py-16 text-center text-sm text-muted-foreground">Loading workspace…</p>
       ) : (search.tab === "tasks" || search.tab === "my-work") && orgId ? (
         data ? <WorkspaceTasks orgId={orgId} orgs={orgs} workspace={data} spaceId={selected} mode={search.tab === "my-work" ? "mine" : "space"}
           onOrg={org => navigate({ search: { org, tab: search.tab === "my-work" ? "my-work" : "tasks" } })}
           onSpace={space => navigate({ search: { org: orgId, space, tab: "tasks" } })}
           onMode={mode => navigate({ search: { org: orgId, ...(mode === "space" && selected ? { space: selected } : {}), tab: mode === "mine" ? "my-work" : "tasks" } })}
-          onChat={() => navigate({ search: { org: orgId } })} /> : <p className="py-16 text-center text-sm text-muted-foreground">Loading workspace…</p>
+          onChat={() => navigate({ search: { org: orgId } })}
+          onDocs={space => navigate({ search: { org: orgId, space, tab: "docs" } })} /> : <p className="py-16 text-center text-sm text-muted-foreground">Loading workspace…</p>
       ) : search.tab !== "space" && orgId ? (
         <WorkspaceChat orgId={orgId} orgs={orgs} workspace={data} channelId={search.channel} messageId={search.message}
           onOrg={org => navigate({ search: { org } })}
@@ -144,6 +148,7 @@ function WorkspacePage() {
           onSpace={space => navigate({ search: { org: orgId, space, tab: "space" } })}
           onTasks={space => navigate({ search: { org: orgId, space, tab: "tasks" } })}
           onMyWork={() => navigate({ search: { org: orgId, tab: "my-work" } })}
+          onDocs={space => navigate({ search: { org: orgId, space, tab: "docs" } })}
           onOpenTask={task => navigate({ search: { ...search, task } })}
           onInvite={() => open("invite")} />
       ) : (
@@ -218,35 +223,14 @@ function WorkspacePage() {
                   onChat={() => navigate({ search: { org: orgId } })} />}
               </TabsContent>
               <TabsContent value="docs" className="pt-6">
-                {write && selected && (
-                  <Button className="mb-5" onClick={() => open("doc")}>
-                    <Plus className="size-4" />
-                    New document
+                <div className="py-12 text-center">
+                  <FileText className="mx-auto mb-3 size-7 text-primary" />
+                  <p className="text-sm text-muted-foreground">
+                    {data.docs.filter((d) => !d.archived_at).length} page{data.docs.filter((d) => !d.archived_at).length === 1 ? "" : "s"} in this space.
+                  </p>
+                  <Button className="mt-4" onClick={() => navigate({ search: { org: orgId, ...(selected ? { space: selected } : {}), tab: "docs" } })}>
+                    Open Docs
                   </Button>
-                )}
-                {!data.docs.length && <Empty title="No documents" />}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {data.docs.map((d) => (
-                    <article key={d.id} className="rounded-2xl border border-border bg-card p-5">
-                      <FileText className="mb-4 size-6 text-primary" />
-                      <h3 className="break-words font-semibold">{d.title}</h3>
-                      <p className="my-3 line-clamp-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                        {d.body}
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setName(d.title);
-                          setBody(d.body);
-                          setDocId(d.id);
-                          setModal("doc");
-                        }}
-                      >
-                        {write ? "Open & edit" : "Open document"}
-                      </Button>
-                    </article>
-                  ))}
                 </div>
               </TabsContent>
               <TabsContent value="members" className="pt-6">
@@ -321,14 +305,10 @@ function WorkspacePage() {
             <DialogTitle>
               {modal === "org"
                 ? "Create organization"
-                : modal === "space"
-                  ? "Create space"
-                  : "Document"}
+                : "Create space"}
             </DialogTitle>
           </DialogHeader>
-          {modal === "doc" && !write ? (
-            <div className="whitespace-pre-wrap break-words text-sm">{body}</div>
-          ) : (
+          {
             <form
               className="space-y-4"
               onSubmit={(e) => {
@@ -341,28 +321,18 @@ function WorkspacePage() {
                       await navigate({ search: { org: r.id } });
                     } else if (modal === "space" && orgId)
                       await createSpace({ data: { orgId, name, kind } });
-                    else if (modal === "doc" && orgId && selected)
-                      await saveSpaceDoc({
-                        data: {
-                          orgId,
-                          spaceId: selected,
-                          ...(docId ? { id: docId } : {}),
-                          title: name,
-                          body,
-                        },
-                      });
                   },
                   () => setModal(null),
                 );
               }}
             >
-              <Label htmlFor="workspace-item-name">{modal === "doc" ? "Title" : "Name"}</Label>
+              <Label htmlFor="workspace-item-name">Name</Label>
               <Input
                 id="workspace-item-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                maxLength={modal === "doc" ? 200 : 120}
+                maxLength={120}
               />
               {modal === "space" && (
                 <>
@@ -379,27 +349,13 @@ function WorkspacePage() {
                   </Select>
                 </>
               )}
-              {modal === "doc" && (
-                <>
-                  <Label htmlFor="doc-body">Content</Label>
-                  <Textarea
-                    id="doc-body"
-                    className="min-h-60"
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    maxLength={50000}
-                  />
-                </>
-              )}
               <Button disabled={busy || !name.trim()}>
                 {modal === "org"
                   ? "Create organization"
-                  : modal === "space"
-                    ? "Create space"
-                    : "Save document"}
+                  : "Create space"}
               </Button>
             </form>
-          )}
+          }
         </DialogContent>
       </Dialog>
       {data && orgId && (

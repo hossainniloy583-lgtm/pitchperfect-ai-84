@@ -1680,6 +1680,247 @@ export type Database = {
         }
         Relationships: []
       }
+      doc_activity: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          doc_id: string
+          id: string
+          kind: string
+          org_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          doc_id: string
+          id?: string
+          kind: string
+          org_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          doc_id?: string
+          id?: string
+          kind?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_activity_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "space_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_activity_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      doc_links: {
+        Row: {
+          created_at: string
+          doc_id: string
+          id: string
+          org_id: string
+          target_doc_id: string | null
+          task_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          doc_id: string
+          id?: string
+          org_id: string
+          target_doc_id?: string | null
+          task_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          doc_id?: string
+          id?: string
+          org_id?: string
+          target_doc_id?: string | null
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_links_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "space_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_links_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_links_target_doc_id_fkey"
+            columns: ["target_doc_id"]
+            isOneToOne: false
+            referencedRelation: "space_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_links_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      doc_templates: {
+        Row: {
+          archived_at: string | null
+          body_json: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          org_id: string | null
+        }
+        Insert: {
+          archived_at?: string | null
+          body_json: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          org_id?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          body_json?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          org_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_templates_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      doc_uploads: {
+        Row: {
+          attached_at: string | null
+          doc_id: string
+          expires_at: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+          user_id: string
+        }
+        Insert: {
+          attached_at?: string | null
+          doc_id: string
+          expires_at?: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          size: number
+          user_id: string
+        }
+        Update: {
+          attached_at?: string | null
+          doc_id?: string
+          expires_at?: string
+          mime?: string
+          name?: string
+          org_id?: string
+          path?: string
+          size?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_uploads_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "space_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_uploads_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      doc_versions: {
+        Row: {
+          author_id: string
+          body_json: Json
+          client_visible: boolean
+          created_at: string
+          doc_id: string
+          id: string
+          image_paths: string[]
+          org_id: string
+          title: string
+          version: number
+        }
+        Insert: {
+          author_id: string
+          body_json: Json
+          client_visible?: boolean
+          created_at?: string
+          doc_id: string
+          id?: string
+          image_paths?: string[]
+          org_id: string
+          title: string
+          version: number
+        }
+        Update: {
+          author_id?: string
+          body_json?: Json
+          client_visible?: boolean
+          created_at?: string
+          doc_id?: string
+          id?: string
+          image_paths?: string[]
+          org_id?: string
+          title?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_versions_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "space_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_versions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entitlement_overrides: {
         Row: {
           created_at: string
@@ -3105,31 +3346,61 @@ export type Database = {
       }
       space_docs: {
         Row: {
+          archived_at: string | null
           body: string
+          body_json: Json
+          body_text: string
+          client_visible: boolean
           created_at: string
           created_by: string
+          icon: string | null
           id: string
+          image_paths: string[]
           org_id: string
+          parent_id: string | null
+          position: number
           space_id: string
           title: string
+          updated_at: string
+          updated_by: string | null
         }
         Insert: {
+          archived_at?: string | null
           body?: string
+          body_json?: Json
+          body_text?: string
+          client_visible?: boolean
           created_at?: string
           created_by?: string
+          icon?: string | null
           id?: string
+          image_paths?: string[]
           org_id: string
+          parent_id?: string | null
+          position?: number
           space_id: string
           title: string
+          updated_at?: string
+          updated_by?: string | null
         }
         Update: {
+          archived_at?: string | null
           body?: string
+          body_json?: Json
+          body_text?: string
+          client_visible?: boolean
           created_at?: string
           created_by?: string
+          icon?: string | null
           id?: string
+          image_paths?: string[]
           org_id?: string
+          parent_id?: string | null
+          position?: number
           space_id?: string
           title?: string
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -3138,6 +3409,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "spaces"
             referencedColumns: ["org_id", "id"]
+          },
+          {
+            foreignKeyName: "space_docs_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "space_docs"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -4227,6 +4505,26 @@ export type Database = {
       create_workspace_space: {
         Args: { _kind: string; _name: string; _org: string }
         Returns: string
+      }
+      doc_access: { Args: { _doc: string }; Returns: boolean }
+      doc_after_write: {
+        Args: { _actor: string; _doc: string; _force: boolean; _kind: string }
+        Returns: number
+      }
+      doc_backfill_legacy: { Args: never; Returns: number }
+      doc_body_text: { Args: { _body: Json }; Returns: string }
+      doc_chain_visible: { Args: { _doc: string }; Returns: boolean }
+      doc_check_node: {
+        Args: { _depth: number; _n: Json; _org: string; _space: string }
+        Returns: number
+      }
+      doc_command: { Args: { _action: string; _data: Json }; Returns: Json }
+      doc_node_ids: { Args: { _body: Json; _type: string }; Returns: string[] }
+      doc_storage_read: { Args: { _path: string }; Returns: boolean }
+      doc_storage_upload: { Args: { _path: string }; Returns: boolean }
+      doc_validate_body: {
+        Args: { _body: Json; _org: string; _space: string }
+        Returns: undefined
       }
       finish_routine_failure: { Args: { _routine: string }; Returns: undefined }
       has_role: {

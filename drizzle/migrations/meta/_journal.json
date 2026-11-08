@@ -358,6 +358,13 @@
       "when": 1794107320590,
       "tag": "0050_workspace_work_child_guard_nested_branches",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1794111429739,
+      "tag": "0051_workspace_space_docs",
+      "breakpoints": true
     }
   ]
 }
