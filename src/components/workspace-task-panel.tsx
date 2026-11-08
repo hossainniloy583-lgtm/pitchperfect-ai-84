@@ -185,7 +185,7 @@ export function WorkspaceTaskPanel({ taskId, orgId, role, onClose, onOpenTask }:
           <form className="mt-4 space-y-2" onSubmit={event => { event.preventDefault(); const body = comment.trim(); if (!body || !task) return; void run(() => addComment({ data: { taskId: task.id, body, mentions: mentionIds(body, people), internal: role === "guest" ? false : internal } }), "Comment added"); setComment(""); }}><Textarea aria-label="New comment" placeholder="Write a comment. Use @Name to mention someone." value={comment} maxLength={8000} onChange={event => setComment(event.target.value)} />{role !== "guest" && <label className="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={internal} onCheckedChange={checked => setInternal(checked === true)} />Internal comment</label>}<Button size="sm" disabled={!comment.trim()}>Add comment</Button></form>
         </section>
 
-        <section><h3 className="mb-3 text-sm font-semibold">Activity</h3><ol className="space-y-3">{(activityQuery.data ?? []).map(item => <li key={item.id} className="border-l-2 border-border pl-3"><p className="text-sm capitalize">{item.kind.replaceAll("_", " ")}{item.kind === "client_visible" ? `: ${String(item.from)} → ${String(item.to)}` : ""}</p><time className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</time></li>)}</ol></section>
+        <section><h3 className="mb-3 text-sm font-semibold">Activity</h3><ol className="space-y-3">{(activityQuery.data ?? []).map(item => <li key={item.id} className="border-l-2 border-border pl-3"><p className="text-sm">{activityText(item, statuses)}</p><time className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</time></li>)}</ol></section>
         {canWrite && <Button variant="outline" className="text-destructive" onClick={() => { if (window.confirm("Archive this task?")) void run(() => archiveTask({ data: { taskId: task.id } }), "Task archived").then(onClose); }}>Archive task</Button>}
       </div>}
     </SheetContent>
@@ -194,4 +194,17 @@ export function WorkspaceTaskPanel({ taskId, orgId, role, onClose, onOpenTask }:
 
 function PeoplePicker({ label, people, selected, onToggle }: { label: string; people: WorkPerson[]; selected: string[]; onToggle: (id: string, checked: boolean) => void }) {
   return <section><h3 className="mb-2 text-sm font-semibold">{label}</h3><details className="rounded-md border border-border p-3"><summary className="cursor-pointer text-sm text-muted-foreground">{selected.length ? `${selected.length} selected` : `Choose ${label.toLowerCase()}`}</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{people.map(person => <label key={person.id} className="flex min-w-0 items-center gap-2 text-sm"><Checkbox checked={selected.includes(person.id)} onCheckedChange={checked => onToggle(person.id, checked === true)} /><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-medium">{person.name.slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1 truncate">{person.name}</span>{selected.includes(person.id) && <Check className="size-3 text-primary" />}</label>)}</div></details></section>;
+}
+
+function activityText(item: { kind: string; from: unknown; to: unknown }, statuses: UiStatus[]) {
+  const status = (value: unknown) => statuses.find(s => s.id === value)?.name ?? "another status";
+  const value = (v: unknown) => (v === null || v === undefined || v === "" ? "none" : String(v));
+  switch (item.kind) {
+    case "status_id": return `Status changed from ${status(item.from)} to ${status(item.to)}`;
+    case "due_date": return `Due date changed from ${value(item.from)} to ${value(item.to)}`;
+    case "priority": return `Priority changed from ${value(item.from)} to ${value(item.to)}`;
+    case "assignee": return "Assignees updated";
+    case "client_visible": return item.to === true ? "Made visible to client guests" : "Hidden from client guests";
+    default: { const label = item.kind.replaceAll("_", " "); return label.charAt(0).toUpperCase() + label.slice(1); }
+  }
 }

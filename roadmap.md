@@ -1,18 +1,25 @@
 # Roadmap
 
+## Task read fix, remaining browser checks and fixtures
+- [x] Replace ambiguous subtask self-embed with RLS-scoped parent_id count; live test for 2 subtasks
+- [x] Browser checks 1280/390: task create, Board move (menu + drag), panel checklist/comment/assignee, Calendar date, My Work, DM, archive banner
+- [x] Fix exposed bugs: readable task history, single page landmark, mobile agenda shows only days with tasks, DM header icon
+- [x] Remove browser-work-regression fixture org (0 fixture orgs remain)
+- [x] Full suite 460 passed / 5 skipped; type check clean; preview build OK
+
 ## Work child-trigger regression and deferred browser checks
 - [ ] Replace heterogeneous child-trigger conditions with nested branches; audit sibling triggers
 - [ ] Add live member assignment/watcher and guest-assignee rejection coverage
-- [ ] Diagnose blank Workspace with console, page errors and network evidence
-- [ ] Run deferred chat/tasks checks at 1280/390; clean fixtures
-- [ ] Run full suite, confirm automatic type/build and update notes
+- [x] Diagnose blank Workspace with console, page errors and network evidence
+- [x] Run deferred chat/tasks checks at 1280/390; clean fixtures
+- [x] Run full suite, confirm automatic type/build and update notes
 
 ## Workspace work — Step 2b-ii
 - [ ] Add Calendar month/week/agenda, optimistic due-date moves and no-date tray
 - [ ] Add manager-only status editor and chat message→task dialog/chip/panel
 - [ ] Replace legacy Space task UI; verify space_tasks counts without re-migrating
 - [ ] Add calendar/status helper tests; run full suite and clean type/build
-- [ ] Run signed-in chat/task browser flows at 1280/390, clean fixtures and update notes
+- [x] Run signed-in chat/task browser flows at 1280/390, clean fixtures and update notes
 
 ## Workspace work — Step 2b-i
 - [ ] Fix preview type errors and reuse chat display names in scoped people reads

@@ -113,3 +113,43 @@ it.skipIf(!session)("live work role, guest, comments, assignment, files, isolati
     ok(await admin.from("rate_limits").delete().like("subject", `work-fixture:${org}:%`));
   }
 }, 120000);
+it.skipIf(!session)("live getTasks counts subtasks without a tasks self-embed", async () => {
+  if (!session) throw new Error("Session required");
+  const { loadTaskPage } = await import("../work-reads");
+  const s = JSON.parse(session) as { access_token: string; user: { id: string } };
+  const url = process.env["SUPABASE_URL"], key = process.env["SUPABASE_PUBLISHABLE_KEY"], adminKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !key || !adminKey) throw new Error("Configuration missing");
+  const client = createClient<Database>(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${s.access_token}` } } });
+  const admin = createClient<Database>(url, adminKey, { auth: { persistSession: false } });
+  const uid = s.user.id, org = crypto.randomUUID(), space = crypto.randomUUID();
+  const ok = (r: { error: unknown }) => expect(r.error).toBeNull();
+  const command = (action: string, data: Json) => client.rpc("work_command", { _action: action, _data: data });
+  try {
+    ok(await admin.from("orgs").insert({ id: org, name: "work-subtask-fixture", created_by: uid }));
+    ok(await admin.from("members").insert({ org_id: org, user_id: uid, email: "work@example.invalid", role: "member" }));
+    ok(await admin.from("spaces").insert({ id: space, org_id: org, name: "Subtasks", kind: "team" }));
+    ok(await admin.from("space_members").insert({ org_id: org, space_id: space, user_id: uid }));
+    const list = (await admin.from("task_lists").select("id").eq("space_id", space).single()).data;
+    const todo = (await admin.from("task_statuses").select("id").eq("space_id", space).eq("category", "todo").single()).data;
+    if (!list || !todo) throw new Error("Defaults missing");
+    const base = { orgId: org, spaceId: space, listId: list.id, statusId: todo.id };
+    const parent = await command("task_create", { ...base, title: "Parent" }); ok(parent);
+    const lone = await command("task_create", { ...base, title: "Lone" }); ok(lone);
+    const pid = (parent.data as { id: string }).id, lid = (lone.data as { id: string }).id;
+    ok(await command("task_create", { ...base, title: "Child one", parentId: pid }));
+    ok(await command("task_create", { ...base, title: "Child two", parentId: pid }));
+    const top = await loadTaskPage(client, { orgId: org, spaceId: space, listId: list.id, parentId: null, limit: 100 });
+    expect(top.rows.map(r => [r.id, r.subtask_count]).sort()).toEqual([[lid, 0], [pid, 2]].sort());
+    const children = await loadTaskPage(client, { orgId: org, spaceId: space, parentId: pid, limit: 100 });
+    expect(children.rows.map(r => r.title).sort()).toEqual(["Child one", "Child two"]);
+    // Archived subtasks no longer count.
+    ok(await command("task_archive", { taskId: children.rows[0]!.id }));
+    const after = await loadTaskPage(client, { orgId: org, spaceId: space, listId: list.id, parentId: null, limit: 100 });
+    expect(after.rows.find(r => r.id === pid)?.subtask_count).toBe(1);
+  } finally {
+    const fixtureTasks = (await admin.from("tasks").select("id").eq("org_id", org)).data ?? [];
+    if (fixtureTasks.length) ok(await admin.from("task_assignees").delete().in("task_id", fixtureTasks.map(t => t.id)));
+    ok(await admin.from("orgs").delete().eq("id", org));
+    expect((await admin.from("orgs").select("id").eq("id", org)).data).toEqual([]);
+  }
+}, 120000);

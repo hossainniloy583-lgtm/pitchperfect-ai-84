@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Tables } from "@/integrations/supabase/types";
-import { escapeLike } from "./work-ui";
+import { loadTaskPage, type TaskRow } from "./work-reads";
 import { cleanWorkText, groupMyWork, validateTaskFile, WORK_LIMITS } from "./work";
 
 const uuid = z.string().uuid();
@@ -113,32 +112,9 @@ const filter = scope.extend({
 });
 export const getTasks = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof filter>) => filter.parse(input))
-  .handler(async ({ data, context }) => {
-    // RLS-scoped caller client; the inner assignee embed only narrows rows, the plain embed returns every assignee.
-    const select = `*,task_assignees(user_id),subtasks:tasks!tasks_parent_id_fkey(count),task_checklist_items(done)${data.assigneeId ? ",assignee_filter:task_assignees!inner(user_id)" : ""}`;
-    let query = context.supabase.from("tasks").select(select).eq("org_id", data.orgId).eq("space_id", data.spaceId).is("archived_at", null).order("position").order("id").limit(data.limit);
-    if (data.listId) query = query.eq("list_id", data.listId);
-    if (data.statusId) query = query.eq("status_id", data.statusId);
-    if (data.parentId) query = query.eq("parent_id", data.parentId); else if (data.parentId === null) query = query.is("parent_id", null);
-    if (data.assigneeId) query = query.eq("assignee_filter.user_id", data.assigneeId);
-    if (data.priority) query = query.eq("priority", data.priority);
-    if (data.dueFrom) query = query.gte("due_date", data.dueFrom);
-    if (data.dueTo) query = query.lte("due_date", data.dueTo);
-    const term = data.search?.trim();
-    if (term) query = query.ilike("title", `%${escapeLike(term)}%`);
-    if (data.cursor) query = query.or(`position.gt.${data.cursor.position},and(position.eq.${data.cursor.position},id.gt.${data.cursor.id})`);
-    type Raw = Record<string, unknown> & { id: string; position: number; task_assignees: { user_id: string }[]; subtasks: { count: number }[]; task_checklist_items: { done: boolean }[] };
-    const raw = (checked(await query) ?? []) as unknown as Raw[];
-    const rows = raw.map(({ subtasks, task_checklist_items, assignee_filter: _f, ...row }) => ({
-      ...(row as Omit<Raw, "subtasks" | "task_checklist_items">),
-      subtask_count: subtasks?.[0]?.count ?? 0,
-      checklist_done: task_checklist_items.filter(i => i.done).length,
-      checklist_total: task_checklist_items.length,
-    })) as unknown as TaskRow[];
-    const last = rows.at(-1);
-    return { rows, nextCursor: rows.length === data.limit && last ? { position: Number(last.position), id: last.id } : null };
-  });
-export type TaskRow = Tables<"tasks"> & { task_assignees: { user_id: string }[]; subtask_count: number; checklist_done: number; checklist_total: number };
+  // Caller RLS client only; see loadTaskPage for the subtask-count query.
+  .handler(async ({ data, context }) => loadTaskPage(context.supabase, data));
+export type { TaskRow };
 export const listSpacePeople = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof scope>) => scope.parse(input))
   .handler(async ({ data, context }) => {

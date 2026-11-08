@@ -23,6 +23,8 @@ export function WorkspaceCalendar({ rows, statuses, canWrite, onOpen, onMoveDate
   const [anchor, setAnchor] = useState(today);
   const days = useMemo(() => calendarViewDates(anchor, mode), [anchor, mode]);
   const { byDate, noDate } = useMemo(() => bucketCalendarTasks(rows, days), [rows, days]);
+  // Mobile agenda lists only days with tasks, plus today, instead of every empty grid cell.
+  const agendaDays = useMemo(() => days.filter(day => day === today || (byDate[day]?.length ?? 0) > 0), [days, byDate, today]);
   const title = new Intl.DateTimeFormat(undefined, mode === "month" ? { month: "long", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(dateValue(anchor));
 
   function taskCard(task: TaskRow) {
@@ -44,11 +46,11 @@ export function WorkspaceCalendar({ rows, statuses, canWrite, onOpen, onMoveDate
     <div className="min-w-0 overflow-hidden rounded-lg border border-border">
       <header className="flex flex-wrap items-center gap-2 border-b border-border p-3">
         <div className="flex items-center gap-1"><Button variant="outline" size="icon" aria-label={`Previous ${mode}`} onClick={() => setAnchor(current => shiftCalendarAnchor(current, mode, -1))}><ChevronLeft /></Button><Button variant="outline" size="sm" onClick={() => setAnchor(today)}>Today</Button><Button variant="outline" size="icon" aria-label={`Next ${mode}`} onClick={() => setAnchor(current => shiftCalendarAnchor(current, mode, 1))}><ChevronRight /></Button></div>
-        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h3>
+        <h3 className="order-first min-w-0 basis-full truncate text-sm font-semibold sm:order-none sm:basis-auto sm:flex-1">{title}</h3>
         <Tabs value={mode} onValueChange={value => setMode(value as CalendarMode)}><TabsList><TabsTrigger value="month">Month</TabsTrigger><TabsTrigger value="week">Week</TabsTrigger></TabsList></Tabs>
       </header>
       <div className="hidden md:block"><div className="grid grid-cols-7">{days.map(day => dayCell(day))}</div></div>
-      <div className="px-4 md:hidden"><div className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><CalendarDays className="size-4" />Agenda</div>{days.map(day => dayCell(day, true))}</div>
+      <div className="px-4 md:hidden"><div className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><CalendarDays className="size-4" />Agenda</div>{agendaDays.map(day => dayCell(day, true))}{!agendaDays.length && <p className="pb-4 text-sm text-muted-foreground">No tasks due in this {mode}.</p>}</div>
     </div>
     <aside aria-label="Tasks without a due date" className="rounded-lg border border-border p-3 xl:mt-0"><div className="mb-3 flex items-center gap-2"><Inbox className="size-4 text-muted-foreground" /><h3 className="text-sm font-semibold">No date</h3><span className="text-xs text-muted-foreground">{noDate.length}</span></div><div className="space-y-2">{noDate.map(taskCard)}{!noDate.length && <p className="text-xs text-muted-foreground">Every task has a due date.</p>}</div></aside>
   </div>;

@@ -156,7 +156,7 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
         <h2 className="shell-label mb-2 mt-6 text-muted-foreground">Space tasks</h2>
         <div className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-1 lg:overflow-visible">{workspace.spaces.map(item => <Button key={item.id} variant={mode === "space" && item.id === space?.id ? "secondary" : "ghost"} className="shrink-0 justify-start lg:w-full" onClick={() => onSpace(item.id)}><LayoutList /><span className="truncate">{item.name}</span></Button>)}</div>
       </aside>
-      <main className="min-w-0 flex-1 p-3 sm:p-5">
+      <section aria-label="Tasks" className="min-w-0 flex-1 p-3 sm:p-5">
         {mode === "mine" ? <MyWork orgId={orgId} workspace={workspace} onOpen={setSelectedTask} /> : !space ? <div className="py-20 text-center"><h2 className="font-semibold">No spaces available</h2><p className="mt-2 text-sm text-muted-foreground">Ask a workspace manager to assign you a space.</p></div> : <>
           <header className="space-y-4 border-b border-border pb-4">
             <div className="flex flex-wrap items-center gap-2"><div className="min-w-0 flex-1"><h2 className="truncate text-xl font-semibold">{space.name}</h2><p className="text-sm text-muted-foreground">{total} task{total === 1 ? "" : "s"}{tasksQuery.hasNextPage ? " loaded" : ""}</p></div>{canWrite && <Button disabled={!statuses.length || !selectedListId} onClick={focusNewTask}><Plus />New task</Button>}</div>
@@ -181,7 +181,7 @@ export function WorkspaceTasks({ orgId, orgs, workspace, spaceId, mode, onOrg, o
           {!tasksQuery.isPending && !tasksQuery.error && !total && <div className="py-16 text-center"><CheckCircle2 className="mx-auto mb-3 size-8 text-muted-foreground" /><h3 className="font-semibold">A clear place for your next step</h3><p className="mt-1 text-sm text-muted-foreground">Create your first task to get this space moving.</p></div>}
           {tasksQuery.hasNextPage && <div className="py-4 text-center"><Button variant="outline" disabled={tasksQuery.isFetchingNextPage} onClick={() => tasksQuery.fetchNextPage()}>{tasksQuery.isFetchingNextPage ? "Loading…" : "Load more tasks"}</Button></div>}
         </>}
-      </main>
+      </section>
     </div>
     <WorkspaceTaskPanel taskId={selectedTask} orgId={orgId} role={workspace.role} onClose={() => setSelectedTask(undefined)} onOpenTask={setSelectedTask} />
     {space && <WorkspaceStatusEditor open={statusEditor} onOpenChange={setStatusEditor} orgId={orgId} spaceId={space.id} statuses={statuses} onSaved={async () => { await Promise.all([client.invalidateQueries({ queryKey: ["work-statuses", orgId, space.id] }), client.invalidateQueries({ queryKey: ["work-tasks"] })]); }} />}
