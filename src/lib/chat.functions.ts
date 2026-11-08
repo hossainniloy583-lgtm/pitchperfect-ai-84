@@ -190,17 +190,19 @@ export const attachFile = createServerFn({ method: "POST" }).middleware([require
 export const listChannels = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: { orgId: string }) => z.object({ orgId: uuid }).parse(input))
   .handler(async ({ data, context }) => {
-    const [channels, members, spaces] = await Promise.all([
+    const { loadPeople } = await import("./people.server");
+    const [channels, people, spaces] = await Promise.all([
       context.supabase.rpc("chat_list_channels", { _org: data.orgId }),
-      context.supabase.from("members").select("user_id,email,role").eq("org_id", data.orgId),
+      loadPeople(context.supabase, data.orgId, context.userId),
       context.supabase.from("space_members").select("user_id,space_id").eq("org_id", data.orgId),
     ]);
     const rows = z.array(channelViewSchema).parse(checked(channels) ?? []);
-    const memberRows = checked(members) ?? []; const spaceRows = checked(spaces) ?? [];
-    const ids = [...new Set([...memberRows.map(m => m.user_id), ...spaceRows.map(m => m.user_id), ...rows.flatMap(c => c.members.map(m => m.user_id))])];
+    const spaceRows = checked(spaces) ?? [];
+    const ids = [...new Set([...people.map(m => m.id), ...spaceRows.map(m => m.user_id), ...rows.flatMap(c => c.members.map(m => m.user_id))])];
+    // Labels come from the shared people read: display name first; emails only ever reach non-guests.
     return { userId: context.userId, channels: rows, people: ids.map(user_id => {
-      const person = memberRows.find(m => m.user_id === user_id);
-      return { user_id, label: person?.email ?? `Member ${user_id.slice(0, 6)}`, role: person?.role ?? "member", spaceIds: spaceRows.filter(m => m.user_id === user_id).map(m => m.space_id) };
+      const person = people.find(m => m.id === user_id);
+      return { user_id, label: person?.name ?? `Member ${user_id.slice(0, 6)}`, role: person?.role ?? "member", spaceIds: spaceRows.filter(m => m.user_id === user_id).map(m => m.space_id) };
     }) };
   });
 

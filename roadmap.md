@@ -1,5 +1,12 @@
 # Roadmap
 
+## Phase 3b — Inbox, global search, profiles
+- [x] Migration 0052: notifications (body-free), settings, workspace profiles, fan-out triggers, due job, caller-own commands, search rate limit, trigram indexes; private avatar bucket
+- [x] Server functions: inbox list/count/read/archive/settings, search, people/profile/avatar; hourly cron-secured due runner + schedule
+- [x] UI: rail Inbox + badge, inbox list/filters/bulk, settings sheet, ⌘K global search, profile sheet, shared people hook in chat/tasks/pickers
+- [x] Tests: fan-out rules, no bodies, owner-only, due idempotency + cron auth, search scope/escaping/rate limit, profile/avatar/emails, isolation
+- [x] Full suite, type check, build; browser checks 1280/390; fixtures cleaned
+
 ## Phase 3a — Space Docs
 - [x] Migration: extend space_docs (tree, body_json, visibility, archive), versions, templates (4 built-in), links, activity, image uploads; doc_access RLS; doc_command RPC; body allowlist; notices; explicit revokes
 - [x] Server functions + pure helpers (docs.ts / docs.functions.ts)

@@ -365,6 +365,13 @@
       "when": 1794111429739,
       "tag": "0051_workspace_space_docs",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1794113795819,
+      "tag": "0052_workspace_inbox_profiles_search",
+      "breakpoints": true
     }
   ]
 }

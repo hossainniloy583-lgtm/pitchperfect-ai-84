@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Plus, UserPlus, FileText, Copy, X } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +9,11 @@ import { WorkspaceChat } from "@/components/workspace-chat";
 import { WorkspaceTasks } from "@/components/workspace-tasks";
 import { WorkspaceTaskPanel } from "@/components/workspace-task-panel";
 import { WorkspaceDocs } from "@/components/workspace-docs";
+import { WorkspaceInbox } from "@/components/workspace-inbox";
+import { WorkspaceSearch, type SearchPick } from "@/components/workspace-search";
+import { WorkspaceProfileSheet } from "@/components/workspace-profile";
+import { useWorkspacePeople } from "@/hooks/use-workspace-people";
+import type { InboxTarget } from "@/lib/inbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,7 +49,7 @@ export const Route = createFileRoute("/_authenticated/workspace")({
     message: z.string().uuid().optional().catch(undefined),
     task: z.string().uuid().optional().catch(undefined),
     doc: z.string().uuid().optional().catch(undefined),
-    tab: z.enum(["chat", "space", "tasks", "my-work", "docs"]).optional().catch(undefined),
+    tab: z.enum(["chat", "space", "tasks", "my-work", "docs", "inbox"]).optional().catch(undefined),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(orgOptions),
   head: () => ({
@@ -85,6 +90,22 @@ function WorkspacePage() {
   const [busy, setBusy] = useState(false);
   const selected = data?.selected;
   const manage = data?.role === "owner" || data?.role === "admin";
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const { people } = useWorkspacePeople(orgId);
+  const me = people.find(p => p.is_self);
+  useEffect(() => {
+    function keys(e: KeyboardEvent) { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearchOpen(true); } }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, []);
+  function openTarget(target: InboxTarget | SearchPick) {
+    if (!orgId) return;
+    if (target.type === "message") void navigate({ search: { org: orgId, channel: target.channelId, message: "rootId" in target ? target.rootId : target.messageId } });
+    else if (target.type === "task") void navigate({ search: { ...search, org: orgId, tab: search.tab === "tasks" || search.tab === "my-work" ? undefined : search.tab, task: target.taskId } });
+    else if (target.type === "doc") void navigate({ search: { org: orgId, space: target.spaceId, tab: "docs", doc: target.docId } });
+    else setProfileId(target.userId);
+  }
   async function action(fn: () => Promise<unknown>, after?: () => void) {
     setBusy(true);
     try {
@@ -126,6 +147,8 @@ function WorkspacePage() {
           <p className="mb-6 text-sm text-muted-foreground">No organizations yet.</p>
           <Button onClick={() => open("org")}>Create organization</Button>
         </div>
+      ) : search.tab === "inbox" && orgId ? (
+        <WorkspaceInbox orgId={orgId} timezone={me?.timezone ?? undefined} onBack={() => navigate({ search: { org: orgId } })} onOpen={openTarget} />
       ) : search.tab === "docs" && orgId ? (
         data ? <WorkspaceDocs orgId={orgId} orgs={orgs} workspace={data} spaceId={selected} docId={search.doc}
           onOrg={org => navigate({ search: { org, tab: "docs" } })}
@@ -150,6 +173,9 @@ function WorkspacePage() {
           onMyWork={() => navigate({ search: { org: orgId, tab: "my-work" } })}
           onDocs={space => navigate({ search: { org: orgId, space, tab: "docs" } })}
           onOpenTask={task => navigate({ search: { ...search, task } })}
+          onInbox={() => navigate({ search: { org: orgId, tab: "inbox" } })}
+          onSearch={() => setSearchOpen(true)}
+          onProfile={id => setProfileId(id)}
           onInvite={() => open("invite")} />
       ) : (
         <>
@@ -293,6 +319,8 @@ function WorkspacePage() {
           )}
         </>
       )}
+      {orgId && <WorkspaceSearch orgId={orgId} open={searchOpen} onOpenChange={setSearchOpen} onPick={openTarget} />}
+      {orgId && <WorkspaceProfileSheet orgId={orgId} personId={profileId} onClose={() => setProfileId(null)} />}
       {data && orgId && search.task && search.tab !== "tasks" && search.tab !== "my-work" && <WorkspaceTaskPanel taskId={search.task} orgId={orgId} role={data.role} onClose={() => navigate({ search: { ...search, task: undefined } })} onOpenTask={task => navigate({ search: { ...search, task } })} />}
       <Dialog
         open={modal !== null && modal !== "invite"}

@@ -2512,6 +2512,93 @@ export type Database = {
           },
         ]
       }
+      notification_settings: {
+        Row: {
+          email_digest: boolean
+          muted_kinds: string[]
+          quiet_end: number | null
+          quiet_start: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          email_digest?: boolean
+          muted_kinds?: string[]
+          quiet_end?: number | null
+          quiet_start?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          email_digest?: boolean
+          muted_kinds?: string[]
+          quiet_end?: number | null
+          quiet_start?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          archived_at: string | null
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          org_id: string
+          read_at: string | null
+          space_id: string | null
+          subject_id: string
+          subject_type: string
+          user_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          archived_at?: string | null
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          kind: string
+          org_id: string
+          read_at?: string | null
+          space_id?: string | null
+          subject_id: string
+          subject_type: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          archived_at?: string | null
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          org_id?: string
+          read_at?: string | null
+          space_id?: string | null
+          subject_id?: string
+          subject_type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_org_id_user_id_fkey"
+            columns: ["org_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["org_id", "user_id"]
+          },
+          {
+            foreignKeyName: "notifications_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offers: {
         Row: {
           created_at: string
@@ -4441,6 +4528,45 @@ export type Database = {
         }
         Relationships: []
       }
+      workspace_profiles: {
+        Row: {
+          avatar_path: string | null
+          avatar_updated_at: string | null
+          display_name: string | null
+          status_emoji: string | null
+          status_expires_at: string | null
+          status_text: string | null
+          timezone: string
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_path?: string | null
+          avatar_updated_at?: string | null
+          display_name?: string | null
+          status_emoji?: string | null
+          status_expires_at?: string | null
+          status_text?: string | null
+          timezone?: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_path?: string | null
+          avatar_updated_at?: string | null
+          display_name?: string | null
+          status_emoji?: string | null
+          status_expires_at?: string | null
+          status_text?: string | null
+          timezone?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -4534,6 +4660,29 @@ export type Database = {
         }
         Returns: boolean
       }
+      inbox_command: { Args: { _action: string; _data: Json }; Returns: Json }
+      inbox_due_reminders: { Args: { _limit?: number }; Returns: number }
+      inbox_notify: {
+        Args: {
+          _actor: string
+          _key: string
+          _kind: string
+          _org: string
+          _space: string
+          _subject: string
+          _type: string
+          _user: string
+        }
+        Returns: boolean
+      }
+      inbox_quiet: { Args: { _user: string }; Returns: boolean }
+      inbox_user_can_read: {
+        Args: { _id: string; _type: string; _user: string }
+        Returns: boolean
+      }
+      inbox_visible: { Args: { _id: string; _type: string }; Returns: boolean }
+      profile_avatar_readable: { Args: { _path: string }; Returns: boolean }
+      profile_command: { Args: { _action: string; _data: Json }; Returns: Json }
       redeem_telegram_link: {
         Args: { _chat: string; _hash: string; _username: string }
         Returns: string
@@ -4577,6 +4726,7 @@ export type Database = {
         }
         Returns: Json
       }
+      search_rate_check: { Args: never; Returns: boolean }
       set_channel_notify: {
         Args: { _channel: string; _notify: string }
         Returns: undefined
@@ -4613,6 +4763,7 @@ export type Database = {
         Args: { _org: string; _space: string }
         Returns: boolean
       }
+      workspace_profile_visible: { Args: { _user: string }; Returns: boolean }
       workspace_role: { Args: { _org: string }; Returns: string }
     }
     Enums: {

@@ -120,27 +120,11 @@ export const listSpacePeople = createServerFn({ method: "GET" }).middleware([req
   .handler(async ({ data, context }) => {
     const access = checked(await context.supabase.rpc("workspace_access", { _org: data.orgId, _space: data.spaceId }));
     if (!access) throw new Error("Space access denied.");
-    const [members, spaceRows] = await Promise.all([
-      context.supabase.from("members").select("user_id,email,role").eq("org_id", data.orgId),
-      context.supabase.from("space_members").select("user_id").eq("org_id", data.orgId).eq("space_id", data.spaceId),
-    ]);
-    const inSpace = new Set((checked(spaceRows) ?? []).map(r => r.user_id));
+    const { loadPeople } = await import("./people.server");
+    const people = await loadPeople(context.supabase, data.orgId, context.userId);
     // Mirrors work_person_access: owners/admins see every space; everyone else needs a space membership.
-    const visible = (checked(members) ?? []).filter(m => ["owner", "admin"].includes(m.role) || inSpace.has(m.user_id));
-    const profiles = visible.length
-      ? checked(await context.supabase.from("profiles").select("id,full_name").in("id", visible.map(m => m.user_id))) ?? []
-      : [];
-    return visible.map(m => {
-      const profile = profiles.find(p => p.id === m.user_id);
-      const emailName = m.email?.split("@")[0]?.trim();
-      return {
-        id: m.user_id,
-        name: profile?.full_name?.trim() || emailName || `Member ${m.user_id.slice(0, 6)}`,
-        avatar: null as string | null,
-        role: m.role,
-        is_guest: m.role === "guest",
-      };
-    });
+    const visible = people.filter(m => ["owner", "admin"].includes(m.role) || m.spaceIds.includes(data.spaceId));
+    return visible.map(m => ({ id: m.id, name: m.name, avatar: m.avatarUrl, role: m.role, is_guest: m.is_guest }));
   });
 export const getTask = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof task>) => task.parse(input))
