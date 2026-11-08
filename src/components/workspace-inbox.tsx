@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DailyBriefControl } from "./workspace-connect";
 import { PersonAvatar } from "@/components/person-avatar";
 import { KIND_LABELS, KIND_VERBS, NOTIFICATION_KINDS, groupInbox, minutesToTime, safeTimeZone, timeToMinutes, type InboxFilter, type InboxItem, type InboxTarget, type NotificationKind } from "@/lib/inbox";
 import { archiveNotifications, getNotificationSettings, inboxUnreadCount, listInbox, markAllNotificationsRead, markNotificationsRead, saveNotificationSettings } from "@/lib/inbox.functions";
@@ -129,6 +130,7 @@ function NotificationSettingsSheet({ open, onOpenChange }: { open: boolean; onOp
         <div className="flex items-center justify-between gap-3"><div><Label htmlFor="digest" className="font-normal">Email digest</Label><p className="text-xs text-muted-foreground">Saved for later. Rover does not send email digests yet.</p></div><Switch id="digest" checked={digest} onCheckedChange={setDigest} /></div>
         <Button disabled={busy}>{busy ? "Saving…" : "Save settings"}</Button>
       </form>}
+      <div className="px-4 pb-6"><DailyBriefControl /></div>
     </SheetContent>
   </Sheet>;
 }

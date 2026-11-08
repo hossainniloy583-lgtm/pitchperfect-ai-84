@@ -1363,6 +1363,9 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          moved_at: string | null
+          moved_org_id: string | null
+          moved_space_id: string | null
           name: string
           score_weights: Json | null
           updated_at: string
@@ -1373,6 +1376,9 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          moved_at?: string | null
+          moved_org_id?: string | null
+          moved_space_id?: string | null
           name: string
           score_weights?: Json | null
           updated_at?: string
@@ -1383,6 +1389,9 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          moved_at?: string | null
+          moved_org_id?: string | null
+          moved_space_id?: string | null
           name?: string
           score_weights?: Json | null
           updated_at?: string
@@ -2319,6 +2328,39 @@ export type Database = {
           },
         ]
       }
+      link_preview_cache: {
+        Row: {
+          description: string | null
+          fetched_at: string
+          image_url: string | null
+          ok: boolean
+          site_name: string | null
+          title: string | null
+          url: string
+          url_hash: string
+        }
+        Insert: {
+          description?: string | null
+          fetched_at?: string
+          image_url?: string | null
+          ok: boolean
+          site_name?: string | null
+          title?: string | null
+          url: string
+          url_hash: string
+        }
+        Update: {
+          description?: string | null
+          fetched_at?: string
+          image_url?: string | null
+          ok?: boolean
+          site_name?: string | null
+          title?: string | null
+          url?: string
+          url_hash?: string
+        }
+        Relationships: []
+      }
       members: {
         Row: {
           created_at: string
@@ -2470,42 +2512,51 @@ export type Database = {
           author_id: string | null
           author_kind: string
           body: string
+          card: Json | null
           channel_id: string
           created_at: string
           deleted_at: string | null
           edited_at: string | null
           id: string
+          link_previews: Json
           mentions: string[]
           org_id: string
           parent_id: string | null
+          previews_removed: boolean
         }
         Insert: {
           agent_id?: string | null
           author_id?: string | null
           author_kind?: string
           body: string
+          card?: Json | null
           channel_id: string
           created_at?: string
           deleted_at?: string | null
           edited_at?: string | null
           id?: string
+          link_previews?: Json
           mentions?: string[]
           org_id: string
           parent_id?: string | null
+          previews_removed?: boolean
         }
         Update: {
           agent_id?: string | null
           author_id?: string | null
           author_kind?: string
           body?: string
+          card?: Json | null
           channel_id?: string
           created_at?: string
           deleted_at?: string | null
           edited_at?: string | null
           id?: string
+          link_previews?: Json
           mentions?: string[]
           org_id?: string
           parent_id?: string | null
+          previews_removed?: boolean
         }
         Relationships: [
           {
@@ -2526,6 +2577,7 @@ export type Database = {
       }
       notification_settings: {
         Row: {
+          daily_brief: boolean
           email_digest: boolean
           muted_kinds: string[]
           quiet_end: number | null
@@ -2534,6 +2586,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          daily_brief?: boolean
           email_digest?: boolean
           muted_kinds?: string[]
           quiet_end?: number | null
@@ -2542,6 +2595,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          daily_brief?: boolean
           email_digest?: boolean
           muted_kinds?: string[]
           quiet_end?: number | null
@@ -2666,6 +2720,35 @@ export type Database = {
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "client_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_settings: {
+        Row: {
+          link_previews: boolean
+          org_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          link_previews?: boolean
+          org_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          link_previews?: boolean
+          org_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_settings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "orgs"
             referencedColumns: ["id"]
           },
         ]
@@ -4127,6 +4210,7 @@ export type Database = {
           due_date: string | null
           estimate_minutes: number | null
           id: string
+          legacy_agency_task_id: string | null
           legacy_space_task_id: string | null
           list_id: string
           org_id: string
@@ -4150,6 +4234,7 @@ export type Database = {
           due_date?: string | null
           estimate_minutes?: number | null
           id?: string
+          legacy_agency_task_id?: string | null
           legacy_space_task_id?: string | null
           list_id: string
           org_id: string
@@ -4173,6 +4258,7 @@ export type Database = {
           due_date?: string | null
           estimate_minutes?: number | null
           id?: string
+          legacy_agency_task_id?: string | null
           legacy_space_task_id?: string | null
           list_id?: string
           org_id?: string
@@ -4253,6 +4339,72 @@ export type Database = {
           update_id?: number
         }
         Relationships: []
+      }
+      update_share_log: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          message_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          message_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          message_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      update_shares: {
+        Row: {
+          channel_id: string
+          enabled: boolean
+          events: string[]
+          include_deal_value: boolean
+          org_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          channel_id: string
+          enabled?: boolean
+          events?: string[]
+          include_deal_value?: boolean
+          org_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          channel_id?: string
+          enabled?: boolean
+          events?: string[]
+          include_deal_value?: boolean
+          org_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "update_shares_channel_id_fkey"
+            columns: ["channel_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "update_shares_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       usage_ledger: {
         Row: {
@@ -4779,6 +4931,38 @@ export type Database = {
           },
         ]
       }
+      workspace_brief_log: {
+        Row: {
+          brief_date: string
+          created_at: string
+          message_id: string | null
+          org_id: string
+          user_id: string
+        }
+        Insert: {
+          brief_date: string
+          created_at?: string
+          message_id?: string | null
+          org_id: string
+          user_id: string
+        }
+        Update: {
+          brief_date?: string
+          created_at?: string
+          message_id?: string | null
+          org_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_brief_log_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workspace_profiles: {
         Row: {
           avatar_path: string | null
@@ -4867,6 +5051,7 @@ export type Database = {
         Args: { _hash: string; _source: string; _user: string }
         Returns: boolean
       }
+      connect_command: { Args: { _action: string; _data: Json }; Returns: Json }
       consume_rate_limit: {
         Args: {
           _action: string
@@ -4992,6 +5177,20 @@ export type Database = {
       }
       settle_usage: {
         Args: { _id: string; _reason?: string; _status: string }
+        Returns: string
+      }
+      share_channel_allowed: {
+        Args: { _channel: string; _user: string }
+        Returns: boolean
+      }
+      share_post: {
+        Args: {
+          _event: string
+          _extra: Json
+          _key: string
+          _prospect: string
+          _user: string
+        }
         Returns: string
       }
       task_access: { Args: { _task: string }; Returns: boolean }

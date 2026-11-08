@@ -15,6 +15,8 @@ import {
   saveWorkspace,
 } from "@/lib/agency.functions";
 import { updateProfile } from "@/lib/profile.functions";
+import { listMoveTargets, moveAgencyWorkspace } from "@/lib/connect.functions";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -152,7 +154,7 @@ function Clients() {
                       </p>
                       <Link to="/pipeline" search={{ workspace: w.id }} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">View pipeline →</Link>
                     </div>
-                    <Button
+                    {!w.moved_at && <Button
                       variant="ghost"
                       size="icon"
                       aria-label={`Delete ${w.name}`}
@@ -162,8 +164,20 @@ function Clients() {
                       }}
                     >
                       <Trash2 className="size-4" />
-                    </Button>
+                    </Button>}
                   </div>
+                  {w.moved_at && w.moved_org_id && w.moved_space_id ? (
+                    <div role="status" className="mt-3 rounded-md border border-border bg-muted px-3 py-2.5 text-sm">
+                      <p className="font-medium">Moved to Workspace · read-only</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Its tasks now live in a client space. No one was invited.</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button asChild size="sm" variant="outline"><Link to="/workspace" search={{ org: w.moved_org_id, space: w.moved_space_id, tab: "tasks" }}>Open client space</Link></Button>
+                        <Button asChild size="sm" variant="ghost"><Link to="/workspace" search={{ org: w.moved_org_id, space: w.moved_space_id, tab: "space" }}>Invite your client as a guest</Link></Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <MoveToWorkspace workspaceId={w.id} name={w.name} onMoved={refresh} />
+                  )}
                   <ul className="mt-3 space-y-1.5">
                     {items.map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
@@ -208,6 +222,51 @@ function Clients() {
         </div>
       )}
     </div>
+  );
+}
+
+function MoveToWorkspace({ workspaceId, name, onMoved }: { workspaceId: string; name: string; onMoved: () => Promise<unknown> }) {
+  const [open, setOpen] = useState(false);
+  const [org, setOrg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const targets = useQuery({ queryKey: ["move-targets"], queryFn: () => listMoveTargets(), enabled: open });
+  return (
+    <>
+      <Button variant="outline" size="sm" className="mt-3" onClick={() => setOpen(true)}>Move to Workspace</Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="app-theme">
+          <DialogHeader>
+            <DialogTitle>Move {name} to Workspace</DialogTitle>
+            <DialogDescription>Rover creates (or reuses) a client space, copies your tasks into an "Imported" list and keeps their dates. This client workspace then becomes read-only. Nobody is invited automatically.</DialogDescription>
+          </DialogHeader>
+          {targets.isPending ? <p className="text-sm text-muted-foreground">Loading organizations…</p> : !targets.data?.length ? (
+            <p className="text-sm text-muted-foreground">You need to be a manager, admin or owner in an organization. <Link to="/workspace" className="text-primary hover:underline">Open Workspace</Link></p>
+          ) : (
+            <form className="space-y-4" onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              try {
+                const r = await moveAgencyWorkspace({ data: { workspaceId, orgId: org } });
+                toast.success(`Moved. ${r.created} task${r.created === 1 ? "" : "s"} copied${r.skipped ? `, ${r.skipped} already there` : ""}.`);
+                setOpen(false);
+                await onMoved();
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Could not move this client.");
+              } finally { setBusy(false); }
+            }}>
+              <div>
+                <Label htmlFor={`move-org-${workspaceId}`}>Organization</Label>
+                <select id={`move-org-${workspaceId}`} className="mt-1.5 h-10 w-full rounded-md border border-border bg-background px-2 text-sm" value={org} onChange={(e) => setOrg(e.target.value)} required>
+                  <option value="">Choose an organization…</option>
+                  {targets.data.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.role})</option>)}
+                </select>
+              </div>
+              <Button disabled={busy || !org}>{busy ? "Moving…" : "Move to Workspace"}</Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

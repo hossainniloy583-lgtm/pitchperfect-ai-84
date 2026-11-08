@@ -1,3 +1,6 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {authenticateCronRequest} from "@/integrations/supabase/cron-auth";
-export const Route=createFileRoute("/api/public/routines-runner")({server:{handlers:{POST:async({request})=>{const denied=await authenticateCronRequest(request);if(denied)return denied;const {runRoutines,runDailyBriefs}=await import("@/lib/routines.server");const routines=await runRoutines();const briefs=await runDailyBriefs();return Response.json({ok:true,routines,briefs});}}}});
+export const Route=createFileRoute("/api/public/routines-runner")({server:{handlers:{POST:async({request})=>{const denied=await authenticateCronRequest(request);if(denied)return denied;const {runRoutines,runDailyBriefs}=await import("@/lib/routines.server");const routines=await runRoutines();const briefs=await runDailyBriefs();
+// Workspace briefs ride the same cron-secured schedule; a failure there never blocks routines.
+const {runWorkspaceBriefs}=await import("@/lib/workspace-brief.server");const workspaceBriefs=await runWorkspaceBriefs().catch(()=>({sent:0,error:true}));
+return Response.json({ok:true,routines,briefs,workspaceBriefs});}}}});

@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WorkspaceSettings } from "@/components/workspace-connect";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/_authenticated/workspace")({
     thread: z.string().uuid().optional().catch(undefined),
     task: z.string().uuid().optional().catch(undefined),
     doc: z.string().uuid().optional().catch(undefined),
-    tab: z.enum(["chat", "space", "tasks", "my-work", "docs", "inbox"]).optional().catch(undefined),
+    tab: z.enum(["chat", "space", "tasks", "my-work", "docs", "inbox", "settings"]).optional().catch(undefined),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(orgOptions),
   head: () => ({
@@ -151,6 +152,8 @@ function WorkspacePage() {
           <p className="mb-6 text-sm text-muted-foreground">No organizations yet.</p>
           <Button onClick={() => open("org")}>Create organization</Button>
         </div>
+      ) : search.tab === "settings" && orgId ? (
+        <WorkspaceSettings orgId={orgId} onBack={() => navigate({ search: { org: orgId } })} />
       ) : search.tab === "inbox" && orgId ? (
         <WorkspaceInbox orgId={orgId} timezone={me?.timezone ?? undefined} onBack={() => navigate({ search: { org: orgId } })} onOpen={openTarget} />
       ) : search.tab === "docs" && orgId ? (
@@ -178,6 +181,7 @@ function WorkspacePage() {
           onDocs={space => navigate({ search: { org: orgId, space, tab: "docs" } })}
           onOpenTask={task => navigate({ search: { ...search, task } })}
           onInbox={() => navigate({ search: { org: orgId, tab: "inbox" } })}
+          onSettings={() => navigate({ search: { org: orgId, tab: "settings" } })}
           onSearch={() => setSearchOpen(true)}
           onProfile={id => setProfileId(id)}
           onInvite={() => open("invite")} />

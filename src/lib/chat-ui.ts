@@ -3,9 +3,11 @@ import type { Database } from "@/integrations/supabase/types";
 import { CHAT_LIMITS, FILE_TYPES } from "./chat";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
-export type ChatMessage = Row<"messages"> & { message_reactions?: Row<"message_reactions">[]; message_files?: Row<"message_files">[]; pending?: "sending" | "failed" };
+type MessageRow = Row<"messages">;
+// Card and preview columns are server-written and absent on optimistic (pending) messages.
+export type ChatMessage = Omit<MessageRow, "card" | "link_previews" | "previews_removed"> & { card?: MessageRow["card"] | undefined; link_previews?: MessageRow["link_previews"] | undefined; previews_removed?: boolean | undefined; message_reactions?: Row<"message_reactions">[]; message_files?: Row<"message_files">[]; pending?: "sending" | "failed" };
 export type ChatPerson = { user_id: string; label: string; role: string; spaceIds: string[] };
-export const channelViewSchema = z.object({ id: z.string(), org_id: z.string(), space_id: z.string().nullable(), name: z.string(), kind: z.enum(["public", "private", "dm", "group_dm"]), topic: z.string(), archived_at: z.string().nullable(), created_by: z.string(), members: z.array(z.object({ user_id: z.string(), role: z.string(), notify: z.string() })), unread_count: z.number(), mention_count: z.number() });
+export const channelViewSchema = z.object({ id: z.string(), org_id: z.string(), space_id: z.string().nullable(), name: z.string(), kind: z.enum(["public", "private", "dm", "group_dm"]), topic: z.string(), archived_at: z.string().nullable(), created_by: z.string(), dm_key: z.string().nullable().optional(), members: z.array(z.object({ user_id: z.string(), role: z.string(), notify: z.string() })), unread_count: z.number(), mention_count: z.number() });
 export type ChatChannel = z.infer<typeof channelViewSchema>;
 export function safeChatUrl(url: string) {
   const value = url.trim();
@@ -32,6 +34,7 @@ export function mentionedIds(body: string, people: ChatPerson[], memberIds: stri
   return people.filter(p => memberIds.includes(p.user_id) && body.includes(`@${p.label}`)).map(p => p.user_id);
 }
 export function channelLabel(channel: ChatChannel, people: ChatPerson[], userId: string) {
+  if (channel.kind === "dm" && channel.dm_key?.startsWith("rover:")) return "Rover";
   return channel.kind === "dm" || channel.kind === "group_dm" ? channel.members.filter(m => m.user_id !== userId).map(m => people.find(p => p.user_id === m.user_id)?.label ?? `Member ${m.user_id.slice(0, 6)}`).join(", ") : channel.name;
 }
 

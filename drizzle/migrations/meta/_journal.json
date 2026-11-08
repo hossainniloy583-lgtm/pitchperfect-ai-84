@@ -393,6 +393,13 @@
       "when": 1794129744799,
       "tag": "0055_has_role_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1794130074976,
+      "tag": "0056_workspace_connect_4b",
+      "breakpoints": true
     }
   ]
 }

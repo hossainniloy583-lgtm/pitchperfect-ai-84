@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -55,7 +55,7 @@ import {
 } from "@/lib/pipeline";
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
-  validateSearch: z.object({ workspace: z.string().uuid().optional() }),
+  validateSearch: z.object({ workspace: z.string().uuid().optional(), prospect: z.string().uuid().optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Pipeline — Rover" },
@@ -124,7 +124,7 @@ function scoreCls(score: number | null) {
 
 function PipelinePage() {
   const { can, loading } = usePlan();
-  const { workspace } = Route.useSearch();
+  const { workspace, prospect } = Route.useSearch();
   const [view, setView] = useState<View>("board");
   const allowed = !loading && can("pipeline");
   const actions = allowed ? (
@@ -169,7 +169,7 @@ function PipelinePage() {
       {loading ? (
         <Skeleton className="h-96 w-full" />
       ) : allowed ? (
-        <Pipeline view={view} workspace={workspace} />
+        <Pipeline view={view} workspace={workspace} prospect={prospect} />
       ) : (
         <LockedPage
           feature="pipeline"
@@ -180,7 +180,7 @@ function PipelinePage() {
   );
 }
 
-function Pipeline({ view, workspace }: { view: View; workspace?: string | undefined }) {
+function Pipeline({ view, workspace, prospect }: { view: View; workspace?: string | undefined; prospect?: string | undefined }) {
   const qc = useQueryClient();
   const key = ["pipeline", workspace ?? "all"];
   const { data, isLoading } = useQuery({
@@ -192,6 +192,14 @@ function Pipeline({ view, workspace }: { view: View; workspace?: string | undefi
   const [filter, setFilter] = useState<Filter>("all");
   const [showClosed, setShowClosed] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
+  // Shared update cards link here. Only the owner's own pipeline contains the prospect, so for anyone else it opens nothing.
+  const linked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!prospect || isLoading || linked.current === prospect) return;
+    linked.current = prospect;
+    if (rows.some((r) => r.id === prospect)) setSelId(prospect);
+    else toast.info("That prospect isn't in your pipeline. Only its owner can open it.");
+  }, [prospect, isLoading, rows]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [lost, setLost] = useState<{ id: string; nurture: boolean } | null>(null);

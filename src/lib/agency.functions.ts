@@ -67,6 +67,7 @@ export const saveWorkspace = createServerFn({ method: "POST" })
       color: /^#[0-9a-f]{6}$/i.test(data.color ?? "") ? data.color! : "#102d65",
       description: data.description?.slice(0, 1000) || null,
     };
+    if (data.id) await (await import("./agency-move.server")).assertWorkspaceEditable(admin, context.userId, data.id);
     const q = data.id
       ? admin.from("client_workspaces").update(row).eq("id", data.id).eq("user_id", context.userId)
       : admin.from("client_workspaces").insert({ ...row, user_id: context.userId });
@@ -82,7 +83,7 @@ export const deleteWorkspace = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
     const admin = await agencyGuard(context.supabase as never, context.userId);
-
+    await (await import("./agency-move.server")).assertWorkspaceEditable(admin, context.userId, data.id);
     await admin.from("client_workspaces").delete().eq("id", data.id).eq("user_id", context.userId);
     return { ok: true };
   });
@@ -147,6 +148,12 @@ export const saveTask = createServerFn({ method: "POST" })
     if (data.assignee !== undefined) patch["assignee"] = data.assignee?.slice(0, 80) || null;
     if (data.workspace_id !== undefined) patch["workspace_id"] = data.workspace_id || null;
     if (data.prospect_id !== undefined) patch["prospect_id"] = data.prospect_id || null;
+    const { assertWorkspaceEditable } = await import("./agency-move.server");
+    if (data.id) {
+      const { data: current } = await admin.from("agency_tasks").select("workspace_id").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+      await assertWorkspaceEditable(admin, context.userId, current?.workspace_id);
+    }
+    await assertWorkspaceEditable(admin, context.userId, data.workspace_id);
     if (data.id) {
       const { error } = await admin.from("agency_tasks").update(patch as never).eq("id", data.id).eq("user_id", context.userId);
       if (error) throw new Error("Could not update this task.");
@@ -165,7 +172,9 @@ export const deleteTask = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
     const admin = await agencyGuard(context.supabase as never, context.userId);
-
+    const { assertWorkspaceEditable } = await import("./agency-move.server");
+    const { data: current } = await admin.from("agency_tasks").select("workspace_id").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    await assertWorkspaceEditable(admin, context.userId, current?.workspace_id);
     await admin.from("agency_tasks").delete().eq("id", data.id).eq("user_id", context.userId);
     return { ok: true };
   });
