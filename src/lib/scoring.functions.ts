@@ -26,9 +26,16 @@ export const setScoreWeights = createServerFn({ method: "POST" })
     await enforceRateLimit(context.userId, "write");
     const { normalizeWeights } = await import("./scoring");
     const value = data.weights ? normalizeWeights(data.weights) : null;
-    const q = data.workspaceId
-      ? context.supabase.from("client_workspaces").update({ score_weights: value as never }).eq("id", data.workspaceId).eq("user_id", context.userId)
-      : context.supabase.from("profiles").update({ scoring_weights: value as never }).eq("id", context.userId);
+    let q;
+    if (data.workspaceId) {
+      // Client workspaces are owner-read, server-write (like saveWorkspace): confirm ownership, then write.
+      const { data: ws } = await context.supabase.from("client_workspaces").select("id").eq("id", data.workspaceId).eq("user_id", context.userId).maybeSingle();
+      if (!ws) throw new Error("Workspace not found.");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      q = supabaseAdmin.from("client_workspaces").update({ score_weights: value as never }).eq("id", ws.id).eq("user_id", context.userId);
+    } else {
+      q = context.supabase.from("profiles").update({ scoring_weights: value as never }).eq("id", context.userId);
+    }
     const { error } = await q;
     if (error) throw new Error("Could not save scoring weights.");
     return { weights: value };

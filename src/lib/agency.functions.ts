@@ -1,11 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const uuid = z.string().uuid();
+const idInput = z.object({ id: uuid });
 
 const TASK_STATUSES = ["todo", "in_progress", "follow_up", "done"];
 
 export const toggleStar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string; starred: boolean }) => input)
+  .inputValidator((input: { id: string; starred: boolean }) => z.object({ id: uuid, starred: z.boolean() }).parse(input))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
@@ -48,8 +52,10 @@ async function agencyGuard(supabase: never, userId: string) {
 export const saveWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id?: string; name: string; color?: string; description?: string }) => {
-    if (!input.name?.trim()) throw new Error("Give the client a name.");
-    return input;
+    if (typeof input?.name !== "string" || !input.name.trim()) throw new Error("Give the client a name.");
+    return z
+      .object({ id: uuid.optional(), name: z.string().max(2000), color: z.string().max(20).optional(), description: z.string().max(20000).optional() })
+      .parse(input);
   })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -71,7 +77,7 @@ export const saveWorkspace = createServerFn({ method: "POST" })
 
 export const deleteWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input: { id: string }) => idInput.parse(input))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
@@ -83,7 +89,9 @@ export const deleteWorkspace = createServerFn({ method: "POST" })
 
 export const assignProspectWorkspace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; workspace_id: string | null }) => input)
+  .inputValidator((input: { prospect_id: string; workspace_id: string | null }) =>
+    z.object({ prospect_id: uuid, workspace_id: uuid.nullable() }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
@@ -110,7 +118,19 @@ export const saveTask = createServerFn({ method: "POST" })
       workspace_id?: string | null;
       prospect_id?: string | null;
       kind?: string;
-    }) => input,
+    }) =>
+      z
+        .object({
+          id: uuid.optional(),
+          title: z.string().max(5000).optional(),
+          status: z.string().max(40).optional(),
+          due_date: z.string().max(40).nullish(),
+          assignee: z.string().max(500).nullish(),
+          workspace_id: uuid.nullish(),
+          prospect_id: uuid.nullish(),
+          kind: z.string().max(40).optional(),
+        })
+        .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -140,7 +160,7 @@ export const saveTask = createServerFn({ method: "POST" })
 
 export const deleteTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input: { id: string }) => idInput.parse(input))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
@@ -152,7 +172,9 @@ export const deleteTask = createServerFn({ method: "POST" })
 
 export const saveBranding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { brand_color?: string | null; brand_logo_url?: string | null }) => input)
+  .inputValidator((input: { brand_color?: string | null; brand_logo_url?: string | null }) =>
+    z.object({ brand_color: z.string().max(20).nullish(), brand_logo_url: z.string().max(2000).nullish() }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");

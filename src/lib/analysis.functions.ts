@@ -1,9 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const uuid = z.string().uuid();
+const channel = z.string().trim().min(1).max(40);
+const requestId = z.string().max(1000).optional();
 
 export const analyzeProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; request_id?: string }) => input)
+  .inputValidator((input: { prospect_id: string; request_id?: string }) =>
+    z.object({ prospect_id: uuid, request_id: requestId }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -152,7 +159,9 @@ export const analyzeProspect = createServerFn({ method: "POST" })
 
 export const regenerateOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string; request_id?: string }) => input)
+  .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string; request_id?: string }) =>
+    z.object({ prospect_id: uuid, channel, adjustment: z.string().max(2000).optional(), request_id: requestId }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -261,7 +270,9 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
 
 export const saveOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; channel: string; content: string }) => input)
+  .inputValidator((input: { prospect_id: string; channel: string; content: string }) =>
+    z.object({ prospect_id: uuid, channel, content: z.string().max(50000) }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");

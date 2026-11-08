@@ -62,7 +62,13 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([, config]) => config.theme || config.color);
+  // Keys and colours are written into a <style> tag, so only plain identifiers and colour values are allowed.
+  const safeColor = (value?: string) => (value && /^[\w#%(),.\s-]+$/.test(value) ? value : undefined);
+  const colorConfig = Object.entries(config)
+    .filter(([key]) => /^[\w-]+$/.test(key))
+    .map(([key, item]) => [key, { ...item, color: safeColor(item.color), theme: item.theme && (Object.fromEntries(Object.entries(item.theme).map(([t, c]) => [t, safeColor(c)])) as typeof item.theme) }] as const)
+    .filter(([, item]) => item.theme || item.color);
+  if (/[<>{};"'\\\s]/.test(id)) return null;
 
   if (!colorConfig.length) {
     return null;

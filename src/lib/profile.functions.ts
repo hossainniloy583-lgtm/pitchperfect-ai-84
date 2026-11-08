@@ -1,5 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const text = (max: number) => z.string().max(max).nullish();
+const serviceNames = z.array(z.string().max(500)).max(100);
 
 /** Add/remove service names only, keeping details already saved on existing services. */
 async function syncServiceNames(supabase: { from: (t: string) => any }, userId: string, names: string[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -53,7 +57,17 @@ export const saveOnboarding = createServerFn({ method: "POST" })
       target_markets?: string;
       client_size?: string;
       skipped?: boolean;
-    }) => input,
+    }) =>
+      z
+        .object({
+          account_type: z.string().max(100).nullish(),
+          services: serviceNames.optional(),
+          target_industries: z.string().max(2000).nullish(),
+          target_markets: z.string().max(2000).nullish(),
+          client_size: z.string().max(100).nullish(),
+          skipped: z.boolean().optional(),
+        })
+        .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -97,7 +111,19 @@ export const updateProfile = createServerFn({ method: "POST" })
       outreach_length?: string;
       target_markets?: string;
       agency_description?: string;
-    }) => input,
+    }) =>
+      z
+        .object({
+          full_name: text(20000),
+          agency_name: text(20000),
+          website: text(20000),
+          country: text(20000),
+          outreach_tone: text(20000),
+          outreach_length: text(20000),
+          target_markets: text(20000),
+          agency_description: text(20000),
+        })
+        .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -128,7 +154,7 @@ export const updateProfile = createServerFn({ method: "POST" })
 
 export const updateServices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { services: string[] }) => input)
+  .inputValidator((input: { services: string[] }) => z.object({ services: serviceNames }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -139,7 +165,17 @@ export const updateServices = createServerFn({ method: "POST" })
 
 export const saveAgencyContext = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { context: Record<string, string>; services: { service_name: string; description: string; ideal_customer: string; problems_solved: string; typical_pricing: string; proof: string }[] }) => input)
+  .inputValidator((input: { context: Record<string, string>; services: { service_name: string; description: string; ideal_customer: string; problems_solved: string; typical_pricing: string; proof: string }[] }) => {
+    const detail = z.string().max(20000).nullish().transform((v) => v ?? "");
+    return z
+      .object({
+        context: z.record(z.string().max(100), z.string().max(20000).nullish()),
+        services: z
+          .array(z.object({ service_name: z.string().max(2000), description: detail, ideal_customer: detail, problems_solved: detail, typical_pricing: detail, proof: detail }))
+          .max(100),
+      })
+      .parse(input);
+  })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");

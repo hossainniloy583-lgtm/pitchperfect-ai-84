@@ -24,7 +24,7 @@ import type { getWorkspace, listWorkspaceOrgs } from "@/lib/workspaces.functions
 type Props = {
   orgId: string; orgs: Awaited<ReturnType<typeof listWorkspaceOrgs>>;
   workspace?: Awaited<ReturnType<typeof getWorkspace>> | undefined;
-  channelId?: string | undefined; messageId?: string | undefined;
+  channelId?: string | undefined; messageId?: string | undefined; threadId?: string | undefined;
   onOrg: (id: string) => unknown; onChannel: (id?: string, message?: string) => unknown;
   onSpace: (id: string) => unknown; onInvite: () => void;
   onTasks: (id: string) => unknown; onDocs: (id: string) => unknown; onMyWork: () => unknown; onOpenTask: (id: string) => unknown;
@@ -33,7 +33,7 @@ type Props = {
 const emojis = CHAT_EMOJIS;
 type Cursor = { createdAt: string; id: string } | undefined;
 
-export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, onOrg, onChannel, onSpace, onInvite, onTasks, onDocs, onMyWork, onOpenTask, onInbox, onSearch, onProfile }: Props) {
+export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, threadId, onOrg, onChannel, onSpace, onInvite, onTasks, onDocs, onMyWork, onOpenTask, onInbox, onSearch, onProfile }: Props) {
   const client = useQueryClient();
   const unreadInbox = useInboxBadge(orgId);
   const { byId: directory } = useWorkspacePeople(orgId);
@@ -111,6 +111,8 @@ export function WorkspaceChat({ orgId, orgs, workspace, channelId, messageId, on
     return () => { clearInterval(timer); void updatePresence({ data: { channelId: id, typing: false } }).catch(() => {}); };
   }, [id, channelId]);
   useEffect(() => { setBody(""); setEditing(undefined); setReacting(undefined); setPanel(undefined); }, [id]);
+  // Inbox thread replies open straight into the thread panel for that root message.
+  useEffect(() => { if (!threadId || !id) return; setParent(threadId); setPanel("thread"); }, [threadId, id]);
   useEffect(() => { if (messages.data?.pages.length === 1) bottom.current?.scrollIntoView({ block: "nearest" }); }, [id, rows.length, pending.length, messages.data?.pages.length]);
   useEffect(() => { if (!messageId) return; const node = document.getElementById(`chat-${messageId}`); if (node) { node.scrollIntoView({ block: "center" }); setHighlight(messageId); const timer = setTimeout(() => setHighlight(undefined), 4000); return () => clearTimeout(timer); } if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage(); return undefined; }, [messageId, rows.length, messages.hasNextPage, messages.isFetchingNextPage]);
   useEffect(() => { function keys(e: KeyboardEvent) { if (e.key === "Escape") { setPanel(undefined); setReacting(undefined); setEditing(undefined); } if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); const items = data?.channels ?? []; const next = items[(items.findIndex(c => c.id === id) + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]; if (next) onChannel(next.id); } } window.addEventListener("keydown", keys); return () => window.removeEventListener("keydown", keys); }, [data, id, onChannel]);

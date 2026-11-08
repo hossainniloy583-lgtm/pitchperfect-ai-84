@@ -379,6 +379,13 @@
       "when": 1794121805294,
       "tag": "0053_workspace_rover",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1794127711299,
+      "tag": "0054_legacy_privilege_lockdown",
+      "breakpoints": true
     }
   ]
 }

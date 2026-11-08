@@ -47,6 +47,7 @@ export const Route = createFileRoute("/_authenticated/workspace")({
     space: z.string().uuid().optional().catch(undefined),
     channel: z.string().uuid().optional().catch(undefined),
     message: z.string().uuid().optional().catch(undefined),
+    thread: z.string().uuid().optional().catch(undefined),
     task: z.string().uuid().optional().catch(undefined),
     doc: z.string().uuid().optional().catch(undefined),
     tab: z.enum(["chat", "space", "tasks", "my-work", "docs", "inbox"]).optional().catch(undefined),
@@ -101,7 +102,10 @@ function WorkspacePage() {
   }, []);
   function openTarget(target: InboxTarget | SearchPick) {
     if (!orgId) return;
-    if (target.type === "message") void navigate({ search: { org: orgId, channel: target.channelId, message: "rootId" in target ? target.rootId : target.messageId } });
+    if (target.type === "message") {
+      const root = "rootId" in target ? target.rootId : target.messageId;
+      void navigate({ search: { org: orgId, channel: target.channelId, message: root, ...(root !== target.messageId ? { thread: root } : {}) } });
+    }
     else if (target.type === "task") void navigate({ search: { ...search, org: orgId, tab: search.tab === "tasks" || search.tab === "my-work" ? undefined : search.tab, task: target.taskId } });
     else if (target.type === "doc") void navigate({ search: { org: orgId, space: target.spaceId, tab: "docs", doc: target.docId } });
     else setProfileId(target.userId);
@@ -165,7 +169,7 @@ function WorkspacePage() {
           onChat={() => navigate({ search: { org: orgId } })}
           onDocs={space => navigate({ search: { org: orgId, space, tab: "docs" } })} /> : <p className="py-16 text-center text-sm text-muted-foreground">Loading workspace…</p>
       ) : search.tab !== "space" && orgId ? (
-        <WorkspaceChat orgId={orgId} orgs={orgs} workspace={data} channelId={search.channel} messageId={search.message}
+        <WorkspaceChat orgId={orgId} orgs={orgs} workspace={data} channelId={search.channel} messageId={search.message} threadId={search.thread}
           onOrg={org => navigate({ search: { org } })}
           onChannel={(channel, message) => navigate({ search: { org: orgId, channel, message } })}
           onSpace={space => navigate({ search: { org: orgId, space, tab: "space" } })}

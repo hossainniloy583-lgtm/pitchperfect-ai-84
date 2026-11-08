@@ -3,6 +3,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getEntitlement } from "@/lib/entitlements.server";
 import { hasFeature } from "@/lib/plans";
 import { stageChangePatch } from "@/lib/pipeline";
+import { z } from "zod";
+
+const uuid = z.string().uuid();
+const idInput = z.object({ id: uuid });
+const field = z.string().max(5000).optional();
 
 export const listProspects = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -18,7 +23,7 @@ export const listProspects = createServerFn({ method: "GET" })
 
 export const getProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input: { id: string }) => idInput.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: prospect, error } = await supabase
@@ -91,9 +96,11 @@ export const createProspect = createServerFn({ method: "POST" })
       linkedin?: string;
       notes?: string;
     }) => {
-      if (!input.business_name?.trim()) throw new Error("Business name is required.");
-      if (!input.industry?.trim()) throw new Error("Industry is required.");
-      return input;
+      if (typeof input?.business_name !== "string" || !input.business_name.trim()) throw new Error("Business name is required.");
+      if (typeof input?.industry !== "string" || !input.industry.trim()) throw new Error("Industry is required.");
+      return z
+        .object({ business_name: z.string().max(5000), industry: z.string().max(5000), country: field, city: field, website: field, instagram: field, facebook: field, linkedin: field, notes: z.string().max(20000).optional() })
+        .parse(input);
     },
   )
   .handler(async ({ data, context }) => {
@@ -107,7 +114,8 @@ export const createProspect = createServerFn({ method: "POST" })
 export const updateProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { id: string; patch: Record<string, string | null> }) => input,
+    (input: { id: string; patch: Record<string, string | null> }) =>
+      z.object({ id: uuid, patch: z.record(z.string().max(60), z.string().max(20000).nullable()) }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
@@ -155,7 +163,7 @@ export const updateProspect = createServerFn({ method: "POST" })
 
 export const deleteProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input: { id: string }) => idInput.parse(input))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
@@ -171,7 +179,9 @@ export const deleteProspect = createServerFn({ method: "POST" })
 
 export const addNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; content: string }) => input)
+  .inputValidator((input: { prospect_id: string; content: string }) =>
+    z.object({ prospect_id: uuid, content: z.string().max(20000) }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
@@ -192,7 +202,7 @@ export const addNote = createServerFn({ method: "POST" })
 
 export const deleteNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input: { id: string }) => idInput.parse(input))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");

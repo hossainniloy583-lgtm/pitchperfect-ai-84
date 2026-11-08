@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveAgent, type IdentityOverride } from "@/lib/agents/identity";
 import {
@@ -11,8 +12,9 @@ const DAY = 86_400_000;
 export const getDashboardAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { rangeDays: number; workspaceId?: string | null }) => {
-    if (!RANGES.includes(input.rangeDays as RangeDays)) throw new Error("Unknown range.");
-    return { rangeDays: input.rangeDays as RangeDays, workspaceId: input.workspaceId ?? null };
+    const parsed = z.object({ rangeDays: z.number(), workspaceId: z.string().uuid().nullish() }).parse(input);
+    if (!RANGES.includes(parsed.rangeDays as RangeDays)) throw new Error("Unknown range.");
+    return { rangeDays: parsed.rangeDays as RangeDays, workspaceId: parsed.workspaceId ?? null };
   })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
