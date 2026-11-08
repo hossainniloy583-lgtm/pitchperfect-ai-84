@@ -185,6 +185,9 @@ it.skipIf(!session)("live inbox: fan-out rules, owner-only rows, due job, search
     expect(asGuest.messages).toEqual([]);
     const people = await runSearch(client, uid, { orgId: org, q: "example" });
     expect(people.people).toEqual([]);
+    // The limiter uses fixed one-minute windows; start early in a window so the 31 calls can't straddle a reset.
+    const second = new Date().getUTCSeconds();
+    if (second > 25) await new Promise(resolve => setTimeout(resolve, (61 - second) * 1000));
     await resetLimits();
     for (let i = 0; i < 30; i++) ok(await client.rpc("search_rate_check"));
     deny(await client.rpc("search_rate_check"), /rate limit/i);

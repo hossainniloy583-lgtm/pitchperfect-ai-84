@@ -2,7 +2,7 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import type {Database} from "@/integrations/supabase/types";
 import {companyKey,normalizeName,isValidHttpUrl} from "./lead-quality";
 import {findDuplicate} from "./routines";
-export type ProspectInput={business_name:string;industry:string;country?:string|undefined;city?:string|undefined;website?:string|undefined;instagram?:string;facebook?:string;linkedin?:string;notes?:string};
+export type ProspectInput={business_name:string;industry:string;country?:string|undefined;city?:string|undefined;website?:string|undefined;instagram?:string|undefined;facebook?:string|undefined;linkedin?:string|undefined;notes?:string|undefined};
 /** Shared persistence boundary for human creation and guarded Team creation. */
 export async function persistProspect(db:SupabaseClient<Database>,userId:string,data:ProspectInput,missionId?:string){
  if(!data.business_name.trim()||!data.industry.trim())throw new Error("Business name and industry are required.");
