@@ -238,26 +238,30 @@ function ProspectsPage() {
           }
         />
       ) : (
-        <div className="surface overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+        <div className="surface overflow-x-auto overscroll-x-contain">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="w-8 pl-3"><input type="checkbox" aria-label="Select visible prospects" checked={rows.length > 0 && rows.every((p) => selected.has(p.id))} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...rows.map((p) => p.id)]) : new Set([...selected].filter((id) => !rows.some((p) => p.id === id))))} /></th>
-                <th className="w-10 py-3 pl-4"><span className="sr-only">Starred</span></th>
-                <th className="px-5 py-3 font-medium">Business</th>
-                <th className="px-5 py-3 font-medium">Industry</th>
-                <th className="px-5 py-3 font-medium">Location</th>
-                <th className="px-5 py-3 font-medium">Score</th>
-                 <th className="px-5 py-3 font-medium">Opportunity</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                 <th className="px-5 py-3 font-medium">Next action</th>
-                <th className="px-5 py-3 font-medium">Added</th>
+                <th className="w-8 min-w-8 pl-3"><input type="checkbox" aria-label="Select visible prospects" checked={rows.length > 0 && rows.every((p) => selected.has(p.id))} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...rows.map((p) => p.id)]) : new Set([...selected].filter((id) => !rows.some((p) => p.id === id))))} /></th>
+                <th className="w-10 min-w-10 py-3 pl-4"><span className="sr-only">Starred</span></th>
+                <th className="min-w-[150px] px-3 py-3 font-medium">Business</th>
+                <th className="min-w-[100px] px-3 py-3 font-medium">Industry</th>
+                <th className="min-w-[110px] px-3 py-3 font-medium">Location</th>
+                <th className="min-w-[60px] px-3 py-3 font-medium">Score</th>
+                <th className="min-w-[140px] px-3 py-3 font-medium">Opportunity</th>
+                <th className="min-w-[96px] px-3 py-3 font-medium">Status</th>
+                <th className="min-w-[140px] px-3 py-3 font-medium">Next action</th>
+                <th className="min-w-[92px] px-3 py-3 font-medium">Added</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => (
+              {rows.map((p) => {
+                const location = [p.city, p.country].filter(Boolean).join(", ") || "—";
+                const opportunity = p.top_opportunity ?? "Not analyzed yet";
+                const next = nextAction(p);
+                return (
                 <tr key={p.id} className="border-b border-border last:border-0 hover:bg-secondary/60">
-                  <td className="pl-3"><input type="checkbox" aria-label={`Select ${p.business_name}`} checked={selected.has(p.id)} onChange={(e) => setSelected((current) => { const next = new Set(current); if (e.target.checked) next.add(p.id); else next.delete(p.id); return next; })} /></td>
+                  <td className="pl-3"><input type="checkbox" aria-label={`Select ${p.business_name}`} checked={selected.has(p.id)} onChange={(e) => setSelected((current) => { const picked = new Set(current); if (e.target.checked) picked.add(p.id); else picked.delete(p.id); return picked; })} /></td>
                   <td className="py-3 pl-4">
                     <button
                       aria-label={p.starred ? "Unstar" : "Star"}
@@ -267,30 +271,27 @@ function ProspectsPage() {
                       <Star className={p.starred ? "size-4 fill-warning text-warning" : "size-4"} />
                     </button>
                   </td>
-                  <td className="px-5 py-3 font-medium">
-                    <Link to="/prospects/$id" params={{ id: p.id }} className="hover:underline">
+                  <td className="px-3 py-3 font-medium">
+                    <Link to="/prospects/$id" params={{ id: p.id }} title={p.business_name} className="block max-w-[260px] truncate hover:underline">
                       {p.business_name}
                     </Link>
                   </td>
-                  <td className="px-5 py-3 text-muted-foreground">{p.industry}</td>
-                  <td className="px-5 py-3 text-muted-foreground">
-                    {[p.city, p.country].filter(Boolean).join(", ") || "—"}
-                  </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3 text-muted-foreground"><span title={p.industry ?? undefined} className="block max-w-[180px] truncate">{p.industry ?? "—"}</span></td>
+                  <td className="px-3 py-3 text-muted-foreground"><span title={location} className="block max-w-[200px] truncate">{location}</span></td>
+                  <td className="px-3 py-3">
                     <ScoreBadge score={p.opportunity_score} />
                   </td>
-                  <td className="max-w-[220px] truncate px-5 py-3 text-muted-foreground">
-                    {p.top_opportunity ?? "Not analyzed yet"}
-                  </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3 text-muted-foreground"><span title={opportunity} className="block max-w-[240px] truncate">{opportunity}</span></td>
+                  <td className="px-3 py-3 whitespace-nowrap">
                     <StatusBadge status={p.status} />
                   </td>
-                   <td className="px-5 py-3 whitespace-nowrap"><Link to="/prospects/$id" params={{ id: p.id }} className="inline-flex items-center gap-1 text-primary hover:underline">{nextAction(p)} <ArrowUpRight className="size-3" /></Link></td>
-                  <td className="px-5 py-3 whitespace-nowrap text-muted-foreground">
+                  <td className="px-3 py-3"><Link to="/prospects/$id" params={{ id: p.id }} title={next} className="flex max-w-[220px] items-center gap-1 text-primary hover:underline"><span className="truncate">{next}</span> <ArrowUpRight className="size-3 shrink-0" /></Link></td>
+                  <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
                     {formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

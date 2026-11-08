@@ -33,8 +33,6 @@ const POLICY_HELPERS = [
   "doc_storage_read", "doc_storage_upload", "profile_avatar_readable", "work_storage_delete", "work_storage_read",
   "work_storage_upload",
 ];
-// Kept for signed-in callers only because the migration tool refuses to revoke a role helper from them.
-const KEPT_FOR_COMPATIBILITY = ["has_role"];
 
 describe("legacy privilege lockdown migration", () => {
   it("computes authenticated grants from permissive, non-false policies and never edits a policy", () => {
@@ -105,11 +103,16 @@ describe.skipIf(!live)("live function privileges", () => {
 
   it("signed-in callers can run only the intended RPCs and policy helpers", () => {
     const rows = query(`select distinct p.proname ${FUNCS} and p.prosecdef and has_function_privilege('authenticated', p.oid, 'EXECUTE') order by 1`).map(([name]) => name);
-    expect(rows).toEqual([...AUTHENTICATED_RPCS, ...POLICY_HELPERS, ...KEPT_FOR_COMPATIBILITY].sort());
+    expect(rows).toEqual([...AUTHENTICATED_RPCS, ...POLICY_HELPERS].sort());
+  });
+
+  it("has_role is server-only and no policy depends on it", () => {
+    expect(query(`select p.proname ${FUNCS} and p.proname = 'has_role' and has_function_privilege('service_role', p.oid, 'EXECUTE')`)).toEqual([["has_role"]]);
+    expect(query(`select policyname from pg_policies where coalesce(qual, '') || coalesce(with_check, '') ~* '(^|[^_])has_role'`)).toEqual([]);
   });
 
   it("chat_moderator and internal helpers stay service-only", () => {
-    const rows = query(`select p.proname ${FUNCS} and p.proname in ('chat_moderator','consume_rate_limit','reserve_usage','settle_usage','inbox_notify','agent_task_command')
+    const rows = query(`select p.proname ${FUNCS} and p.proname in ('has_role','chat_moderator','consume_rate_limit','reserve_usage','settle_usage','inbox_notify','agent_task_command')
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')`);
     expect(rows).toEqual([]);
   });

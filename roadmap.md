@@ -1,5 +1,16 @@
 # Roadmap
 
+## Phase 4b — Connect Rover to the workspace
+- [ ] Prospects table: min widths, ellipsis + tooltip, horizontal scroll; check 1280/390
+- [ ] has_role server-only (verify no policy uses it)
+- [ ] Opt-in pipeline/Court update cards in one non-guest channel (settings, triggers, dedupe, 30/day, never blocks)
+- [ ] Link previews: SSRF-safe fetcher, 24h service-only cache, 60/org/min, org toggle, author remove
+- [ ] Daily brief in a read-only Rover DM (own data, timezone, once/day, off switch, manual send)
+- [ ] Move old Agency client workspace into a client space (idempotent, own rows, read-only banner)
+- [ ] Tests (sharing, guest refusal, SSRF, brief, import, isolation); full suite, type check, build
+- [ ] Browser 1280/390: card, preview, brief, move; clean fixtures; notes
+
+
 ## Phase 3b — Inbox, global search, profiles
 - [x] Migration 0052: notifications (body-free), settings, workspace profiles, fan-out triggers, due job, caller-own commands, search rate limit, trigram indexes; private avatar bucket
 - [x] Server functions: inbox list/count/read/archive/settings, search, people/profile/avatar; hourly cron-secured due runner + schedule
