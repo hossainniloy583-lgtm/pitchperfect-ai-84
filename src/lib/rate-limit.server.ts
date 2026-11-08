@@ -25,6 +25,9 @@ export const LIMITS = {
   lead_import: { limit: 30, windowSeconds: 60 * 5 },
   agent_mission: { limit: 20, windowSeconds: 60 * 60 },
   agent_chat: { limit: 40, windowSeconds: 60 * 5 },
+  // @Rover in workspace chat: per summoner per hour, per organization per day
+  rover_summon: { limit: 10, windowSeconds: 60 * 60 },
+  rover_summon_org: { limit: 100, windowSeconds: 60 * 60 * 24 },
   agent_tick: { limit: 300, windowSeconds: 60 * 5 },
   // Ordinary authenticated writes
   write: { limit: 120, windowSeconds: 60 },

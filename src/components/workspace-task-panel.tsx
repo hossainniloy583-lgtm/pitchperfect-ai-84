@@ -14,6 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ChatMarkdown } from "@/components/chat-markdown";
+import { RoverAuthor, TaskAgentsPicker } from "@/components/workspace-rover";
+import { AGENTS, type AgentId } from "@/lib/agents/registry";
 import { fileRejection } from "@/lib/chat-ui";
 import { mentionIds, type UiStatus } from "@/lib/work-ui";
 import {
@@ -154,6 +156,7 @@ export function WorkspaceTaskPanel({ taskId, orgId, role, onClose, onOpenTask }:
         {canWrite && <>
           <PeoplePicker label="Assignees" people={people.filter(person => !person.is_guest)} selected={task.task_assignees.map(a => a.user_id)} onToggle={(id, checked) => togglePerson("assignees", id, checked)} />
           <PeoplePicker label="Watchers" people={people} selected={task.task_watchers.map(w => w.user_id)} onToggle={(id, checked) => togglePerson("watchers", id, checked)} />
+          <TaskAgentsPicker taskId={task.id} role={role} userId={userId} statusName={id => statuses.find(s => s.id === id)?.name ?? "Done"} names={Object.fromEntries(people.map(p => [p.id, p.name]))} />
         </>}
 
         {!task.parent_id && <section>
@@ -179,9 +182,9 @@ export function WorkspaceTaskPanel({ taskId, orgId, role, onClose, onOpenTask }:
 
         <section>
           <h3 className="mb-3 text-sm font-semibold">Comments</h3>
-          <div className="space-y-4">{(commentsQuery.data ?? []).map(item => <article key={item.id} className="border-b border-border pb-4"><div className="mb-2 flex flex-wrap items-center gap-2"><PersonAvatar name={people.find(person => person.id === item.author_id)?.name ?? "Teammate"} url={people.find(person => person.id === item.author_id)?.avatar} size="xs" /><span className="text-sm font-medium">{people.find(person => person.id === item.author_id)?.name ?? "Teammate"}</span>{item.internal && <Badge variant="secondary">Internal</Badge>}<time className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</time></div>
+          <div className="space-y-4">{(commentsQuery.data ?? []).map(item => <article key={item.id} className="border-b border-border pb-4"><div className="mb-2 flex flex-wrap items-center gap-2">{item.agent_id ? <RoverAuthor name={AGENTS[item.agent_id as AgentId]?.name ?? "Agent"} compact /> : <><PersonAvatar name={people.find(person => person.id === item.author_id)?.name ?? "Teammate"} url={people.find(person => person.id === item.author_id)?.avatar} size="xs" /><span className="text-sm font-medium">{people.find(person => person.id === item.author_id)?.name ?? "Teammate"}</span></>}{item.internal && <Badge variant="secondary">Internal</Badge>}<time className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</time></div>
             {item.deleted_at ? <p className="text-sm italic text-muted-foreground">Comment deleted</p> : editing === item.id ? <form onSubmit={event => { event.preventDefault(); void run(() => editComment({ data: { commentId: item.id, body: editBody, mentions: mentionIds(editBody, people) } }), "Comment updated"); setEditing(undefined); }}><Textarea aria-label="Edit comment" value={editBody} maxLength={8000} onChange={event => setEditBody(event.target.value)} /><div className="mt-2 flex gap-2"><Button size="sm">Save</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(undefined)}>Cancel</Button></div></form> : <div className="text-sm"><ChatMarkdown body={item.body} /></div>}
-            {!item.deleted_at && item.author_id === userId && <div className="mt-1 flex gap-1"><Button variant="ghost" size="sm" onClick={() => { setEditing(item.id); setEditBody(item.body); }}>Edit</Button><Button variant="ghost" size="sm" onClick={() => void run(() => deleteComment({ data: { commentId: item.id } }))}>Delete</Button></div>}
+            {!item.deleted_at && !item.agent_id && item.author_id === userId && <div className="mt-1 flex gap-1"><Button variant="ghost" size="sm" onClick={() => { setEditing(item.id); setEditBody(item.body); }}>Edit</Button><Button variant="ghost" size="sm" onClick={() => void run(() => deleteComment({ data: { commentId: item.id } }))}>Delete</Button></div>}
           </article>)}</div>
           <form className="mt-4 space-y-2" onSubmit={event => { event.preventDefault(); const body = comment.trim(); if (!body || !task) return; void run(() => addComment({ data: { taskId: task.id, body, mentions: mentionIds(body, people), internal: role === "guest" ? false : internal } }), "Comment added"); setComment(""); }}><Textarea aria-label="New comment" placeholder="Write a comment. Use @Name to mention someone." value={comment} maxLength={8000} onChange={event => setComment(event.target.value)} />{role !== "guest" && <label className="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={internal} onCheckedChange={checked => setInternal(checked === true)} />Internal comment</label>}<Button size="sm" disabled={!comment.trim()}>Add comment</Button></form>
         </section>
@@ -206,6 +209,19 @@ function activityText(item: { kind: string; from: unknown; to: unknown }, status
     case "priority": return `Priority changed from ${value(item.from)} to ${value(item.to)}`;
     case "assignee": return "Assignees updated";
     case "client_visible": return item.to === true ? "Made visible to client guests" : "Hidden from client guests";
+    case "rover_created": return "Created by Rover from chat";
+    case "agent_assigned": return `${agentName(item.to)} assigned`;
+    case "agent_unassigned": return `${agentName(item.to)} unassigned`;
+    case "agent_comment": return `${agentName(item.to)} commented`;
+    case "agent_checklist": return `${agentName(item.to)} ticked a checklist item`;
+    case "agent_status": return `${agentName(item.to)} changed the status`;
+    case "agent_done_approved": return `Approved ${agentName(item.to)}'s move to done`;
+    case "agent_done_rejected": return `Declined ${agentName(item.to)}'s move to done`;
     default: { const label = item.kind.replaceAll("_", " "); return label.charAt(0).toUpperCase() + label.slice(1); }
   }
+}
+
+function agentName(to: unknown) {
+  const id = to && typeof to === "object" && "agent" in to ? String((to as { agent: unknown }).agent) : "";
+  return AGENTS[id as AgentId]?.name ?? (id === "rover" ? "Rover" : "An agent");
 }

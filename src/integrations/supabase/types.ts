@@ -736,13 +736,16 @@ export type Database = {
           action_type: string | null
           agent: string
           attempt: number
+          channel_id: string | null
           created_at: string
           decision: string
           duration_ms: number | null
           error_code: string | null
           guard_decision: string | null
           id: string
+          message_id: string | null
           mission_id: string | null
+          org_id: string | null
           result: string
           rule: string | null
           source_count: number
@@ -752,18 +755,22 @@ export type Database = {
           tokens_out: number | null
           tool: string
           user_id: string
+          work_task_id: string | null
         }
         Insert: {
           action_type?: string | null
           agent: string
           attempt?: number
+          channel_id?: string | null
           created_at?: string
           decision?: string
           duration_ms?: number | null
           error_code?: string | null
           guard_decision?: string | null
           id?: string
+          message_id?: string | null
           mission_id?: string | null
+          org_id?: string | null
           result: string
           rule?: string | null
           source_count?: number
@@ -773,18 +780,22 @@ export type Database = {
           tokens_out?: number | null
           tool: string
           user_id: string
+          work_task_id?: string | null
         }
         Update: {
           action_type?: string | null
           agent?: string
           attempt?: number
+          channel_id?: string | null
           created_at?: string
           decision?: string
           duration_ms?: number | null
           error_code?: string | null
           guard_decision?: string | null
           id?: string
+          message_id?: string | null
           mission_id?: string | null
+          org_id?: string | null
           result?: string
           rule?: string | null
           source_count?: number
@@ -794,6 +805,7 @@ export type Database = {
           tokens_out?: number | null
           tool?: string
           user_id?: string
+          work_task_id?: string | null
         }
         Relationships: [
           {
@@ -3692,6 +3704,106 @@ export type Database = {
           },
         ]
       }
+      task_agent_assignees: {
+        Row: {
+          agent_id: string
+          agent_task_id: string | null
+          approval_id: string | null
+          assigned_by: string
+          claim_expires_at: string | null
+          created_at: string
+          error_code: string | null
+          id: string
+          last_run_at: string | null
+          mission_id: string | null
+          org_id: string
+          pending_status_id: string | null
+          runs: number
+          space_id: string
+          status: string
+          task_id: string
+        }
+        Insert: {
+          agent_id: string
+          agent_task_id?: string | null
+          approval_id?: string | null
+          assigned_by: string
+          claim_expires_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          last_run_at?: string | null
+          mission_id?: string | null
+          org_id: string
+          pending_status_id?: string | null
+          runs?: number
+          space_id: string
+          status?: string
+          task_id: string
+        }
+        Update: {
+          agent_id?: string
+          agent_task_id?: string | null
+          approval_id?: string | null
+          assigned_by?: string
+          claim_expires_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          id?: string
+          last_run_at?: string | null
+          mission_id?: string | null
+          org_id?: string
+          pending_status_id?: string | null
+          runs?: number
+          space_id?: string
+          status?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_agent_assignees_agent_task_id_fkey"
+            columns: ["agent_task_id"]
+            isOneToOne: false
+            referencedRelation: "agent_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_agent_assignees_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: false
+            referencedRelation: "agent_action_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_agent_assignees_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_agent_assignees_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_agent_assignees_pending_status_id_fkey"
+            columns: ["pending_status_id"]
+            isOneToOne: false
+            referencedRelation: "task_statuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_agent_assignees_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_assignees: {
         Row: {
           assigned_by: string
@@ -3806,6 +3918,7 @@ export type Database = {
       }
       task_comments: {
         Row: {
+          agent_id: string | null
           author_id: string
           body: string
           created_at: string
@@ -3818,6 +3931,7 @@ export type Database = {
           task_id: string
         }
         Insert: {
+          agent_id?: string | null
           author_id: string
           body: string
           created_at?: string
@@ -3830,6 +3944,7 @@ export type Database = {
           task_id: string
         }
         Update: {
+          agent_id?: string | null
           author_id?: string
           body?: string
           created_at?: string
@@ -4528,6 +4643,142 @@ export type Database = {
         }
         Relationships: []
       }
+      workspace_agent_runs: {
+        Row: {
+          action: string
+          agent_task_id: string | null
+          ai_steps: number
+          approval_id: string | null
+          channel_id: string
+          created_at: string
+          finished_at: string | null
+          id: string
+          intent: string
+          mission_id: string | null
+          org_id: string
+          outcome: string | null
+          reply_message_id: string | null
+          result_doc_id: string | null
+          result_task_id: string | null
+          root_message_id: string
+          status: string
+          summoner_id: string
+          tokens_in: number | null
+          tokens_out: number | null
+          trigger_message_id: string
+        }
+        Insert: {
+          action: string
+          agent_task_id?: string | null
+          ai_steps?: number
+          approval_id?: string | null
+          channel_id: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          intent: string
+          mission_id?: string | null
+          org_id: string
+          outcome?: string | null
+          reply_message_id?: string | null
+          result_doc_id?: string | null
+          result_task_id?: string | null
+          root_message_id: string
+          status?: string
+          summoner_id: string
+          tokens_in?: number | null
+          tokens_out?: number | null
+          trigger_message_id: string
+        }
+        Update: {
+          action?: string
+          agent_task_id?: string | null
+          ai_steps?: number
+          approval_id?: string | null
+          channel_id?: string
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          intent?: string
+          mission_id?: string | null
+          org_id?: string
+          outcome?: string | null
+          reply_message_id?: string | null
+          result_doc_id?: string | null
+          result_task_id?: string | null
+          root_message_id?: string
+          status?: string
+          summoner_id?: string
+          tokens_in?: number | null
+          tokens_out?: number | null
+          trigger_message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_agent_runs_agent_task_id_fkey"
+            columns: ["agent_task_id"]
+            isOneToOne: false
+            referencedRelation: "agent_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: false
+            referencedRelation: "agent_action_approvals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_channel_id_org_id_fkey"
+            columns: ["channel_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "channels"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "agent_missions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_reply_message_id_fkey"
+            columns: ["reply_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_result_doc_id_fkey"
+            columns: ["result_doc_id"]
+            isOneToOne: false
+            referencedRelation: "space_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_result_task_id_fkey"
+            columns: ["result_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_root_message_id_fkey"
+            columns: ["root_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_agent_runs_trigger_message_id_fkey"
+            columns: ["trigger_message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workspace_profiles: {
         Row: {
           avatar_path: string | null
@@ -4576,6 +4827,14 @@ export type Database = {
       acquire_agent_lease: {
         Args: { _key: string; _seconds: number; _token: string }
         Returns: boolean
+      }
+      agent_assign_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
+      agent_task_command: {
+        Args: { _action: string; _assignment: string; _data: Json }
+        Returns: Json
       }
       channel_access: { Args: { _channel: string }; Returns: boolean }
       channel_role: { Args: { _channel: string }; Returns: string }

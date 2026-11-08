@@ -20,9 +20,11 @@ export function groupMessage(previous: ChatMessage | undefined, current: ChatMes
 export function unreadDivider(messages: ChatMessage[], lastRead: string | null | undefined, userId: string) {
   return messages.findIndex(m => !m.deleted_at && m.author_id !== userId && (!lastRead || Date.parse(m.created_at) > Date.parse(lastRead)));
 }
-export function mentionOptions(query: string, people: ChatPerson[], memberIds: string[], wholeChannel: boolean) {
+/** `rover` is true only for members and above; guests never get the @Rover option (the server refuses them too). */
+export function mentionOptions(query: string, people: ChatPerson[], memberIds: string[], wholeChannel: boolean, rover = false) {
   const term = query.toLowerCase();
   const list = people.filter(p => memberIds.includes(p.user_id) && p.label.toLowerCase().includes(term)).map(p => ({ id: p.user_id, label: p.label }));
+  if (rover && "rover".includes(term)) list.unshift({ id: "rover", label: "Rover" });
   if (wholeChannel) for (const label of ["channel", "here"]) if (label.includes(term)) list.push({ id: label, label });
   return list.slice(0, 8);
 }

@@ -4,6 +4,8 @@ async function db() { return (await import("@/integrations/supabase/client.serve
 export class GuardrailStop extends Error {
   constructor(public state: string, public rule: string) { super(state === "over_budget" ? "Budget reached" : state === "paused" ? "All agents are paused" : state === "waiting_approval" ? "Waiting on you" : `Action blocked: ${rule}`); }
 }
+/** Workspace audit context: ids only, never message bodies. */
+export type AuditContext = { orgId?: string; channelId?: string; messageId?: string; workTaskId?: string; tokensIn?: number; tokensOut?: number };
 export async function agentSettings(userId: string) {
   const sb = await db();
   const { data, error } = await sb.from("desk_settings").select("*").eq("user_id",userId).maybeSingle();
@@ -12,23 +14,27 @@ export async function agentSettings(userId: string) {
   const ent = await getEntitlement(sb,userId);
   return { paused: data?.agents_paused ?? false, blocked:!!data?.ai_block_code, blockReason:data?.ai_block_reason??null, autonomy: (data?.autonomy ?? {}) as Partial<Record<Action,Level>>, timezone: data?.timezone ?? "UTC", ...capsFor(ent.plan,data?.daily_ai_cap,data?.monthly_ai_cap) };
 }
-export async function auditAction(userId: string, missionId: string, agent: string, action: Action, decision: string, rule: string, taskId?: string) {
+export async function auditAction(userId: string, missionId: string, agent: string, action: Action | string, decision: string, rule: string, taskId?: string, context: AuditContext = {}) {
   const sb=await db();
-  const {error}=await sb.from("agent_traces").insert({user_id:userId,mission_id:missionId,task_id:taskId??null,agent,tool:action,action_type:action,guard_decision:decision,decision:decision==="allowed"||decision==="approve"?"allowed":"blocked",rule,result:decision==="allowed"||decision==="approve"?"ok":"blocked",started_at:new Date().toISOString()});
+  const {error}=await sb.from("agent_traces").insert({user_id:userId,mission_id:missionId,task_id:taskId??null,agent,tool:action,action_type:action,guard_decision:decision,decision:decision==="allowed"||decision==="approve"?"allowed":"blocked",rule,result:decision==="allowed"||decision==="approve"?"ok":"blocked",started_at:new Date().toISOString(),org_id:context.orgId??null,channel_id:context.channelId??null,message_id:context.messageId??null,work_task_id:context.workTaskId??null,tokens_in:context.tokensIn??null,tokens_out:context.tokensOut??null});
   if(error) throw new GuardrailStop("paused","audit_unavailable");
 }
-export async function enforceAction(userId: string, missionId: string, agent: string, action: Action, opts: { taskId?: string; body?: string; optedOut?: boolean; aiStep?: boolean } = {}) {
+export async function enforceAction(userId: string, missionId: string, agent: string, action: Action, opts: { taskId?: string; body?: string; optedOut?: boolean; aiStep?: boolean; autonomy?: (user: Partial<Record<Action, Level>>) => Partial<Record<Action, Level>>; audit?: AuditContext } = {}) {
   const sb=await db();
   const settings=await agentSettings(userId);
-  if(settings.blocked){await auditAction(userId,missionId,agent,action,"blocked","ai_access_paused",opts.taskId);throw new GuardrailStop("paused",settings.blockReason??"ai_access_paused");}
+  const audit=opts.audit??{};
+  if(settings.blocked){await auditAction(userId,missionId,agent,action,"blocked","ai_access_paused",opts.taskId,audit);throw new GuardrailStop("paused",settings.blockReason??"ai_access_paused");}
   let approval: Parameters<typeof decideAction>[0]["approval"];
   if(opts.taskId) {
     const {data}=await sb.from("agent_action_approvals").select("*").eq("user_id",userId).eq("mission_id",missionId).eq("task_id",opts.taskId).eq("action_type",action).eq("status","approved").eq("body",opts.body??"").order("version",{ascending:false}).limit(1).maybeSingle();
     if(data) approval={version:data.version,approvedVersion:data.version,exactBody:opts.body??"",approvedBody:data.body};
   }
-  const result=decideAction({action,autonomy:settings.autonomy,paused:settings.paused,optedOut:opts.optedOut ?? false,...(approval ? {approval} : {})});
+  // Context overlays (e.g. workspace defaults) may only add defaults beneath the user's own rules;
+  // decideAction still applies hard locks, pause and budgets afterwards.
+  const autonomy=opts.autonomy?opts.autonomy(settings.autonomy):settings.autonomy;
+  const result=decideAction({action,autonomy,paused:settings.paused,optedOut:opts.optedOut ?? false,...(approval ? {approval} : {})});
   if(result.decision!=="allowed") {
-    await auditAction(userId,missionId,agent,action,result.decision,result.rule,opts.taskId);
+    await auditAction(userId,missionId,agent,action,result.decision,result.rule,opts.taskId,audit);
     if(result.decision==="waiting_approval" && opts.taskId) {
       const {error}=await sb.from("agent_action_approvals").upsert({user_id:userId,mission_id:missionId,task_id:opts.taskId,action_type:action,body:opts.body??"",status:"pending"},{onConflict:"task_id,action_type,version",ignoreDuplicates:true});
       if(error) throw new GuardrailStop("paused","approval_unavailable");
@@ -39,11 +45,11 @@ export async function enforceAction(userId: string, missionId: string, agent: st
     const {data,error}=await sb.rpc("reserve_agent_step",{_user:userId,_mission:missionId,_agent:agent,_day:localDate(new Date().toISOString(),settings.timezone),_daily:settings.daily,_monthly:settings.monthly});
     if(error || data!=="allowed") {
       const state=error?"paused":String(data);
-      await auditAction(userId,missionId,agent,action,state,state==="over_budget"?"account_ai_cap":"global_pause",opts.taskId);
+      await auditAction(userId,missionId,agent,action,state,state==="over_budget"?"account_ai_cap":"global_pause",opts.taskId,audit);
       throw new GuardrailStop(state,"account_ai_cap");
     }
   }
-  await auditAction(userId,missionId,agent,action,"allowed",result.rule,opts.taskId);
+  await auditAction(userId,missionId,agent,action,"allowed",result.rule,opts.taskId,audit);
 }
 export async function notebookContext(userId: string, agent: string) {
   const sb=await db();
@@ -62,4 +68,13 @@ export async function prospectOptedOut(userId: string, prospectId: string | null
   if(error||fe||!p) return true;
   const { optedOut }=await import("../desk");
   return optedOut(p,f??[]);
+}
+/** One hidden Team mission per user anchors workspace runs to the existing budgets, approvals and traces. */
+export async function ensureWorkspaceMission(userId: string) {
+  const sb=await db();
+  const {data:found}=await sb.from("agent_missions").select("id").eq("user_id",userId).eq("kind","workspace").order("created_at").limit(1).maybeSingle();
+  if(found) return found.id;
+  const {data,error}=await sb.from("agent_missions").insert({user_id:userId,kind:"workspace",title:"Workspace Rover",goal:"Requests from the shared workspace",status:"chat"}).select("id").single();
+  if(error||!data) throw new GuardrailStop("paused","mission_unavailable");
+  return data.id;
 }
