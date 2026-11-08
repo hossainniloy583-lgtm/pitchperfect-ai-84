@@ -87,10 +87,12 @@ export const removeLinkPreview = createServerFn({ method: "POST" }).middleware([
 
 /** Manual trigger: same once-per-day claim, off switch and Team pause as the scheduled run. */
 export const sendBriefNow = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: unknown) => z.object({ orgId: z.string().uuid().optional() }).parse(input ?? {}))
+  .handler(async ({ data, context }) => {
     await limit(context.userId);
     const { sendWorkspaceBrief } = await import("./workspace-brief.server");
-    return sendWorkspaceBrief(context.userId);
+    // The org is re-checked server-side (non-guest membership) inside sendWorkspaceBrief.
+    return sendWorkspaceBrief(context.userId, data.orgId ? { orgId: data.orgId } : {});
   });
 
 export const listMoveTargets = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])

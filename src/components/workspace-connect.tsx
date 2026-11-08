@@ -45,7 +45,7 @@ export function LinkPreviewList({ previews, canRemove, onRemove }: { previews: L
 }
 
 /** Notification-settings switch for the personal brief, plus a manual "send today's brief". */
-export function DailyBriefControl() {
+export function DailyBriefControl({ orgId }: { orgId?: string } = {}) {
   const client = useQueryClient();
   const brief = useQuery({ queryKey: ["daily-brief-setting"], queryFn: () => getDailyBrief() });
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ export function DailyBriefControl() {
   async function send() {
     setBusy(true);
     try {
-      const r = await sendBriefNow();
+      const r = await sendBriefNow({ data: orgId ? { orgId } : {} });
       const messages: Record<string, string> = { sent: "Today's brief is in your Rover DM.", already_sent: "Today's brief was already sent. Check your Rover DM.", off: "Turn the daily brief on first.", no_org: "Briefs need an organization where you're not a guest.", paused: "Your agents are paused, so Rover didn't send a brief." };
       toast[r.state === "sent" || r.state === "already_sent" ? "success" : "info"](messages[r.state] ?? "Done.");
       await client.invalidateQueries({ queryKey: ["chat-channels"] });
@@ -121,7 +121,7 @@ export function WorkspaceSettings({ orgId, onBack }: { orgId: string; onBack: ()
         <div className="flex items-center justify-between gap-3"><div><h3 id="preview-heading" className="font-semibold">Link previews</h3><p className="mt-1 text-sm text-muted-foreground">Show a title, description and image for the first two links in a message. Rover fetches them on its servers and only from public websites. {["owner", "admin"].includes(s.role) ? "" : "Only owners and admins can change this."}</p></div>
           <Switch aria-label="Link previews" checked={s.linkPreviews} disabled={busy || !["owner", "admin"].includes(s.role)} onCheckedChange={on => run(() => setOrgLinkPreviews({ data: { orgId, enabled: on } }), on ? "Link previews are on." : "Link previews are off.")} /></div>
       </section>
-      <section aria-labelledby="brief-heading" className="space-y-3"><h3 id="brief-heading" className="font-semibold">Daily brief</h3><DailyBriefControl /></section>
+      <section aria-labelledby="brief-heading" className="space-y-3"><h3 id="brief-heading" className="font-semibold">Daily brief</h3><DailyBriefControl orgId={orgId} /></section>
     </>}
   </div>;
 }

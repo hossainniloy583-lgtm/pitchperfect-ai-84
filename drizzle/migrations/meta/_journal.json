@@ -400,6 +400,13 @@
       "when": 1794130074976,
       "tag": "0056_workspace_connect_4b",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1794130843681,
+      "tag": "0057_share_cap_lock",
+      "breakpoints": true
     }
   ]
 }

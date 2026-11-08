@@ -22,7 +22,7 @@ const FUNCS = `from pg_proc p join pg_namespace n on n.oid = p.pronamespace wher
 // SECURITY DEFINER functions signed-in callers may run directly: caller-own RPCs used by
 // server functions, plus helpers evaluated inside RLS or storage policies (which run as the caller).
 const AUTHENTICATED_RPCS = [
-  "accept_workspace_invite", "agent_assign_command", "chat_command", "chat_heartbeat", "chat_list_channels",
+  "accept_workspace_invite", "agent_assign_command", "chat_command", "chat_heartbeat", "chat_list_channels", "connect_command",
   "create_workspace_invite", "create_workspace_org", "create_workspace_space", "doc_command", "inbox_command",
   "profile_command", "revoke_workspace_invite", "search_rate_check", "set_channel_notify", "work_command",
   "work_file_command",

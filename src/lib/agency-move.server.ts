@@ -28,7 +28,8 @@ export async function moveClientWorkspace(userDb: UserDb, userId: string, worksp
   const name = String(ws.name).trim().slice(0, 80) || "Client";
   let spaceId: string | null = null;
   if (ws.moved_space_id && ws.moved_org_id === orgId) spaceId = (await admin.from("spaces").select("id").eq("id", ws.moved_space_id).eq("org_id", orgId).maybeSingle()).data?.id ?? null;
-  if (!spaceId) spaceId = (await admin.from("spaces").select("id").eq("org_id", orgId).eq("kind", "client").ilike("name", name.replace(/[\\%_]/g, "\\$&")).limit(1).maybeSingle()).data?.id ?? null;
+  // Reuse only a client space the caller can already see (RLS), so a move never grants access to a space they lacked.
+  if (!spaceId) spaceId = (await userDb.from("spaces").select("id").eq("org_id", orgId).eq("kind", "client").ilike("name", name.replace(/[\\%_]/g, "\\$&")).limit(1).maybeSingle()).data?.id ?? null;
   if (!spaceId) {
     const { data: created, error } = await admin.from("spaces").insert({ org_id: orgId, name, kind: "client" }).select("id").single();
     if (error || !created) throw new Error("Could not create the client space.");
