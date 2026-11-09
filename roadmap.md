@@ -1,15 +1,15 @@
 # Roadmap
 
 ## Phase 4b — Connect Rover to the workspace
-- [ ] Prospects table: min widths, ellipsis + tooltip, horizontal scroll; check 1280/390
-- [ ] has_role server-only (verify no policy uses it)
-- [ ] Opt-in pipeline/Court update cards in one non-guest channel (settings, triggers, dedupe, 30/day, never blocks)
-- [ ] Link previews: SSRF-safe fetcher, 24h service-only cache, 60/org/min, org toggle, author remove
-- [ ] Daily brief in a read-only Rover DM (own data, timezone, once/day, off switch, manual send)
-- [ ] Move old Agency client workspace into a client space (idempotent, own rows, read-only banner)
-- [ ] Tests (sharing, guest refusal, SSRF, brief, import, isolation); full suite, type check, build
-- [ ] Browser 1280/390: card, preview, brief, move; clean fixtures; notes
-
+- [x] Prospects table: min widths, ellipsis + tooltip, horizontal scroll; checked 1280/390
+- [x] has_role server-only (no policy uses it) — migration 0055
+- [x] Opt-in pipeline/Court update cards in one non-guest channel (settings, triggers, dedupe, 30/day locked cap, never blocks) — 0056/0057
+- [x] Link previews: SSRF-checked fetcher, 24h service-only cache, 60/org/min, org toggle, author remove
+- [x] Daily brief in a read-only Rover DM (own data, timezone, once/day, off switch, manual send)
+- [x] Move old Agency client workspace into a client space (idempotent, own rows, read-only banner)
+- [x] Tests (sharing, guest refusal, SSRF, brief, import, isolation); full suite, type check
+- [x] Browser 1280/390: card, preview, brief, move; fixtures cleaned; notes
+- [ ] Later: pin preview fetch to the checked IP (DNS rebinding) if the runtime ever allows it; published cron brief run
 
 ## Phase 3b — Inbox, global search, profiles
 - [x] Migration 0052: notifications (body-free), settings, workspace profiles, fan-out triggers, due job, caller-own commands, search rate limit, trigram indexes; private avatar bucket

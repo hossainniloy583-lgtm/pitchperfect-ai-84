@@ -97,6 +97,11 @@ export const assignProspectWorkspace = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
     await agencyGuard(context.supabase as never, context.userId);
+    if (data.workspace_id) {
+      // A moved client workspace is read-only: nothing new can be added to it.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await (await import("./agency-move.server")).assertWorkspaceEditable(supabaseAdmin, context.userId, data.workspace_id);
+    }
 
     const { error } = await context.supabase
       .from("prospects")

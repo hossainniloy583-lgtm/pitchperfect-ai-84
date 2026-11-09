@@ -21,6 +21,7 @@ it.skipIf(!session)("live 4b: opt-in sharing cards, link previews, Rover DM brie
   const { moveClientWorkspace, assertWorkspaceEditable } = await import("../agency-move.server");
   const { GuardrailStop } = await import("../agents/guardrails.server");
 
+  const startedAt = new Date().toISOString();
   const uid = s.user.id, other = crypto.randomUUID(), guest = crypto.randomUUID(), outsider = crypto.randomUUID();
   const org = crypto.randomUUID(), foreign = crypto.randomUUID(), space = crypto.randomUUID(), clientSpace = crypto.randomUUID();
   const clientCh = crypto.randomUUID(), guestCh = crypto.randomUUID(), dm = crypto.randomUUID(), archivedCh = crypto.randomUUID(), foreignCh = crypto.randomUUID();
@@ -244,7 +245,7 @@ it.skipIf(!session)("live 4b: opt-in sharing cards, link previews, Rover DM brie
     await admin.from("prospects").delete().eq("id", prospect);
     await admin.from("update_shares").delete().in("user_id", [uid, other]);
     if (shareBefore) await admin.from("update_shares").insert(shareBefore);
-    await admin.from("update_share_log").delete().eq("user_id", uid).or(`dedupe_key.like.%${prospect}%,dedupe_key.like.court:${verification}%`);
+    await admin.from("update_share_log").delete().eq("user_id", uid).gte("created_at", startedAt);
     await admin.from("workspace_brief_log").delete().eq("user_id", uid).gte("brief_date", "2031-01-01");
     if (notifyBefore) await admin.from("notification_settings").update({ daily_brief: notifyBefore.daily_brief }).eq("user_id", uid);
     await admin.from("notifications").delete().in("org_id", [org, foreign]);
