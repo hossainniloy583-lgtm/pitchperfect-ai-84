@@ -138,7 +138,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
     for (const [channel, content] of Object.entries(report.outreach)) {
       if (!content || !channelAllowed(ent.plan, channel)) continue;
       const verification = checkClaims(content, claimCtx);
-      await supabase.from("outreach_messages").upsert(
+      const { data: saved } = await supabase.from("outreach_messages").upsert(
         {
           user_id: userId,
           prospect_id: prospect.id,
@@ -149,7 +149,8 @@ export const analyzeProspect = createServerFn({ method: "POST" })
           used_knowledge: knowledge.ids,
         },
         { onConflict: "prospect_id,channel" },
-      );
+      ).select("id").maybeSingle();
+      if (saved) await recordKnowledgeUse(userId, "outreach", saved.id, knowledge.ids);
       const { verifyOutreach } = await import("./verify/verify.server");
       await verifyOutreach(userId, prospect.id, channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown"));
     }

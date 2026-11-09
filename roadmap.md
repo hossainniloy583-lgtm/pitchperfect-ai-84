@@ -178,4 +178,5 @@
 - [x] Suggestions with verified quotes, dedupe/conflict labels, confirm/edit/dismiss/bulk
 - [x] Overview readiness, Facts (faq/objections/voice), Health (gaps, stale, conflicts), Ask with citations
 - [x] Tests (pure + live isolation), full suite, desktop/mobile browser checks, fixture cleanup
-- [ ] Use Knowledge (library chunks + citations) inside agents and drafts — later step
+- [x] K2: Knowledge used in analysis, drafts, @Rover, Team agents, brief and lead finder, with receipts and Verifier checks
+- [ ] K3: org/team knowledge

@@ -20,3 +20,12 @@
 ## Not yet
 - Library chunks and citations are not yet used by agents/drafts (facts still flow via retrieveBrain).
 - Real third-party websites and large/scanned PDFs (no OCR) not tested; published runtime not tested.
+
+## K2 — knowledge everywhere, with receipts (migration 0059)
+
+- One server-only helper: `src/lib/knowledge-context.server.ts` `getKnowledgeContext({ userId, workspaceId, task, query, limit, db?, budget? })`. Returns confirmed facts (Rules/Approvals, Disqualifiers, Do-not-contact, Voice/Tone always; others ranked by query), confirmed in-scope offers (`loadOffersForProspect`), up to 6 library chunks (caller: `knowledge_search`; service: owner-filtered full-text), and in-scope proof. Scope is always company + that one client. Items carry `fact:/offer:/chunk:/proof:<uuid>` ids; trimmed to ~3,500 tokens by priority; fenced as untrusted; chunks labelled REFERENCE (never a source of prices, results or client names). `retrieveBrain` delegates to it.
+- Wired into: prospect analysis (+ analysis-time drafts), outreach generate/regenerate (voice examples, banned phrases), @Rover chat replies (summoner's own knowledge for the channel's moved client workspace), Team agent context and artifacts, daily brief and lead-finder planning (ICP + disqualifiers).
+- Receipts: `used_knowledge text[]` (ids only, CHECK `knowledge_ids_valid`) on analyses, outreach_messages, agent_artifacts, agent_messages, messages; daily briefs keep ids in `items.used_knowledge`. `knowledge_uses` (owner SELECT, service writes) logs ids per output for "Used in N outputs this week". `getKnowledgeReceipt` reads items with the viewer's RLS; unreadable ids show as "private".
+- Verifier: confirmed facts/offers/proof feed price/number/client checks. Unsupported results and client names are critical; unsupported prices are warnings; do-not-contact matches are critical (block sending); banned Voice phrases are warnings. Same rule + sentence is reported once. AI may add findings citing known ids only. "Fix with knowledge" returns a rewrite (nothing saved until the user applies it); "This is true" and @Rover "Add to knowledge" create proposed facts.
+- Learning: 3+ edits removing a similar phrase (latest 30 edits) propose one Voice fact; respects per-agent learning switch and prospect opt-out; phrases changed by PII scrubbing are never proposed.
+- Tests: `knowledge-k2.test.ts` (pure), `knowledge-k2-live.test.ts` (client-scope isolation via service and caller paths, ids-only usage log, client write refusal, proposals only).
