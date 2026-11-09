@@ -40,7 +40,7 @@ export function checkClaims(text: string, ctx: ClaimContext): ClaimCheck {
     const client = s.match(CLIENT_RE);
     const clientName = client?.[4]?.replace(/[.'-]+$/, "");
     if (client && clientName && !proof.includes(clientName.toLowerCase())) issues.push({ sentence: s, rule: "unproven_client", severity: "critical", reason: `"${clientName}" is not listed in your service proof.`, suggestion: "Remove the client name or add it to your service proof first." });
-    if (RESULT_RE.test(s) && !/\d/.test(proof)) issues.push({ sentence: s, rule: "unproven_result", severity: "critical", reason: "Quotes a result that isn't in your saved proof.", suggestion: "Describe the approach instead of a number." });
+    if (RESULT_RE.test(s) && !(s.match(/\d+(?:\.\d+)?/g) ?? []).some((n) => new RegExp(`(^|[^\\d.])${n.replace(".", "\\.")}(?![\\d])`).test(proof))) issues.push({ sentence: s, rule: "unproven_result", severity: "critical", reason: "Quotes a result that isn't in your saved proof.", suggestion: "Describe the approach instead of a number." });
     if (SOCIAL_RE.test(s) && !ctx.socialFetched) issues.push({ sentence: s, rule: "unverified_social", severity: "critical", reason: "Social profile content was not fetched, so metrics can't be stated.", suggestion: "Leave out social metrics." });
     const t = s.match(TITLE_RE);
     if (t && t[3] && !titles.some((x) => x.includes(t[3]!.toLowerCase()))) issues.push({ sentence: s, rule: "unverified_title", severity: "warning", reason: `Job title "${t[3]}" isn't in the sources.`, suggestion: "Drop the title or confirm it." });

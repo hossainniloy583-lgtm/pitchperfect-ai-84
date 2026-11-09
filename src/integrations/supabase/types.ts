@@ -141,6 +141,7 @@ export type Database = {
           status: string
           title: string
           updated_at: string
+          used_knowledge: string[]
           user_id: string
           verdict: string | null
         }
@@ -156,6 +157,7 @@ export type Database = {
           status?: string
           title: string
           updated_at?: string
+          used_knowledge?: string[]
           user_id: string
           verdict?: string | null
         }
@@ -171,6 +173,7 @@ export type Database = {
           status?: string
           title?: string
           updated_at?: string
+          used_knowledge?: string[]
           user_id?: string
           verdict?: string | null
         }
@@ -303,6 +306,7 @@ export type Database = {
           identity_snapshot: Json | null
           meta: Json
           mission_id: string
+          used_knowledge: string[]
           user_id: string
         }
         Insert: {
@@ -313,6 +317,7 @@ export type Database = {
           identity_snapshot?: Json | null
           meta?: Json
           mission_id: string
+          used_knowledge?: string[]
           user_id: string
         }
         Update: {
@@ -323,6 +328,7 @@ export type Database = {
           identity_snapshot?: Json | null
           meta?: Json
           mission_id?: string
+          used_knowledge?: string[]
           user_id?: string
         }
         Relationships: [
@@ -882,6 +888,7 @@ export type Database = {
           id: string
           model: string | null
           prospect_id: string
+          used_knowledge: string[]
           user_id: string
           website_fetched: boolean
         }
@@ -893,6 +900,7 @@ export type Database = {
           id?: string
           model?: string | null
           prospect_id: string
+          used_knowledge?: string[]
           user_id: string
           website_fetched?: boolean
         }
@@ -904,6 +912,7 @@ export type Database = {
           id?: string
           model?: string | null
           prospect_id?: string
+          used_knowledge?: string[]
           user_id?: string
           website_fetched?: boolean
         }
@@ -2187,6 +2196,33 @@ export type Database = {
           },
         ]
       }
+      knowledge_uses: {
+        Row: {
+          citation: string
+          created_at: string
+          id: string
+          output_id: string | null
+          output_kind: string
+          user_id: string
+        }
+        Insert: {
+          citation: string
+          created_at?: string
+          id?: string
+          output_id?: string | null
+          output_kind: string
+          user_id: string
+        }
+        Update: {
+          citation?: string
+          created_at?: string
+          id?: string
+          output_id?: string | null
+          output_kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       lead_chat_messages: {
         Row: {
           chat_id: string
@@ -2652,6 +2688,7 @@ export type Database = {
           org_id: string
           parent_id: string | null
           previews_removed: boolean
+          used_knowledge: string[]
         }
         Insert: {
           agent_id?: string | null
@@ -2669,6 +2706,7 @@ export type Database = {
           org_id: string
           parent_id?: string | null
           previews_removed?: boolean
+          used_knowledge?: string[]
         }
         Update: {
           agent_id?: string | null
@@ -2686,6 +2724,7 @@ export type Database = {
           org_id?: string
           parent_id?: string | null
           previews_removed?: boolean
+          used_knowledge?: string[]
         }
         Relationships: [
           {
@@ -2912,6 +2951,7 @@ export type Database = {
           prospect_id: string
           tone: string | null
           updated_at: string
+          used_knowledge: string[]
           user_id: string
           verification: Json | null
         }
@@ -2923,6 +2963,7 @@ export type Database = {
           prospect_id: string
           tone?: string | null
           updated_at?: string
+          used_knowledge?: string[]
           user_id: string
           verification?: Json | null
         }
@@ -2934,6 +2975,7 @@ export type Database = {
           prospect_id?: string
           tone?: string | null
           updated_at?: string
+          used_knowledge?: string[]
           user_id?: string
           verification?: Json | null
         }
@@ -5254,6 +5296,7 @@ export type Database = {
         Returns: boolean
       }
       inbox_visible: { Args: { _id: string; _type: string }; Returns: boolean }
+      knowledge_ids_valid: { Args: { _ids: string[] }; Returns: boolean }
       knowledge_reserve_source: {
         Args: {
           _bytes: number

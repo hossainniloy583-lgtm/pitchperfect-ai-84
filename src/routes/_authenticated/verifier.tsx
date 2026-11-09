@@ -3,6 +3,8 @@ import { RulebookPanel, ProofPanel, ProofForm, PROOF_LABEL } from "@/components/
 import { CourtStats } from "@/components/court-stats";
 import { PROOF_FOR_RULE, type ProofKind } from "@/lib/verify/rules";
 import { listProof } from "@/lib/verify.functions";
+import { fixWithKnowledge, proposeKnowledgeFact } from "@/lib/knowledge.functions";
+import { KnowledgeReceipt } from "@/components/knowledge-receipt";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -107,7 +109,10 @@ const TONE = {
   neutral: { cls: "", Icon: null, label: "No claim" },
 } as const;
 
+const CLAIM_RULES = new Set(["unproven_result", "unproven_client", "price_not_in_offers"]);
 function CaseView({ id, onBack, onMoved }: { id: string; onBack: () => void; onMoved: (id: string) => void }) {
+  const [fix, setFix] = useState<{ rewrite: string; needsProof: boolean; used: string[] } | null>(null);
+  const [fixing, setFixing] = useState(false);
   const qc = useQueryClient();
   const fetchCase = useServerFn(getCase);
   const decide = useServerFn(courtDecide);
@@ -156,12 +161,23 @@ function CaseView({ id, onBack, onMoved }: { id: string; onBack: () => void; onM
     act.mutate({ action: "edit", body: data.body.replace(f.sentence, f.suggestion) });
   };
 
+  const runFix = async () => {
+    setFixing(true);
+    try { const r = await fixWithKnowledge({ data: { verificationId: id } }); if (r.ok) setFix({ rewrite: r.rewrite, needsProof: r.needsProof, used: r.used }); else toast.error(r.reason); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't rewrite."); } finally { setFixing(false); }
+  };
+  const markTrue = async (f: Finding) => {
+    const value = window.prompt("Add as fact (it lands in Knowledge → Suggestions for you to confirm):", f.sentence);
+    if (!value?.trim()) return;
+    try { await proposeKnowledgeFact({ data: { origin: "verifier", ref: id, section: f.rule === "unproven_client" || f.rule === "unproven_result" ? "proof" : "services", label: f.sentence.slice(0, 120), value: value.trim().slice(0, 2000), quote: f.sentence.slice(0, 600) } }); toast.success("Added to Knowledge suggestions"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't add it."); }
+  };
   const renderFinding = (f: Finding & { id: string }) => <div key={f.id} className="space-y-1 text-sm">
             <p className={cn("font-medium", f.severity === "critical" ? "text-destructive" : f.severity === "info" ? "text-muted-foreground" : "text-warning")}>{f.severity === "critical" ? "Critical" : f.severity === "info" ? "Reminder" : "Warning"} · <button type="button" className="underline-offset-2 hover:underline" onClick={() => navigate({ search: { tab: "rulebook", rule: f.rule } })}>{ruleLabel(f.rule)}</button>{f.origin === "ai" && <span className="ml-1 font-mono text-[10px] text-muted-foreground">AI</span>}</p>
             <p className="text-muted-foreground">{f.reason}</p>
             {f.resolved === "overruled" && <p className="text-xs text-muted-foreground">Overruled: {(f as { overrule_reason?: string }).overrule_reason}</p>}
             {f.suggestion && <p className="text-sm">Suggested: “{f.suggestion}”</p>}
-            {pending && f.resolved === "open" && <div className="flex flex-wrap gap-2 pt-1">{f.suggestion && <Button size="sm" variant="outline" onClick={() => applySuggestion(f)} disabled={act.isPending}><Sparkles className="mr-1 size-3.5" />Apply suggestion</Button>}{f.severity === "warning" && <Button size="sm" variant="ghost" onClick={() => setOverrule({ id: f.id, reason: "" })}>Overrule warning</Button>}{PROOF_FOR_RULE[f.rule] && <Button size="sm" variant="outline" onClick={() => setAttach({ id: f.id, kinds: PROOF_FOR_RULE[f.rule]!, adding: false })}><Paperclip className="mr-1 size-3.5" />Attach proof</Button>}{(f.rule === "stale_evidence" || f.rule === "stale_evidence_critical") && <Button size="sm" variant="outline" onClick={() => act.mutate({ action: "recheck_evidence" })} disabled={act.isPending}><RefreshCw className="mr-1 size-3.5" />Re-check evidence</Button>}</div>}
+            {pending && f.resolved === "open" && <div className="flex flex-wrap gap-2 pt-1">{f.suggestion && <Button size="sm" variant="outline" onClick={() => applySuggestion(f)} disabled={act.isPending}><Sparkles className="mr-1 size-3.5" />Apply suggestion</Button>}{f.severity === "warning" && <Button size="sm" variant="ghost" onClick={() => setOverrule({ id: f.id, reason: "" })}>Overrule warning</Button>}{PROOF_FOR_RULE[f.rule] && <Button size="sm" variant="outline" onClick={() => setAttach({ id: f.id, kinds: PROOF_FOR_RULE[f.rule]!, adding: false })}><Paperclip className="mr-1 size-3.5" />Attach proof</Button>}{(f.rule === "stale_evidence" || f.rule === "stale_evidence_critical") && <Button size="sm" variant="outline" onClick={() => act.mutate({ action: "recheck_evidence" })} disabled={act.isPending}><RefreshCw className="mr-1 size-3.5" />Re-check evidence</Button>}{CLAIM_RULES.has(f.rule) && <><Button size="sm" variant="outline" disabled={fixing} onClick={runFix}><Sparkles className="mr-1 size-3.5" />{fixing ? "Rewriting…" : "Fix with knowledge"}</Button><Button size="sm" variant="ghost" onClick={() => markTrue(f)}>This is true</Button></>}</div>}
             {attach?.id === f.id && <div className="space-y-2 rounded-xl border border-border p-3">
               <p className="text-xs text-muted-foreground">Pick {attach.kinds.map((k) => PROOF_LABEL[k].toLowerCase()).join(" or ")} proof. Rover re-checks and resolves this only if the rule now passes.</p>
               {attach.adding ? <ProofForm kinds={attach.kinds} onSaved={(pid) => act.mutate({ action: "attach_proof", findingId: f.id, proofId: pid })} onCancel={() => setAttach({ ...attach, adding: false })} /> : <>
@@ -194,6 +210,7 @@ function CaseView({ id, onBack, onMoved }: { id: string; onBack: () => void; onM
         <p className="leading-7">{support.map((s) => { const T = TONE[s.tone]; return <span key={s.index}><button type="button" onClick={() => setSel(sel === s.index ? null : s.index)} aria-pressed={sel === s.index} aria-label={`Sentence ${s.index + 1}: ${T.label}`} className={cn("rounded px-0.5 text-left underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary", T.cls, s.tone !== "neutral" && "underline decoration-2", sel === s.index && "ring-1 ring-primary")}>{T.Icon && <T.Icon className="mr-0.5 inline size-3 align-[-1px]" aria-hidden />}{s.text}</button>{" "}</span>; })}</p>
         {sentences.length === 0 && <p className="text-sm text-muted-foreground">No sentences to check.</p>}
         {wholeFindings.length > 0 && <div className="mt-4 space-y-3 rounded-2xl border border-border p-4"><p className="shell-label text-muted-foreground">Whole draft</p>{wholeFindings.map(renderFinding)}</div>}
+        {fix && <div className="mt-4 space-y-2 rounded-2xl border border-primary/30 p-4" data-testid="fix-with-knowledge"><p className="shell-label text-muted-foreground">Rewrite using only your knowledge</p><p className="whitespace-pre-wrap text-sm">{fix.rewrite}</p>{fix.needsProof && <p className="text-xs text-warning">Some claims need proof — use Attach proof.</p>}<KnowledgeReceipt ids={fix.used} /><div className="flex flex-wrap gap-2">{pending && <Button size="sm" onClick={() => { act.mutate({ action: "edit", body: fix.rewrite }); setFix(null); }} disabled={act.isPending || !fix.rewrite.trim()}>Use this rewrite</Button>}<Button size="sm" variant="ghost" onClick={() => setFix(null)}>Dismiss</Button></div></div>}
         {hasStale && pending && <p className="mt-3 text-xs text-muted-foreground">Some evidence is old. “Re-check evidence” re-captures the website (uses one AI step).</p>}
         {sel !== null && <div className="mt-4 space-y-3 rounded-2xl border border-border p-4" aria-live="polite">
           <p className="shell-label text-muted-foreground">Sentence {sel + 1}</p>

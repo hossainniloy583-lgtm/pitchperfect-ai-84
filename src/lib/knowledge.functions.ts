@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { KNOWLEDGE_LIMITS, checkUploadMeta, detectFileType } from "./knowledge";
+import { KNOWLEDGE_LIMITS, KNOWLEDGE_SECTIONS, checkUploadMeta, detectFileType } from "./knowledge";
 import { checkPreviewUrl } from "./link-safety";
 
 const uuid = z.string().uuid();
@@ -73,7 +73,8 @@ export const getKnowledge = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const [facts, ws, prof, svc, offers, proof, sources] = await Promise.all([
+    const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const [facts, ws, prof, svc, offers, proof, sources, usesRes] = await Promise.all([
       supabase.from("business_facts").select("id,section,label,value,workspace_id,source_kind,source_ref,source_id,quote,status,revision,checked_at,created_at").eq("user_id", userId).in("status", ["proposed", "confirmed"]).order("section").order("created_at").limit(2000),
       supabase.from("client_workspaces").select("id,name,moved_at").eq("user_id", userId).order("name"),
       supabase.from("profiles").select("agency_name,website,agency_description,target_markets,target_industries,outreach_tone").eq("id", userId).maybeSingle(),
@@ -81,7 +82,27 @@ export const getKnowledge = createServerFn({ method: "GET" })
       supabase.from("offers").select("id,title,status,workspace_id,fields").eq("user_id", userId).eq("is_current", true).limit(500),
       supabase.from("proof_items").select("id", { count: "exact", head: true }).eq("user_id", userId),
       supabase.from("knowledge_sources").select("id,workspace_id,kind,title,status,error,url,mime,bytes,chars,chunk_count,suggestion_count,file_path,created_at,deleted_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(500),
+      supabase.from("knowledge_uses").select("citation,output_id,output_kind").eq("user_id", userId).gte("created_at", weekAgo).limit(5000),
     ]);
+    // "Used in N outputs this week": distinct outputs per fact, and per source (via its chunks).
+    const useSets = new Map<string, Set<string>>();
+    const chunkIds = new Set<string>();
+    for (const u of usesRes.data ?? []) {
+      const key = u.citation;
+      if (key.startsWith("chunk:")) chunkIds.add(key.slice(6));
+      (useSets.get(key) ?? useSets.set(key, new Set()).get(key)!).add(`${u.output_kind}:${u.output_id ?? Math.random()}`);
+    }
+    if (chunkIds.size) {
+      const { data: ch } = await supabase.from("knowledge_chunks").select("id,source_id").in("id", [...chunkIds].slice(0, 500));
+      for (const c of ch ?? []) {
+        const outs = useSets.get(`chunk:${c.id}`);
+        if (!outs) continue;
+        const k = `source:${c.source_id}`;
+        const set = useSets.get(k) ?? useSets.set(k, new Set()).get(k)!;
+        outs.forEach((o) => set.add(o));
+      }
+    }
+    const usedThisWeek = Object.fromEntries([...useSets].filter(([k]) => k.startsWith("fact:") || k.startsWith("source:")).map(([k, v]) => [k, v.size]));
     const all = sources.data ?? [];
     const active = all.filter((s) => !s.deleted_at);
     return {
@@ -98,6 +119,7 @@ export const getKnowledge = createServerFn({ method: "GET" })
       proofCount: proof.count ?? 0,
       sources: active.map(({ file_path, ...s }) => ({ ...s, has_file: Boolean(file_path) })),
       removedSources: all.filter((s) => s.deleted_at).map((s) => ({ id: s.id, title: s.title })),
+      usedThisWeek,
       usage: { sources: active.length, bytes: active.reduce((n, s) => n + Number(s.bytes ?? 0), 0), maxSources: KNOWLEDGE_LIMITS.maxSources, maxBytes: KNOWLEDGE_LIMITS.maxTotalBytes },
     };
   });
@@ -322,5 +344,90 @@ export const askKnowledge = createServerFn({ method: "POST" })
         : e instanceof AiError && e.code === "denied" ? "AI access isn't available for this workspace right now."
         : "The AI service is unavailable. Try again later.";
       return { ok: false as const, reason };
+    }
+  });
+
+// ------------------------------------------------------------------ K2 receipts + proposals
+
+/** Receipt items for citation ids, read through the VIEWER's RLS client: anything they can't read is counted as private. */
+export const getKnowledgeReceipt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { ids: string[] }) => z.object({ ids: z.array(z.string().max(60)).max(80) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { parseCitation, splitReceipt, usedKnowledgeIds } = await import("./knowledge-context");
+    const ids = usedKnowledgeIds(data.ids);
+    const by = (k: string) => ids.map(parseCitation).filter((c) => c?.kind === k).map((c) => c!.id);
+    const sb = context.supabase;
+    const none = Promise.resolve({ data: [] as never[] });
+    const [facts, offers, chunks, proof] = await Promise.all([
+      by("fact").length ? sb.from("business_facts").select("id,section,label,value").in("id", by("fact")) : none,
+      by("offer").length ? sb.from("offers").select("id,title,fields").in("id", by("offer")) : none,
+      by("chunk").length ? sb.from("knowledge_chunks").select("id,text,source_id,knowledge_sources(title)").in("id", by("chunk")) : none,
+      by("proof").length ? sb.from("proof_items").select("id,title,detail,metric").in("id", by("proof")) : none,
+    ]);
+    const snip = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+    type Item = { cid: string; kind: "fact" | "offer" | "chunk" | "proof"; title: string; snippet: string; href: string };
+    const readable: Item[] = [
+      ...((facts.data ?? []) as { id: string; label: string; value: string }[]).map((f) => ({ cid: `fact:${f.id}`, kind: "fact" as const, title: f.label, snippet: snip(f.value), href: "/knowledge?tab=facts" })),
+      ...((offers.data ?? []) as { id: string; title: string; fields: Record<string, unknown> | null }[]).map((o) => ({ cid: `offer:${o.id}`, kind: "offer" as const, title: o.title, snippet: snip(typeof o.fields?.["price_range"] === "string" ? `Price: ${o.fields["price_range"] as string}` : String(o.fields?.["description"] ?? "")), href: "/settings?tab=offers" })),
+      ...((chunks.data ?? []) as { id: string; text: string; knowledge_sources: { title: string } | null }[]).map((c) => ({ cid: `chunk:${c.id}`, kind: "chunk" as const, title: c.knowledge_sources?.title ?? "Document", snippet: snip(c.text), href: "/knowledge?tab=library" })),
+      ...((proof.data ?? []) as { id: string; title: string; detail: string | null; metric: string | null }[]).map((p) => ({ cid: `proof:${p.id}`, kind: "proof" as const, title: p.title, snippet: snip([p.metric, p.detail].filter(Boolean).join(" · ")), href: "/verifier?tab=proof" })),
+    ];
+    return splitReceipt(ids, readable);
+  });
+
+/** "Add as fact" from the Verifier ("this is true") or from an @Rover "not in your knowledge" reply. Always PROPOSED. */
+export const proposeKnowledgeFact = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { origin: "verifier" | "chat"; ref: string; section: string; label: string; value: string; quote?: string | null; workspace_id?: string | null }) =>
+    z.object({ origin: z.enum(["verifier", "chat"]), ref: uuid, section: z.enum(KNOWLEDGE_SECTIONS), label: z.string().trim().min(1).max(120), value: z.string().trim().min(1).max(2000), quote: z.string().trim().max(600).nullable().optional(), workspace_id: scope }).parse(d))
+  .handler(async ({ data, context }) => {
+    await limit(context.userId, "write");
+    await assertWorkspace(context.supabase, context.userId, data.workspace_id);
+    if (data.origin === "verifier") {
+      const { data: v } = await context.supabase.from("verifications").select("id").eq("id", data.ref).eq("user_id", context.userId).maybeSingle();
+      if (!v) throw new Error("Case not found.");
+    } else {
+      const db = await adminDb();
+      const { data: run } = await db.from("workspace_agent_runs").select("id").eq("reply_message_id", data.ref).eq("summoner_id", context.userId).maybeSingle();
+      if (!run) throw new Error("Only the person who asked Rover can add this to their knowledge.");
+    }
+    const { error } = await (await adminDb()).from("business_facts").insert({
+      user_id: context.userId, workspace_id: data.workspace_id ?? null, section: data.section, label: data.label, value: data.value, quote: data.quote ?? null,
+      source_kind: data.origin, source_ref: data.origin === "verifier" ? "you confirmed in Verifier" : "asked @Rover in chat", status: "proposed",
+    });
+    if (error) throw new Error("Could not add the suggestion.");
+    return { ok: true };
+  });
+
+/** "Fix with knowledge": a rewrite that keeps only claims backed by cited knowledge, or says proof is needed. Nothing is saved. */
+export const fixWithKnowledge = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { verificationId: string }) => z.object({ verificationId: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: v } = await supabase.from("verifications").select("id,source_kind,source_id,prospect_id").eq("id", data.verificationId).eq("user_id", userId).maybeSingle();
+    if (!v) throw new Error("Case not found.");
+    await limit(userId, "knowledge_ask");
+    const { loadSource } = await import("./verify/verify.server");
+    const src = await loadSource(await adminDb(), userId, v.source_kind as never, v.source_id);
+    if (!src) throw new Error("Draft not found.");
+    const { data: fs } = await supabase.from("verification_findings").select("sentence,reason,rule").eq("verification_id", v.id).eq("resolved", "open").limit(20);
+    const workspaceId = v.prospect_id ? (await supabase.from("prospects").select("workspace_id").eq("id", v.prospect_id).eq("user_id", userId).maybeSingle()).data?.workspace_id ?? null : null;
+    const { getKnowledgeContext } = await import("./knowledge-context.server");
+    const k = await getKnowledgeContext({ db: supabase, userId, workspaceId, task: "verify", query: src.body.slice(0, 300), budget: 2500 });
+    const { responsesObject } = await import("./ai-responses.server");
+    const { AiError } = await import("./ai.server");
+    const { fenceUntrusted } = await import("./agents/guardrails");
+    try {
+      const out = await responsesObject<{ rewrite: string; used_ids: string[]; needs_proof: boolean }>({
+        instructions: `Rewrite the draft so every price, result, percentage and client name is backed by an AUTHORITATIVE or PROOF knowledge item; remove or soften anything unsupported. Keep the tone and length. Use banned-phrase rules from Voice. Do not add citation ids to the text. List the ids you relied on in used_ids. If a key claim can only be fixed by adding proof, set needs_proof true.\n${k.prompt || "No knowledge is available: remove unsupported claims."}`,
+        user: `Draft:\n${fenceUntrusted(src.body.slice(0, 6000))}\n\nVerifier findings:\n${fenceUntrusted(fs ?? [])}`,
+        schema: { type: "object", additionalProperties: false, required: ["rewrite", "used_ids", "needs_proof"], properties: { rewrite: { type: "string" }, used_ids: { type: "array", items: { type: "string" } }, needs_proof: { type: "boolean" } } },
+      });
+      const known = new Set(k.ids);
+      return { ok: true as const, rewrite: String(out.rewrite ?? "").slice(0, 8000), used: (out.used_ids ?? []).filter((x) => known.has(x)), needsProof: Boolean(out.needs_proof) };
+    } catch (e) {
+      return { ok: false as const, reason: e instanceof AiError && e.code === "credits" ? "AI credits are exhausted." : "The AI service is unavailable. Try again later." };
     }
   });

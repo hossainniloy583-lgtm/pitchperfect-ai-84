@@ -18,9 +18,11 @@ export const BUILTIN_RULES: BuiltinRule[] = [
   { id: "unfilled_placeholder", name: "Unfilled placeholder", example: "Hi {first_name}, …", severity: "critical", locked: true, lockReason: LOCK },
   { id: "wrong_prospect", name: "Names a different business or city", example: "Hi Bella Pizza team (to Cafe Rio).", severity: "critical", locked: true, lockReason: LOCK },
   { id: "unsupported_guarantee", name: "Guarantees an outcome", example: "We guarantee 50 new leads a month.", severity: "critical", locked: true, lockReason: LOCK },
-  { id: "price_not_in_offers", name: "Price that isn't in your offers", example: "It's only $499.", severity: "critical", locked: true, lockReason: LOCK },
+  { id: "price_not_in_offers", name: "Price that isn't in your offers", example: "It's only $499.", severity: "warning", locked: true, lockReason: LOCK },
   { id: "unmeasured_performance", name: "Speed, ranking or traffic claim without measurement", example: "Your site loads in 8 seconds.", severity: "critical", locked: true, lockReason: LOCK },
   { id: "stale_evidence_critical", name: "Re-check needed: evidence too old or undated", example: "A fact backed only by a 7-month-old capture.", severity: "critical", locked: true, lockReason: LOCK },
+  { id: "do_not_contact", name: "Prospect is on your do-not-contact list", example: "Drafting to a company in Knowledge → Do-not-contact.", severity: "critical", locked: true, lockReason: LOCK },
+  { id: "voice_banned_phrase", name: "Uses a phrase your Voice bans", example: "“I hope this finds you well” (banned in Knowledge → Voice).", severity: "warning", locked: false },
   { id: "unverified_title", name: "Job title not found in sources", example: "As the CEO of …", severity: "warning", locked: false },
   { id: "stale_evidence", name: "Evidence is getting old", example: "Backed only by a 100-day-old capture.", severity: "warning", locked: false },
   { id: "fake_urgency", name: "Fake urgency", example: "Last chance — only today!", severity: "warning", locked: false },
@@ -40,7 +42,11 @@ export type RuleContext = {
   channel?: string | null; // email, linkedin, follow_up, proposal...
   firstTouch?: boolean;
   isProposal?: boolean;
+  banned?: string[]; // Knowledge → Voice banned phrases
+  doNotContact?: string | null; // matched do-not-contact entry, if the prospect is on the list
+  knownNumbers?: number[]; // numbers from confirmed facts, offers and proof (results/percentages)
 };
+const PERCENT = /\b\d+(?:\.\d+)?\s?(?:%|percent\b|x\b)/i;
 
 const PLACEHOLDER = /\{\{?\s*[a-z_ ]{2,30}\s*\}?\}|\[(?:first ?name|name|company|business|city|your name|insert[^\]]*)\]|<\s*(?:company|name|first_name|business)\s*>|\bTODO\b|\blorem ipsum\b/i;
 const GUARANTEE = /\b(guarantee[ds]?|100% results|risk[- ]free|promise[ds]?)\b/i;
@@ -69,7 +75,7 @@ export function runBuiltinRules(text: string, ctx: RuleContext): RuleIssue[] {
     if (PLACEHOLDER.test(s)) out.push({ sentence: s, rule: "unfilled_placeholder", severity: "critical", reason: "A placeholder was left in the draft.", suggestion: "Replace the placeholder with the real detail." });
     if (GUARANTEE.test(s) && OUTCOME.test(s.replace(GUARANTEE, ""))) out.push({ sentence: s, rule: "unsupported_guarantee", severity: "critical", reason: "Promises or guarantees an outcome.", suggestion: "Describe what you'd do, not a guaranteed result." });
     const prices = s.match(PRICE) ?? [];
-    if (prices.length && prices.some((pr) => priceNumbers(pr).some((n) => !allowedPrices.has(n)))) out.push({ sentence: s, rule: "price_not_in_offers", severity: "critical", reason: "Quotes a price that isn't in your saved offers.", suggestion: "Remove the price or add it to an offer first." });
+    if (prices.length && prices.some((pr) => priceNumbers(pr).some((n) => !allowedPrices.has(n)))) out.push({ sentence: s, rule: "price_not_in_offers", severity: "warning", reason: "Quotes a price that isn't in your saved offers.", suggestion: "Remove the price or add it to an offer first." });
     if (PERF.test(s) && !perfEvidence) out.push({ sentence: s, rule: "unmeasured_performance", severity: "critical", reason: "States a speed, ranking or traffic figure Rover never measured.", suggestion: "Leave out performance numbers." });
     if (URGENCY.test(s) && !(ctx.offerText && URGENCY.test(ctx.offerText))) out.push({ sentence: s, rule: "fake_urgency", severity: "warning", reason: "Creates urgency your offers don't back up.", suggestion: "Remove the deadline." });
     if (DISPARAGE.test(s)) out.push({ sentence: s, rule: "competitor_disparagement", severity: "warning", reason: "Criticises a competitor or current provider.", suggestion: "Focus on what you'd improve instead." });
@@ -96,6 +102,21 @@ export function runBuiltinRules(text: string, ctx: RuleContext): RuleIssue[] {
       if (m?.[1] && norm(m[1]) !== norm(p.city) && !norm(p.city).includes(norm(m[1]))) out.push({ sentence: s, rule: "wrong_prospect", severity: "critical", reason: `Mentions ${m[1]}, but this prospect is in ${p.city}.`, suggestion: `Use ${p.city}.` });
     }
   }
+  // Knowledge K2: results/percentages must match a confirmed fact, offer or proof item.
+  if (ctx.knownNumbers) {
+    const known = new Set(ctx.knownNumbers);
+    for (const s of sents) {
+      if (!PERCENT.test(s) || PERF.test(s)) continue;
+      const nums = (s.match(/\d+(?:\.\d+)?(?=\s?(?:%|percent\b|x\b))/gi) ?? []).map(Number);
+      if (nums.some((n) => !known.has(n))) out.push({ sentence: s, rule: "unproven_result", severity: "critical", reason: "Unsupported claim: this result isn't in your confirmed facts, offers or proof.", suggestion: "Remove the number, or add it as proof first." });
+    }
+  }
+  for (const ph of ctx.banned ?? []) {
+    const l = ph.toLowerCase();
+    const s = sents.find((x) => x.toLowerCase().includes(l));
+    if (s) out.push({ sentence: s, rule: "voice_banned_phrase", severity: "warning", reason: `Uses a phrase your Voice bans: “${ph}”.`, suggestion: "Rephrase it in your own voice." });
+  }
+  if (ctx.doNotContact) out.push({ sentence: "", rule: "do_not_contact", severity: "critical", reason: `This prospect matches your do-not-contact list (“${ctx.doNotContact}”). Sending is blocked.`, suggestion: "Don't contact them, or remove the entry from Knowledge first." });
   const cold = ctx.channel === "email" && ctx.firstTouch !== false;
   if (cold && words(text) > 180) out.push({ sentence: "", rule: "too_long_cold_email", severity: "warning", reason: `This first email is ${words(text)} words; keep it under 180.`, suggestion: "Cut it down to the one point that matters." });
   if (cold && !OPT_OUT.test(text)) out.push({ sentence: "", rule: "missing_opt_out", severity: "warning", reason: "A cold first email should tell them how to opt out.", suggestion: "If this isn't relevant, just reply “no” and I won't follow up." });

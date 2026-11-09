@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { resolveAgent, useAgentIdentities, ARTIFACT_LABELS, MISSION_STATUS_LABEL, MISSION_TEMPLATES, type AgentId } from "@/lib/agents/registry";
 import { artifactAction, controlMission, createMission, getMission, getMissionTrace, listMissions, sendMissionMessage, tickMission } from "@/lib/agents.functions";
 import { canApprove } from "@/lib/agents/policy";
+import { KnowledgeReceipt } from "@/components/knowledge-receipt";
 
 const ACTIVE = new Set(["running", "planning"]);
 
@@ -489,6 +490,7 @@ function ArtifactDialog({ artifact: a, onClose, onChanged }: { artifact: Mission
         ) : (
           <div className="prose prose-sm max-w-none dark:prose-invert"><ReactMarkdown>{a.body}</ReactMarkdown></div>
         )}
+        <KnowledgeReceipt ids={(a as { used_knowledge?: string[] }).used_knowledge} />
         <div className="flex flex-wrap gap-2 border-t border-border pt-3">
           {edit !== null ? (
             <><Button size="sm" onClick={() => act.mutate({ action: "edit", body: edit })} disabled={act.isPending}>Save draft</Button><Button size="sm" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button></>

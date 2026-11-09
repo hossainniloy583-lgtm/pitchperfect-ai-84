@@ -70,6 +70,7 @@ RULES:
 - If a social profile URL was supplied but no content was fetched, say "Social profile provided - detailed content analysis unavailable" rather than inventing posting habits.
 - If website content could not be fetched, say so and analyse only what is known.
 - Recommend ONLY services from the user's confirmed offered services list, using the exact service name. Respect each service's disqualifiers and regions. If no listed service fits, return an empty recommended_services array and never invent a service.
+- If BUSINESS KNOWLEDGE is supplied, it is the user's own business context. Recommendations still come ONLY from the confirmed offered services list. When a Disqualifier (or an offer's disqualifiers) applies to this prospect, lower the fit rating and say why in score_components.fit.reason, citing the knowledge id in brackets, e.g. "Disqualified: they are a gambling brand [fact:…]". Never take prices, results, percentages or client names from REFERENCE items; never invent them.
 - Focus on commercial impact, never on insulting the prospect. Frame findings as opportunities, not failures.
 - Keep outreach human, specific and concise. Never use "Dear Sir/Madam", "I hope this message finds you well", "leading digital agency", or generic compliments. Structure: specific observation -> potential impact -> simple solution -> low-friction CTA.
 

@@ -45,6 +45,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CrmPanel } from "@/components/crm-panel";
 import { WatchProspect } from "@/components/work-desk";
 import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-shared";
+import { KnowledgeReceipt } from "@/components/knowledge-receipt";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -364,7 +365,10 @@ function ProspectDetail() {
           </Button>
         </div>
       ) : (
-        <ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} />
+        <>
+          <div className="mt-4"><KnowledgeReceipt ids={(analysis as { used_knowledge?: string[] } | undefined)?.used_knowledge} /></div>
+          <ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} />
+        </>
       )}
          </TabsContent>
          <TabsContent value="outreach" className="mt-0">
@@ -686,7 +690,7 @@ function OutreachPanel({
   contactEmail,
 }: {
   prospectId: string;
-  messages: { id: string; channel: string; content: string }[];
+  messages: { id: string; channel: string; content: string; used_knowledge?: string[] }[];
   onChanged: () => Promise<void>;
   plan: string;
   outreachUsed: number;
@@ -771,6 +775,7 @@ function OutreachPanel({
                <ClaimCheckNote check={(message as any)?.verification} />
                {message && <DraftOpenCheck prospectId={prospectId} channel={c.key} body={message.content}/>}
                <CourtBadge prospectId={prospectId} channel={c.key}/>
+               {message && <div className="mt-2"><KnowledgeReceipt ids={message.used_knowledge} /></div>}
                {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the prospect report available when this draft was generated. Review observed and inferred findings in the Research tab before sending.</details>}
               <div className="mt-4 flex flex-wrap gap-2 print:hidden">
                  <Button size="sm" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] ?? message?.content ?? "" } }); await onChanged(); toast.success("Draft saved"); } catch { toast.error("Could not save draft"); } }}>Save draft</Button>

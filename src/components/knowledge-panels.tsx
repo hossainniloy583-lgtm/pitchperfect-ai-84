@@ -219,6 +219,10 @@ function sourceBadge(f: Fact, removed: Set<string>) {
   return ({ manual: "Typed in", website: "From website", upload: "From a file", text: "From pasted text", doc: "From workspace doc", document: "From a document", legacy: "From Settings" } as Record<string, string>)[f.source_kind] ?? f.source_kind;
 }
 
+function UsedThisWeek({ n }: { n: number | undefined }) {
+  return <span className="text-xs text-muted-foreground" data-testid="used-this-week">{n ? `Used in ${n} output${n === 1 ? "" : "s"} this week` : "Not used this week"}</span>;
+}
+
 function FactRow({ fact, scope, badge, onChanged, extra }: { fact: Fact; scope: string; badge: string; onChanged: () => void; extra?: React.ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
@@ -288,7 +292,7 @@ export function FactsTab({ data, onAddFact }: { data: KnowledgeData; onAddFact: 
         return (
           <section key={s} className="border-b border-border pb-5">
             <h2 className="font-semibold">{SECTION_LABEL[s]} <span className="text-sm font-normal text-muted-foreground">({items.length})</span></h2>
-            {items.length ? <div className="mt-3 space-y-3">{items.map((f) => <FactRow key={f.id} fact={f} scope={wsName(f.workspace_id)} badge={sourceBadge(f, removed)} onChanged={refresh} />)}</div>
+            {items.length ? <div className="mt-3 space-y-3">{items.map((f) => <FactRow key={f.id} fact={f} scope={wsName(f.workspace_id)} badge={sourceBadge(f, removed)} onChanged={refresh} extra={<UsedThisWeek n={data.usedThisWeek?.[`fact:${f.id}`]} />} />)}</div>
               : <p className="mt-2 text-sm text-muted-foreground">Nothing confirmed yet.</p>}
           </section>
         );
@@ -468,6 +472,7 @@ export function LibraryTab({ data }: { data: KnowledgeData }) {
                     {KIND_LABEL[s.kind as keyof typeof KIND_LABEL] ?? s.kind} · {wsName(s.workspace_id)} · {format(new Date(s.created_at), "d MMM yyyy")}
                     {s.status === "ready" && ` · ${s.chars.toLocaleString()} characters · ${s.chunk_count} passages · ${s.suggestion_count} suggestions`}
                   </p>
+                  <UsedThisWeek n={data.usedThisWeek?.[`source:${s.id}`]} />
                   {s.status === "failed" && <p className="mt-1 text-sm text-destructive">{s.error ?? "Processing failed."}</p>}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1">

@@ -30,6 +30,7 @@ export async function recordDraftEdit(userId: string, missionId: string, agent: 
   const sb = await db();
   const { error } = await sb.from("agent_draft_edits").insert({ user_id: userId, agent_id: agent, artifact_id: artifactId, before_body: before.slice(0, 8000), after_body: after.slice(0, 8000) });
   if (error) return;
+  { const { learnFromDraftEdit } = await import("../knowledge-learning.server"); await learnFromDraftEdit(userId, agent, artifactId, before, after, { store: false }).catch(() => {}); }
   const { count } = await sb.from("agent_draft_edits").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("agent_id", agent);
   if (!shouldLearnFromEdits(count ?? 0)) return;
   try {

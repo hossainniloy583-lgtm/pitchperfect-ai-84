@@ -39,6 +39,8 @@ export const analyzeProspect = createServerFn({ method: "POST" })
        import("./offers.server").then((m) => m.loadOffersForProspect(supabase, userId, prospect.workspace_id ?? null)).then((data) => ({ data })),
     ]);
     const profile = profileRes.data;
+    const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
+    const knowledge = await getKnowledgeContext({ db: supabase, userId, workspaceId: prospect.workspace_id ?? null, task: "analysis", query: [prospect.business_name, prospect.industry, prospect.city, prospect.country, prospect.notes].filter(Boolean).join(" ") });
 
     const snapshot = prospect.website ? await fetchSiteSnapshot(prospect.website) : null;
 
@@ -70,7 +72,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
 
     let report;
     try {
-      const raw = await callAi({ system: ANALYST_SYSTEM_PROMPT, user: prompt, json: true });
+      const raw = await callAi({ system: ANALYST_SYSTEM_PROMPT, user: knowledge.prompt ? `${prompt}\n\n${knowledge.prompt}` : prompt, json: true });
       report = validateReport(extractJson(raw));
       const { filterRecommendations } = await import("./offers");
       const titles = (servicesRes.data ?? []).map((x) => x.service_name);
@@ -107,10 +109,12 @@ export const analyzeProspect = createServerFn({ method: "POST" })
         analysis_json: report as unknown as never,
         website_fetched: Boolean(snapshot?.ok),
         model: DEFAULT_MODEL,
+        used_knowledge: knowledge.ids,
       })
       .select()
       .single();
     if (insertErr) throw new Error("ANALYSIS_FAILED");
+    await recordKnowledgeUse(userId, "analysis", analysis.id, knowledge.ids);
 
     await supabase
       .from("prospects")
@@ -142,6 +146,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
           content,
           tone: profile?.outreach_tone ?? "Professional",
           verification: verification as never,
+          used_knowledge: knowledge.ids,
         },
         { onConflict: "prospect_id,channel" },
       );
@@ -211,6 +216,9 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
 
     if (!analysisRes.data) throw new Error("Run an analysis for this prospect first.");
     const profile = profileRes.data;
+    const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
+    const knowledge = await getKnowledgeContext({ db: supabase, userId, workspaceId: prospect.workspace_id ?? null, task: "outreach", query: [prospect.business_name, prospect.industry, data.channel, data.adjustment, prospect.recommended_service].filter(Boolean).join(" ") });
+    const { outreachKnowledgeNote } = await import("./knowledge-context");
 
     const prompt = buildOutreachPrompt({
       channel: data.channel,
@@ -226,7 +234,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       adjustment: data.adjustment ?? null,
        aiContext: profile?.ai_context ?? {},
        serviceDetails: servicesRes.data ?? [],
-    });
+    }) + outreachKnowledgeNote(knowledge);
 
     let content: string;
     let verification;
@@ -255,12 +263,14 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
         content,
         tone: profile?.outreach_tone ?? "Professional",
         verification: verification as never,
+        used_knowledge: knowledge.ids,
       },
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
+    { const { data: row } = await supabase.from("outreach_messages").select("id").eq("prospect_id", prospect.id).eq("user_id", userId).eq("channel", data.channel).maybeSingle(); await recordKnowledgeUse(userId, "outreach", row?.id ?? null, knowledge.ids); }
     { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
-    return { charge: true, value: { content, verification } };
+    return { charge: true, value: { content, verification, used_knowledge: knowledge.ids } };
       });
     } catch (e) {
       if (e instanceof UsageError) throw new Error(e.code === "over_limit" ? "OUTREACH_LIMIT" : "OUTREACH_FAILED");
@@ -284,6 +294,7 @@ export const saveOutreach = createServerFn({ method: "POST" })
     const { checkClaims } = await import("./claim-check");
     const { loadClaimContext } = await import("./claim-check.server");
     const verification = checkClaims(data.content.slice(0, 8000), await loadClaimContext(context.supabase, context.userId, data.prospect_id));
+    const { data: before } = await context.supabase.from("outreach_messages").select("content").eq("prospect_id", data.prospect_id).eq("user_id", context.userId).eq("channel", data.channel).maybeSingle();
     const { error } = await context.supabase.from("outreach_messages").upsert(
       {
         user_id: context.userId,
@@ -295,6 +306,10 @@ export const saveOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
+    if (before?.content && before.content !== data.content) {
+      const { learnFromDraftEdit } = await import("./knowledge-learning.server");
+      await learnFromDraftEdit(context.userId, "writer", null, before.content, data.content.slice(0, 8000), { prospectId: data.prospect_id }).catch(() => {});
+    }
     { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(context.userId, data.prospect_id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { ok: true, verification };
   });

@@ -17,9 +17,9 @@ export class RoverRefusal extends Error {}
 async function admin() { return (await import("@/integrations/supabase/client.server")).supabaseAdmin; }
 const nowIso = () => new Date().toISOString();
 
-async function postRover(orgId: string, channelId: string, rootId: string, body: string) {
+async function postRover(orgId: string, channelId: string, rootId: string, body: string, usedKnowledge: string[] = []) {
   const db = await admin();
-  const { data, error } = await db.from("messages").insert({ org_id: orgId, channel_id: channelId, author_id: null, author_kind: "agent", agent_id: "rover", parent_id: rootId, body: body.slice(0, 7900) }).select("id").single();
+  const { data, error } = await db.from("messages").insert({ org_id: orgId, channel_id: channelId, author_id: null, author_kind: "agent", agent_id: "rover", parent_id: rootId, body: body.slice(0, 7900), used_knowledge: usedKnowledge }).select("id").single();
   if (error || !data) throw new Error("reply_unavailable");
   return data.id;
 }
@@ -149,13 +149,21 @@ async function execute(x: Exec) {
   const { loadRoverContext } = await import("./rover-reads");
   const context = await loadRoverContext(sb, scope.channelId, rootId, label);
   const prompt = buildRoverPrompt({ intent, request: x.request, ...context });
+  // Knowledge K2: the SUMMONER's own knowledge (company + the client this space was moved from), read with their RLS client.
+  const clientWs = x.channelSpaceId ? (await sb.from("client_workspaces").select("id").eq("user_id", userId).eq("moved_space_id", x.channelSpaceId).maybeSingle()).data?.id ?? null : null;
+  const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
+  const { ROVER_KNOWLEDGE_NOTE } = await import("./knowledge-context");
+  const knowledge = await getKnowledgeContext({ db: sb, userId, workspaceId: clientWs, task: "chat", query: x.request, budget: 2500 }).catch(() => null);
+  const userPrompt = knowledge?.prompt ? `${prompt.user}\n\n${knowledge.prompt}\n${ROVER_KNOWLEDGE_NOTE}` : prompt.user;
   const { callAi, extractJson } = await import("./ai.server");
-  const raw = await callAi({ system: prompt.system, user: prompt.user, json: true });
+  const raw = await callAi({ system: prompt.system, user: userPrompt, json: true });
   const out: RoverOutput = parseRoverOutput(extractJson(raw));
   const tokens = { in: Math.ceil((prompt.system.length + prompt.user.length) / 4), out: Math.ceil(raw.length / 4) };
   await db.from("workspace_agent_runs").update({ ai_steps: 1, tokens_in: tokens.in, tokens_out: tokens.out }).eq("id", runId);
   const done = async (body: string, patch: Database["public"]["Tables"]["workspace_agent_runs"]["Update"] = {}, outcome = "done") => {
-    const reply = await postRover(scope.orgId, scope.channelId, rootId, body);
+    const used = knowledge?.ids ?? [];
+    const reply = await postRover(scope.orgId, scope.channelId, rootId, body, used);
+    await recordKnowledgeUse(userId, "chat_reply", reply, used);
     await finish({ status: outcome === "waiting_approval" ? "waiting_approval" : "done", outcome, reply_message_id: reply, ...patch });
     await auditRun(userId, missionId, scope, action, outcome, intent, tokens);
     return { state: outcome as "done" | "waiting_approval", runId, replyId: reply };
