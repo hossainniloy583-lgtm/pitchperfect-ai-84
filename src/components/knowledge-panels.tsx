@@ -23,6 +23,7 @@ import {
   matchable, staleFacts, type Essential, type KnowledgeSection,
 } from "@/lib/knowledge";
 import { cn } from "@/lib/utils";
+import { PublishButton } from "@/components/org-knowledge-panels";
 
 export type KnowledgeData = Awaited<ReturnType<typeof getKnowledge>>;
 type Fact = KnowledgeData["facts"][number];
@@ -258,6 +259,7 @@ function FactRow({ fact, scope, badge, onChanged, extra }: { fact: Fact; scope: 
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>{proposed ? "Edit" : "Correct"}</Button>
             {proposed ? <Button size="sm" variant="ghost" onClick={() => run(dismissSuggestion({ data: { id: fact.id } }), "Dismissed")}>Dismiss</Button>
               : <Button size="sm" variant="ghost" onClick={() => run(forgetFact({ data: { id: fact.id } }), "Forgotten")}>Forget</Button>}
+            {!proposed && <PublishButton kind="fact" id={fact.id} />}
             {fact.quote && <Button size="sm" variant="ghost" aria-expanded={showQuote} onClick={() => setShowQuote((v) => !v)}>{showQuote ? "Hide quote" : "Show quote"}</Button>}
           </div>
         </>
@@ -478,6 +480,7 @@ export function LibraryTab({ data }: { data: KnowledgeData }) {
                 <div className="flex shrink-0 flex-wrap items-center gap-1">
                   <Badge variant={s.status === "failed" ? "destructive" : s.status === "ready" ? "secondary" : "outline"}>{s.status === "processing" ? "Processing" : s.status === "ready" ? "Ready" : "Failed"}</Badge>
                   {s.has_file && <Button size="sm" variant="ghost" onClick={() => open(s.id)} aria-label={`Download ${s.title}`}><Download className="h-4 w-4" /></Button>}
+                  {s.status === "ready" && <PublishButton kind="source" id={s.id} />}
                   {s.kind === "doc" && s.url?.startsWith("/workspace?") && <Button size="sm" variant="ghost" asChild><a href={s.url}>Open doc</a></Button>}
                   {s.kind === "website" && s.url && /^https?:\/\//.test(s.url) && <Button size="sm" variant="ghost" asChild><a href={s.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Open ${s.title}`}><ExternalLink className="h-4 w-4" /></a></Button>}
                   <Button size="sm" variant="ghost" aria-label={`Delete ${s.title}`} disabled={del.isPending} onClick={() => { if (window.confirm(`Delete “${s.title}”? Its file, passages and unconfirmed suggestions are removed. Confirmed facts stay.`)) del.mutate(s.id); }}><Trash2 className="h-4 w-4" /></Button>

@@ -32,6 +32,8 @@ const POLICY_HELPERS = [
   "workspace_profile_visible", "workspace_role", "chat_storage_access", "chat_storage_delete", "chat_storage_upload",
   "doc_storage_read", "doc_storage_upload", "profile_avatar_readable", "work_storage_delete", "work_storage_read",
   "work_storage_upload",
+  // Knowledge K3: org knowledge policies (caller's own role/space access only)
+  "org_knowledge_readable", "org_knowledge_admin", "org_knowledge_file_readable",
 ];
 
 describe("legacy privilege lockdown migration", () => {
@@ -115,5 +117,30 @@ describe.skipIf(!live)("live function privileges", () => {
     const rows = query(`select p.proname ${FUNCS} and p.proname in ('has_role','chat_moderator','consume_rate_limit','reserve_usage','settle_usage','inbox_notify','agent_task_command')
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')`);
     expect(rows).toEqual([]);
+  });
+});
+
+describe.skipIf(!live)("knowledge K3 catalog", { timeout: 60_000 }, () => {
+  const KT = "('business_facts','knowledge_sources','knowledge_chunks')";
+  it("knowledge tables are read-only for signed-in users and invisible to anon", () => {
+    const privs = (role: string) => query(`select c.relname, string_agg(p, ',' order by p) from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+      unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) p where n.nspname = 'public' and c.relname in ${KT} and has_table_privilege('${role}', c.oid, p) group by 1 order by 1`);
+    expect(privs("authenticated")).toEqual([["business_facts", "SELECT"], ["knowledge_chunks", "SELECT"], ["knowledge_sources", "SELECT"]]);
+    expect(privs("anon")).toEqual([]);
+    expect(query(`select count(*) from pg_policies where schemaname='public' and tablename in ${KT} and cmd <> 'SELECT'`)).toEqual([["0"]]);
+  });
+  it("every row has exactly one owner", () => {
+    for (const t of ["business_facts", "knowledge_sources", "knowledge_chunks"]) {
+      const [[def]] = query(`select pg_get_constraintdef(oid) from pg_constraint where conname = '${t}_owner_chk'`) as [[string]];
+      expect(def).toMatch(/num_nonnulls\(user_id, org_id\) = 1/);
+    }
+  });
+  it("org search runs as the caller and the scope guard is service-only", () => {
+    expect(query(`select p.prosecdef::text ${FUNCS} and p.proname = 'knowledge_search_org'`)).toEqual([["false"]]);
+    expect(query(`select has_function_privilege('authenticated', p.oid, 'EXECUTE')::text ${FUNCS} and p.proname = 'knowledge_org_scope_guard'`)).toEqual([["false"]]);
+  });
+  it("org files: one SELECT-only storage policy, no client writes under org/", () => {
+    expect(query(`select cmd from pg_policies where schemaname='storage' and tablename='objects' and policyname='knowledge_files_org_read'`)).toEqual([["SELECT"]]);
+    expect(query(`select count(*) from pg_policies where schemaname='storage' and tablename='objects' and cmd <> 'SELECT' and coalesce(qual,'') || coalesce(with_check,'') ~ 'knowledge-files'`)).toEqual([["0"]]);
   });
 });

@@ -60,7 +60,7 @@ function KnowledgePage() {
           : teamOrg ? <OrgKnowledge key={teamOrg.id} orgId={teamOrg.id} initialView={tab === "library" || tab === "suggestions" || tab === "ask" ? tab : "facts"} />
           : <p className="text-sm text-muted-foreground">This team knowledge isn't available to you.</p>
       ) : (<>
-      <div role="tablist" aria-label="Knowledge sections" className="mb-5 flex gap-1 overflow-x-auto border-b border-border">
+        <div role="tablist" aria-label="Knowledge sections" className="mb-5 flex gap-1 overflow-x-auto border-b border-border">
           {TABS.map((t) => (
             <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)}
               className={cn("-mb-px shrink-0 border-b-2 px-3 py-2 text-sm", tab === t ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>

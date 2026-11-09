@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceSettings } from "@/components/workspace-connect";
+import { OrgKnowledge } from "@/components/org-knowledge-panels";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
@@ -248,6 +249,7 @@ function WorkspacePage() {
                 <TabsTrigger value="docs">Docs</TabsTrigger>
                 <TabsTrigger value="members">Members</TabsTrigger>
                 <TabsTrigger value="activity">Activity</TabsTrigger>
+                {data.role !== "guest" && selected && <TabsTrigger value="knowledge">Knowledge</TabsTrigger>}
               </TabsList>
               <TabsContent value="tasks" className="pt-6">
                 {orgId && <WorkspaceTasks orgId={orgId} orgs={orgs} workspace={data} spaceId={selected} mode="space"
@@ -310,6 +312,11 @@ function WorkspacePage() {
                   </div>
                 ))}
               </TabsContent>
+              {data.role !== "guest" && selected && orgId && (
+                <TabsContent value="knowledge" className="pt-6">
+                  <OrgKnowledge orgId={orgId} spaceId={selected} />
+                </TabsContent>
+              )}
               <TabsContent value="activity" className="pt-6">
                 {!data.activity.length && <Empty title="No activity yet" />}
                 <ol className="divide-y divide-border">
