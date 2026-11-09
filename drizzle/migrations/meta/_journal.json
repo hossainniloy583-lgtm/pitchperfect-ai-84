@@ -428,6 +428,13 @@
       "when": 1794214293294,
       "tag": "0060_knowledge_k3_org",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1794216852098,
+      "tag": "0061_knowledge_team_sources_and_task_receipts",
+      "breakpoints": true
     }
   ]
 }

@@ -267,7 +267,7 @@ function LeadsPage() {
 
   return (
     <AppShell title="Discover" subtitle="Describe your ideal client and review matching businesses.">
-      <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
         {/* Saved chats */}
         <aside className="hidden rounded-xl border bg-card p-3 lg:block">
           <Button className="mb-3 w-full" onClick={() => navigate({ to: "/leads", search: {} })}>
@@ -303,8 +303,8 @@ function LeadsPage() {
         </aside>
 
         {/* Chat */}
-        <section className="flex min-h-[70vh] flex-col rounded-xl border bg-card">
-          <div className="flex-1 space-y-6 overflow-y-auto p-4 md:p-6">
+        <section className="flex min-h-[70vh] min-w-0 flex-col rounded-xl border bg-card">
+          <div className="min-w-0 flex-1 space-y-6 overflow-y-auto p-4 md:p-6">
             {empty && (
               <div className="mx-auto max-w-xl py-10 text-center">
                 <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent">
@@ -461,7 +461,7 @@ function LeadTable({
   };
   const labels: Record<ReadyFilter, string> = { all: "All", ready: "Contact ready", not_ready: "No contact yet", later: "Enrich later" };
   return (
-    <div className="space-y-2 md:ml-10">
+    <div className="min-w-0 space-y-2 md:ml-10">
       <div className="flex flex-wrap gap-1" role="group" aria-label="Contact readiness filter">
         {(Object.keys(labels) as ReadyFilter[]).map((k) => (
           <Button key={k} size="sm" variant={filter === k ? "secondary" : "ghost"} className="h-7 px-2 text-xs" aria-pressed={filter === k} onClick={() => setFilter(k)}>
@@ -469,11 +469,11 @@ function LeadTable({
           </Button>
         ))}
       </div>
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full text-sm">
+    <div className="overflow-x-auto rounded-lg border" data-testid="lead-results-scroll">
+      <table className="w-full min-w-[960px] table-fixed text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
           <tr>
-            <th className="w-8 p-2">
+            <th className="w-10 p-2">
               <Checkbox
                 checked={allOn}
                 onCheckedChange={() => {
@@ -484,11 +484,11 @@ function LeadTable({
                 aria-label="Select all"
               />
             </th>
-            <th className="p-2 text-left font-medium">Person</th>
-            <th className="p-2 text-left font-medium">Company</th>
-            <th className="p-2 text-left font-medium">Contact</th>
-            <th className="p-2 text-left font-medium">Why this matches</th>
-            <th className="p-2 text-right font-medium">Actions</th>
+            <th className="w-[19%] min-w-44 p-2 text-left font-medium">Person</th>
+            <th className="w-[23%] min-w-52 p-2 text-left font-medium">Company</th>
+            <th className="w-[24%] min-w-56 p-2 text-left font-medium">Contact</th>
+            <th className="w-[18%] min-w-44 p-2 text-left font-medium">Why this matches</th>
+            <th className="w-52 p-2 text-right font-medium">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -507,12 +507,12 @@ function LeadTable({
                 <Checkbox checked={selected.has(l.id)} onCheckedChange={() => toggle(l.id)} aria-label="Select lead" />
               </td>
               <td className="p-2">
-                <div className="font-medium">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</div>
-                <div className="text-xs text-muted-foreground">{l.title ?? (l.first_name ? null : "No decision maker found yet")}</div>
+                <div className="truncate font-medium" title={[l.first_name, l.last_name].filter(Boolean).join(" ") || undefined}>{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</div>
+                <div className="truncate text-xs text-muted-foreground" title={l.title ?? undefined}>{l.title ?? (l.first_name ? null : "No decision maker found yet")}</div>
               </td>
               <td className="p-2">
-                <div>{l.company_name ?? "—"}</div>
-                <div className="text-xs text-muted-foreground">
+                <div className="truncate" title={l.company_name ?? undefined}>{l.company_name ?? "—"}</div>
+                <div className="truncate text-xs text-muted-foreground" title={[l.industry, l.employee_count ? `${l.employee_count} staff` : null, l.city, l.country].filter(Boolean).join(" · ") || undefined}>
                   {[l.industry, l.employee_count ? `${l.employee_count} staff` : null, l.city, l.country].filter(Boolean).join(" · ")}
                 </div>
               </td>
@@ -521,9 +521,9 @@ function LeadTable({
                 {l.revealed ? (
                   <div className="space-y-1 text-xs">
                     {l.email ? (
-                      <a href={`mailto:${l.email}`} className="flex items-center gap-1 text-primary hover:underline">
-                        <Mail className="h-3 w-3" /> {l.email}
-                        <Badge variant="secondary" className="ml-1 px-1 text-[10px]">{st === "contact_verified" && !isGenericInbox(l.email) ? "Verified direct" : isGenericInbox(l.email) ? "General inbox" : "Public · unverified"}</Badge>
+                      <a href={`mailto:${l.email}`} className="flex min-w-0 flex-wrap items-center gap-1 text-primary hover:underline" title={l.email}>
+                        <span className="flex min-w-0 max-w-full items-center gap-1"><Mail className="h-3 w-3 shrink-0" /><span className="truncate">{l.email}</span></span>
+                        <Badge variant="secondary" className="shrink-0 px-1 text-[10px]">{st === "contact_verified" && !isGenericInbox(l.email) ? "Verified direct" : isGenericInbox(l.email) ? "General inbox" : "Public · unverified"}</Badge>
                       </a>
                     ) : (
                       <span className="text-muted-foreground">No public email found</span>
@@ -553,8 +553,9 @@ function LeadTable({
                 )}
                 {l.last_checked_at && <div className="mt-1 text-[10px] text-muted-foreground">Last checked {new Date(l.last_checked_at).toLocaleDateString()}</div>}
               </td>
-              <td className="p-2 text-xs"><details><summary className="cursor-pointer text-primary">Why this matches</summary><ul className="mt-1 space-y-1 text-muted-foreground">{[l.match_reason, l.industry, [l.city, l.country].filter(Boolean).join(", "), l.employee_count ? `${l.employee_count} employees` : null, l.title ? `${l.title} found` : null].filter(Boolean).map((fact) => <li key={fact}><Check className="mr-1 inline size-3 text-success" />{fact}</li>)}<li className="text-muted-foreground">{l.source === "web" ? "Public web research" : "Apollo"}{evidence ? <> · <a href={evidence} target="_blank" rel="noreferrer nofollow" className="text-primary hover:underline">where found</a></> : null} · Verify details before outreach</li></ul></details></td>
-              <td className="whitespace-nowrap p-2 text-right">
+              <td className="p-2 text-xs break-words"><details><summary className="cursor-pointer text-primary">Why this matches</summary><ul className="mt-1 space-y-1 text-muted-foreground">{[l.match_reason, l.industry, [l.city, l.country].filter(Boolean).join(", "), l.employee_count ? `${l.employee_count} employees` : null, l.title ? `${l.title} found` : null].filter(Boolean).map((fact) => <li key={fact}><Check className="mr-1 inline size-3 text-success" />{fact}</li>)}<li className="text-muted-foreground">{l.source === "web" ? "Public web research" : "Apollo"}{evidence ? <> · <a href={evidence} target="_blank" rel="noreferrer nofollow" className="text-primary hover:underline">where found</a></> : null} · Verify details before outreach</li></ul></details></td>
+              <td className="p-2 text-right">
+                <div className="flex flex-col items-end gap-1 whitespace-nowrap">
                 {!l.revealed && st !== "contact_unavailable" && (
                   <Button size="sm" variant="outline" disabled={busy === l.id} onClick={() => onReveal(l)} title="A credit is used only if a contact is found">
                     {busy === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="mr-1 h-3.5 w-3.5" />}
@@ -562,13 +563,14 @@ function LeadTable({
                   </Button>
                 )}
                 {!l.revealed && (
-                  <Button size="sm" variant="ghost" className="ml-1" disabled={!!busy} onClick={() => onEnrichLater(l)} aria-pressed={l.enrich_later}>
+                  <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => onEnrichLater(l)} aria-pressed={l.enrich_later}>
                     {l.enrich_later ? "Queued" : "Enrich later"}
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" className="ml-1" disabled={!!busy} onClick={() => onAnalyze(l.id)}>
+                <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => onAnalyze(l.id)}>
                   <Sparkles className="mr-1 h-3.5 w-3.5" /> {l.prospect_id ? "Open" : "Analyze"}
                 </Button>
+                </div>
               </td>
             </tr>
             );

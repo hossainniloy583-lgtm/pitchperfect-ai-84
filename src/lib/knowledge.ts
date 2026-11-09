@@ -41,7 +41,35 @@ export const KNOWLEDGE_LIMITS = {
   maxQuestion: 500,
   signedUrlSeconds: 600,
   maxExtractChars: 400_000,
+  /** Team (workspace org) library quota, counted against the org rather than the person adding. */
+  orgMaxSources: 300,
+  orgMaxTotalBytes: 200 * 1024 * 1024,
 } as const;
+
+type DocNode = { type?: string; text?: string; content?: DocNode[] };
+const DOC_BLOCKS = new Set(["paragraph", "heading", "listItem", "blockquote", "codeBlock", "taskItem", "tableRow"]);
+function docText(n: DocNode | null | undefined, out: string[] = []): string[] {
+  if (!n) return out;
+  if (n.type === "text" && typeof n.text === "string") out.push(n.text);
+  if (n.type === "hardBreak") out.push("\n");
+  n.content?.forEach((c) => docText(c, out));
+  if (n.type && DOC_BLOCKS.has(n.type)) out.push("\n\n");
+  return out;
+}
+/** Plain text of a workspace Doc (editor JSON), capped to the extraction limit. */
+export function docPlainText(body: unknown): string {
+  return docText(body as DocNode).join("").slice(0, KNOWLEDGE_LIMITS.maxExtractChars);
+}
+
+/** Org source files always live at knowledge-files/org/{org_id}/{source_id}. */
+export const orgFilePath = (orgId: string, sourceId: string) => `org/${orgId}/${sourceId}`;
+
+/** Who may add a team source directly, and who may only suggest one for review. */
+export function orgSourceMode(role: string | null): "add" | "suggest" | null {
+  if (role === "owner" || role === "admin") return "add";
+  if (role === "manager" || role === "member") return "suggest";
+  return null;
+}
 
 export type FileKind = "pdf" | "docx" | "txt" | "md" | "csv";
 export const FILE_MIME: Record<FileKind, string> = {

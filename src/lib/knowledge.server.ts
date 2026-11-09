@@ -115,25 +115,32 @@ export async function crawlSite(urls: string[], maxPages: number, opts: SafeFetc
 
 // ------------------------------------------------------------------ storage of processed text
 
-type SourceRow = { id: string; user_id: string; workspace_id: string | null; kind: "upload" | "website" | "text" | "doc"; title: string; url: string | null };
+/** A personal source (user_id) or a team source (org_id + optional space_id). Exactly one owner, as in the database. */
+type SourceRow = { id: string; user_id: string | null; org_id?: string | null; space_id?: string | null; workspace_id: string | null; kind: "upload" | "website" | "text" | "doc"; title: string; url: string | null };
+type Owner = { id: string; user_id: string | null; org_id?: string | null };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function owned<Q extends { eq: (c: string, v: string) => any }>(q: Q, s: Owner): Q {
+  return s.org_id ? q.eq("org_id", s.org_id) : q.eq("user_id", s.user_id as string);
+}
 
 /** Normalise → chunk → replace this source's chunks → mark ready. Returns the normalised text. */
 export async function storeSourceText(admin: Db, source: SourceRow, raw: string): Promise<{ text: string; chunks: number }> {
   const text = normalizeText(raw).slice(0, KNOWLEDGE_LIMITS.maxExtractChars);
   if (text.length < 20) throw new KnowledgeError("No readable text was found in this source.");
   const chunks = chunkText(text);
-  await admin.from("knowledge_chunks").delete().eq("source_id", source.id).eq("user_id", source.user_id);
+  await owned(admin.from("knowledge_chunks").delete().eq("source_id", source.id), source);
   for (let i = 0; i < chunks.length; i += 200) {
-    const rows = chunks.slice(i, i + 200).map((c, j) => ({ source_id: source.id, user_id: source.user_id, workspace_id: source.workspace_id, position: i + j, text: c }));
+    const team = Boolean(source.org_id);
+    const rows = chunks.slice(i, i + 200).map((c, j) => ({ source_id: source.id, user_id: team ? null : source.user_id, org_id: team ? source.org_id : null, space_id: team ? source.space_id ?? null : null, workspace_id: team ? null : source.workspace_id, position: i + j, text: c }));
     const { error } = await admin.from("knowledge_chunks").insert(rows);
     if (error) throw new KnowledgeError("Could not store this source.");
   }
-  await admin.from("knowledge_sources").update({ status: "ready", error: null, chars: text.length, chunk_count: chunks.length }).eq("id", source.id).eq("user_id", source.user_id);
+  await owned(admin.from("knowledge_sources").update({ status: "ready", error: null, chars: text.length, chunk_count: chunks.length, pending: null }).eq("id", source.id), source);
   return { text, chunks: chunks.length };
 }
 
-export async function failSource(admin: Db, source: { id: string; user_id: string }, message: string) {
-  await admin.from("knowledge_sources").update({ status: "failed", error: message.slice(0, 300) }).eq("id", source.id).eq("user_id", source.user_id);
+export async function failSource(admin: Db, source: Owner, message: string) {
+  await owned(admin.from("knowledge_sources").update({ status: "failed", error: message.slice(0, 300), pending: null }).eq("id", source.id), source);
 }
 
 // ------------------------------------------------------------------ suggestions
@@ -168,12 +175,15 @@ export async function extractSuggestions(admin: Db, source: SourceRow, text: str
   const dropped = Array.isArray(candidates) ? candidates.length - facts.length : 0;
   if (facts.length) {
     const { error } = await admin.from("business_facts").insert(facts.map((f) => ({
-      user_id: source.user_id, workspace_id: source.workspace_id, section: f.section, label: f.label, value: f.value, quote: f.quote,
+      ...(source.org_id
+        ? { user_id: null, org_id: source.org_id, space_id: source.space_id ?? null, workspace_id: null }
+        : { user_id: source.user_id, workspace_id: source.workspace_id }),
+      section: f.section, label: f.label, value: f.value, quote: f.quote,
       source_kind: source.kind, source_ref: source.url ?? source.id, source_id: source.id, status: "proposed",
     })));
     if (error) throw new KnowledgeError("Could not save suggestions.");
   }
-  await admin.from("knowledge_sources").update({ suggestion_count: facts.length }).eq("id", source.id).eq("user_id", source.user_id);
+  await owned(admin.from("knowledge_sources").update({ suggestion_count: facts.length }).eq("id", source.id), source);
   return { count: facts.length, dropped };
 }
 

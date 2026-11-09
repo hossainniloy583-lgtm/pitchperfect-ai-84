@@ -173,7 +173,13 @@ it.skipIf(!session)("live 4b: opt-in sharing cards, link previews, Rover DM brie
     expect(((await client.from("org_settings").select("org_id").eq("org_id", foreign)).data ?? []).length).toBe(0);
 
     // ---------- 3. Personal daily brief in a Rover DM ----------
-    const day = "2031-01-15", now = new Date("2031-01-15T09:00:00Z");
+    // A fresh far-future date key per run (noon UTC stays the same local day in every timezone), so neither the
+    // real "today" nor a leftover from an interrupted run can make the first send report already_sent.
+    const briefBase = Date.UTC(2040 + Math.floor(Math.random() * 50), Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 20), 12);
+    const at = (n: number) => new Date(briefBase + n * 86_400_000);
+    const ymd = (n: number) => at(n).toISOString().slice(0, 10);
+    const day = ymd(0), now = at(0);
+    await admin.from("workspace_brief_log").delete().eq("user_id", uid).gte("brief_date", "2031-01-01");
     const list0 = (await admin.from("task_lists").select("id").eq("space_id", space).limit(1).single()).data!;
     const todo = (await admin.from("task_statuses").select("id").eq("space_id", space).eq("category", "todo").limit(1).single()).data!;
     const mk = async (title: string, due: string, assignee: string) => {
@@ -181,13 +187,13 @@ it.skipIf(!session)("live 4b: opt-in sharing cards, link previews, Rover DM brie
       ok(t); ok(await admin.from("task_assignees").insert({ task_id: t.data!.id, user_id: assignee, assigned_by: uid }));
     };
     await mk("Fixture due today", day, uid);
-    await mk("Fixture overdue", "2031-01-10", uid);
+    await mk("Fixture overdue", ymd(-5), uid);
     await mk("Fixture OTHER private", day, other);
     ok(await admin.from("notifications").insert([
       { org_id: org, user_id: uid, kind: "mention", subject_type: "message", subject_id: mine.id, dedupe_key: `fixture-mention-${org}` },
       { org_id: org, user_id: other, kind: "mention", subject_type: "message", subject_id: mine.id, dedupe_key: `fixture-mention-other-${org}` },
     ]));
-    const briefDeps = { admin, now, orgId: org, pipeline: async () => [{ name: "Share Fixture Co", due: "2031-01-15T10:00:00Z" }], guard: async () => undefined };
+    const briefDeps = { admin, now, orgId: org, pipeline: async () => [{ name: "Share Fixture Co", due: `${day}T10:00:00Z` }], guard: async () => undefined };
     const sent = await sendWorkspaceBrief(uid, briefDeps);
     expect(sent.state).toBe("sent");
     const roverDm = (await admin.from("channels").select("id, kind, dm_key").eq("id", sent.channelId!).single()).data!;
@@ -206,11 +212,11 @@ it.skipIf(!session)("live 4b: opt-in sharing cards, link previews, Rover DM brie
     ok(await client.rpc("chat_command", { _action: "reaction", _data: { messageId: brief.id, emoji: ":thumbsup:" } as never }));
     // Off switch, global pause and guests.
     ok(await cmd("brief", { enabled: false }));
-    expect((await sendWorkspaceBrief(uid, { ...briefDeps, now: new Date("2031-01-16T09:00:00Z") })).state).toBe("off");
+    expect((await sendWorkspaceBrief(uid, { ...briefDeps, now: at(1) })).state).toBe("off");
     ok(await cmd("brief", { enabled: true }));
-    expect((await sendWorkspaceBrief(uid, { ...briefDeps, now: new Date("2031-01-17T09:00:00Z"), guard: async () => { throw new GuardrailStop("paused", "Paused"); } })).state).toBe("paused");
+    expect((await sendWorkspaceBrief(uid, { ...briefDeps, now: at(2), guard: async () => { throw new GuardrailStop("paused", "Paused"); } })).state).toBe("paused");
     ok(await admin.from("members").update({ role: "guest" }).eq("org_id", org).eq("user_id", uid));
-    expect((await sendWorkspaceBrief(uid, { ...briefDeps, now: new Date("2031-01-18T09:00:00Z") })).state).toBe("no_org");
+    expect((await sendWorkspaceBrief(uid, { ...briefDeps, now: at(3) })).state).toBe("no_org");
     ok(await admin.from("members").update({ role: "owner" }).eq("org_id", org).eq("user_id", uid));
 
     // ---------- 4. Agency client workspace → client space ----------

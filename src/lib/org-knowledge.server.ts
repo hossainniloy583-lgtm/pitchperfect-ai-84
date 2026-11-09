@@ -21,7 +21,7 @@ export async function orgRole(caller: Db, orgId: string): Promise<OrgRole | null
   if (error) return null;
   return (data as OrgRole | null) ?? null;
 }
-async function requireReader(caller: Db, orgId: string, spaceId: string | null) {
+export async function requireReader(caller: Db, orgId: string, spaceId: string | null) {
   const role = await orgRole(caller, orgId);
   if (!canReadOrgKnowledge(role)) throw new OrgKnowledgeError("Workspace not found.");
   if (spaceId) {
@@ -30,7 +30,7 @@ async function requireReader(caller: Db, orgId: string, spaceId: string | null) 
   }
   return role!;
 }
-async function requireManager(caller: Db, orgId: string, spaceId: string | null) {
+export async function requireManager(caller: Db, orgId: string, spaceId: string | null) {
   const role = await requireReader(caller, orgId, spaceId);
   if (!canManageOrgKnowledge(role)) throw new OrgKnowledgeError("Only workspace owners and admins can change team knowledge.");
   return role;
@@ -40,7 +40,7 @@ async function rate(userId: string) {
   await enforceRateLimit(userId, "org_knowledge", "You can publish or suggest up to 60 items an hour. Try again later.");
 }
 /** Body-free activity entry (no fact text). */
-async function activity(orgId: string, spaceId: string | null, actor: string, detail: string) {
+export async function activity(orgId: string, spaceId: string | null, actor: string, detail: string) {
   await (await adminDb()).from("space_activity").insert({ org_id: orgId, space_id: spaceId, actor_id: actor, detail });
 }
 const now = () => new Date().toISOString();
@@ -194,20 +194,36 @@ export async function reviewOrgSuggestion(caller: Db, userId: string, i: { id: s
 
 // ------------------------------------------------------------------ reads + ask (caller RLS)
 
-export async function loadOrgKnowledge(caller: Db, orgId: string, spaceId: string | null) {
+/** A short, safe preview of a suggested source for the reviewer (first 300 characters, or the website addresses). */
+export function pendingPreview(p: Record<string, unknown> | null): string | null {
+  if (!p) return null;
+  if (typeof p["text"] === "string") return (p["text"] as string).slice(0, 300);
+  if (Array.isArray(p["urls"])) return (p["urls"] as unknown[]).filter((u) => typeof u === "string").slice(0, 10).join("\n");
+  return null;
+}
+
+export async function loadOrgKnowledge(caller: Db, orgId: string, spaceId: string | null, userId?: string) {
   const role = await requireReader(caller, orgId, spaceId);
   let fq = caller.from("business_facts").select("id,section,label,value,space_id,status,created_by,published_from,source_id,quote,created_at,checked_at,revision")
     .eq("org_id", orgId).in("status", ["proposed", "confirmed"]).order("section").order("created_at").limit(2000);
-  let sq = caller.from("knowledge_sources").select("id,space_id,kind,title,status,url,bytes,chars,chunk_count,file_path,published_from,created_at")
+  let sq = caller.from("knowledge_sources").select("id,space_id,kind,title,status,error,url,bytes,chars,chunk_count,file_path,published_from,created_by,pending,created_at")
     .eq("org_id", orgId).is("deleted_at", null).order("created_at", { ascending: false }).limit(500);
   // A space view shows org-wide items plus that one space.
   if (spaceId) { fq = fq.or(`space_id.is.null,space_id.eq.${spaceId}`); sq = sq.or(`space_id.is.null,space_id.eq.${spaceId}`); }
-  const [facts, sources, spaces] = await Promise.all([fq, sq, caller.from("spaces").select("id,name,kind").eq("org_id", orgId).order("name")]);
+  const canManage = canManageOrgKnowledge(role);
+  const [facts, sources, spaces, usage] = await Promise.all([
+    fq, sq, caller.from("spaces").select("id,name,kind").eq("org_id", orgId).order("name"),
+    canManage ? import("./org-sources.server").then((m) => m.orgLibraryUsage(orgId)) : Promise.resolve(null),
+  ]);
+  type SourceRow = { id: string; space_id: string | null; kind: string; title: string; status: string; error: string | null; url: string | null; bytes: number; chars: number; chunk_count: number; file_path: string | null; published_from: string | null; created_by: string | null; pending: Record<string, unknown> | null; created_at: string };
   return {
-    role, canManage: canManageOrgKnowledge(role),
+    role, canManage, usage,
     facts: (facts.data ?? []) as { id: string; section: string; label: string; value: string; space_id: string | null; status: string; created_by: string | null; published_from: string | null; source_id: string | null; quote: string | null; created_at: string; checked_at: string; revision: number }[],
-    sources: ((sources.data ?? []) as { id: string; space_id: string | null; kind: string; title: string; status: string; url: string | null; bytes: number; chars: number; chunk_count: number; file_path: string | null; published_from: string | null; created_at: string }[])
-      .map(({ file_path, ...s }) => ({ ...s, has_file: Boolean(file_path) })),
+    // Proposed sources: a short preview only (never the whole pasted text), and whether it came from the caller.
+    sources: ((sources.data ?? []) as SourceRow[]).map(({ file_path, pending, created_by, ...s }) => ({
+      ...s, has_file: Boolean(file_path), mine: Boolean(userId) && created_by === userId,
+      preview: s.status === "proposed" ? pendingPreview(pending) : null,
+    })),
     spaces: (spaces.data ?? []) as { id: string; name: string; kind: string }[],
   };
 }

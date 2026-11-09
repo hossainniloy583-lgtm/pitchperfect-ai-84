@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, Loader2, Share2, Users } from "lucide-react";
+import { Download, Loader2, Share2, Upload, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,15 +10,21 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/integrations/supabase/client";
+import { listImportableDocs } from "@/lib/knowledge.functions";
 import {
-  archiveOrgFactFn, askOrgKnowledge, createOrgFactFn, editOrgFactFn, getOrgKnowledge, getOrgSourceFileUrl, listMyKnowledgeOrgs,
-  publishToOrg, removeOrgSourceFn, reviewOrgSuggestionFn, setUseOrgKnowledge, suggestOrgFactFn,
+  addOrgDocFn, addOrgTextFn, addOrgWebsiteFn, archiveOrgFactFn, askOrgKnowledge, createOrgFactFn, editOrgFactFn, finishOrgUploadFn, getOrgKnowledge,
+  getOrgSourceFileUrl, listMyKnowledgeOrgs, publishToOrg, removeOrgSourceFn, reviewOrgSourceFn, reviewOrgSuggestionFn, setUseOrgKnowledge,
+  startOrgUploadFn, suggestOrgFactFn,
 } from "@/lib/org-knowledge.functions";
-import { KNOWLEDGE_LIMITS, KNOWLEDGE_SECTIONS, SECTION_LABEL, type KnowledgeSection } from "@/lib/knowledge";
+import { ACCEPT_ATTR, KNOWLEDGE_LIMITS, KNOWLEDGE_SECTIONS, SECTION_LABEL, checkUploadMeta, type KnowledgeSection } from "@/lib/knowledge";
 import { cn } from "@/lib/utils";
 
 type OrgData = Awaited<ReturnType<typeof getOrgKnowledge>>;
 type OrgFact = OrgData["facts"][number];
+type OrgSource = OrgData["sources"][number];
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const orgKey = (orgId: string, spaceId: string | null) => ["org-knowledge", orgId, spaceId ?? "all"] as const;
 export const KNOWLEDGE_ORGS_KEY = ["knowledge-orgs"] as const;
@@ -124,7 +130,7 @@ export function OrgKnowledge({ orgId, spaceId = null, initialView = "facts" }: {
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading team knowledge…</p>;
   if (q.error || !q.data) return <p className="text-sm text-destructive">{q.error ? errMsg(q.error) : "Team knowledge couldn't be loaded."}</p>;
   const d = q.data;
-  const pending = d.facts.filter((f) => f.status === "proposed").length;
+  const pending = d.facts.filter((f) => f.status === "proposed").length + d.sources.filter((x) => x.status === "proposed").length;
   const label: Record<View, string> = { facts: "Facts", library: "Library", suggestions: pending ? `Suggestions (${pending})` : "Suggestions", ask: "Ask" };
   return (
     <div className="space-y-4" data-testid="org-knowledge">
@@ -286,40 +292,202 @@ function OrgFacts({ d, orgId, spaceId }: { d: OrgData; orgId: string; spaceId: s
 function OrgSuggestions({ d, orgId, spaceId }: { d: OrgData; orgId: string; spaceId: string | null }) {
   const [open, setOpen] = useState(false);
   const proposed = d.facts.filter((f) => f.status === "proposed");
+  const sources = d.sources.filter((x) => x.status === "proposed");
   return (
     <div className="space-y-3">
       <div className="flex justify-end"><Button variant="outline" onClick={() => setOpen(true)}>Suggest a fact</Button></div>
-      {!proposed.length && <p className="text-sm text-muted-foreground">{d.canManage ? "No suggestions waiting for review." : "You have no suggestions waiting for review."}</p>}
+      {!proposed.length && !sources.length && <p className="text-sm text-muted-foreground">{d.canManage ? "No suggestions waiting for review." : "You have no suggestions waiting for review."}</p>}
+      {sources.length > 0 && (
+        <section className="space-y-2" aria-label="Suggested sources">
+          <h2 className="text-sm font-semibold">Suggested sources ({sources.length})</h2>
+          {sources.map((x) => <SuggestedSourceRow key={x.id} s={x} d={d} />)}
+        </section>
+      )}
+      {proposed.length > 0 && sources.length > 0 && <h2 className="pt-2 text-sm font-semibold">Suggested facts ({proposed.length})</h2>}
       {proposed.map((f) => <OrgFactRow key={f.id} f={f} d={d} review={d.canManage} />)}
       <OrgFactDialog open={open} onClose={() => setOpen(false)} d={d} orgId={orgId} spaceId={spaceId} suggest />
     </div>
   );
 }
 
-function OrgLibrary({ d }: { d: OrgData; orgId: string; spaceId: string | null }) {
+const KIND_NAME: Record<string, string> = { upload: "File", website: "Website", text: "Pasted text", doc: "Workspace doc" };
+const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
+type AddResult = Awaited<ReturnType<typeof addOrgTextFn>>;
+function reportOrgAdd(r: AddResult) {
+  if (r.status === "failed") toast.error(r.error);
+  else if (r.status === "proposed") toast.success("Suggestion sent. An owner or admin reviews it before it's read.");
+  else { toast.success(`Added: ${r.chunks} passage${r.chunks === 1 ? "" : "s"}, ${r.suggestions} suggested fact${r.suggestions === 1 ? "" : "s"}`); if (r.note) toast.message(r.note); }
+}
+
+/** Owners/admins add straight into the team Library; managers/members suggest a source for review. */
+function OrgAddSource({ d, orgId, spaceId }: { d: OrgData; orgId: string; spaceId: string | null }) {
   const refresh = useOrgRefresh();
-  const openFile = async (id: string) => {
+  const suggest = !d.canManage;
+  const [scope, setScope] = useState(spaceId ?? "org");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [urls, setUrls] = useState("");
+  const [pages, setPages] = useState("2");
+  const [paste, setPaste] = useState({ title: "", text: "" });
+  const [docId, setDocId] = useState("");
+  const docs = useQuery({ queryKey: ["knowledge-docs"], queryFn: () => listImportableDocs() });
+  const orgDocs = (docs.data ?? []).filter((x) => x.org_id === orgId);
+  const target = scope === "org" ? null : scope;
+  const go = async (label: string, fn: () => Promise<AddResult>) => {
+    setBusy(label);
+    try { reportOrgAdd(await fn()); return true; } catch (e) { toast.error(errMsg(e)); return false; } finally { setBusy(null); void refresh(); }
+  };
+  const uploadFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    for (const file of [...files].slice(0, 10)) {
+      const meta = checkUploadMeta(file.name, file.size);
+      if (!meta.ok) { toast.error(`${file.name}: ${meta.reason}`); continue; }
+      await go(`upload:${file.name}`, async () => {
+        const t = await startOrgUploadFn({ data: { orgId, spaceId: target, name: file.name, size: file.size } });
+        const up = await supabase.storage.from("knowledge-files").uploadToSignedUrl(t.path, t.token, file, { contentType: file.type || "application/octet-stream" });
+        if (up.error) throw new Error("The upload failed. Try again.");
+        return finishOrgUploadFn({ data: { id: t.id } });
+      });
+    }
+  };
+  const verb = suggest ? "Suggest" : "Add";
+  return (
+    <section className="surface space-y-4 p-5" data-testid="org-add-source">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="font-semibold">{suggest ? "Suggest a source" : "Add a team source"}</h2>
+          <p className="text-xs text-muted-foreground">{suggest ? "An owner or admin reviews it. Nothing is read or used until it's approved." : "Read straight away and usable by everyone in the scope you pick."}</p>
+        </div>
+        <SpaceSelect d={d} value={scope} onChange={setScope} lockTo={spaceId} />
+      </div>
+      <Tabs defaultValue="file">
+        <TabsList className="flex h-auto flex-wrap">
+          <TabsTrigger value="file">Upload file</TabsTrigger>
+          <TabsTrigger value="website">Website</TabsTrigger>
+          <TabsTrigger value="text">Paste text</TabsTrigger>
+          <TabsTrigger value="doc">Workspace doc</TabsTrigger>
+        </TabsList>
+        <TabsContent value="file" className="space-y-2">
+          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border p-6 text-center text-sm hover:border-primary/40">
+            <Upload className="h-5 w-5 text-muted-foreground" aria-hidden />
+            <span>Choose PDF, DOCX, TXT, MD or CSV files (up to 10 MB each)</span>
+            <input type="file" multiple accept={ACCEPT_ATTR} className="sr-only" aria-label="Upload team files" disabled={Boolean(busy)} onChange={(e) => { void uploadFiles(e.target.files); e.target.value = ""; }} />
+          </label>
+        </TabsContent>
+        <TabsContent value="website" className="space-y-2">
+          <Textarea aria-label="Website pages" placeholder={"https://youragency.com\nhttps://youragency.com/services"} rows={3} value={urls} onChange={(e) => setUrls(e.target.value)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={pages} onValueChange={setPages}>
+              <SelectTrigger aria-label="Pages to read" className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>{Array.from({ length: 10 }, (_, i) => String(i + 1)).map((n) => <SelectItem key={n} value={n}>{n} page{n === "1" ? "" : "s"}</SelectItem>)}</SelectContent>
+            </Select>
+            <Button disabled={!urls.trim() || Boolean(busy)} onClick={() => void go("website", () => addOrgWebsiteFn({ data: { orgId, spaceId: target, urls: urls.split(/\s+/).filter(Boolean).slice(0, 10), pages: Number(pages) } }))}>
+              {busy === "website" ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" />{suggest ? "Sending…" : "Reading…"}</> : suggest ? "Suggest website" : "Read pages"}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Only pages on the same website as the first address are read, up to 10.</p>
+        </TabsContent>
+        <TabsContent value="text" className="space-y-2">
+          <Input aria-label="Title" placeholder="Title, e.g. Pricing sheet" maxLength={200} value={paste.title} onChange={(e) => setPaste({ ...paste, title: e.target.value })} />
+          <Textarea aria-label="Text" rows={6} maxLength={KNOWLEDGE_LIMITS.maxPasteChars} value={paste.text} onChange={(e) => setPaste({ ...paste, text: e.target.value })} />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs tabular-nums text-muted-foreground">{paste.text.length.toLocaleString()} / 50,000</span>
+            <Button disabled={!paste.title.trim() || paste.text.trim().length < 20 || Boolean(busy)} onClick={async () => { if (await go("text", () => addOrgTextFn({ data: { orgId, spaceId: target, ...paste } }))) setPaste({ title: "", text: "" }); }}>
+              {busy === "text" ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" />Sending…</> : `${verb} text`}
+            </Button>
+          </div>
+        </TabsContent>
+        <TabsContent value="doc" className="space-y-2">
+          {orgDocs.length ? (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Select value={docId} onValueChange={setDocId}>
+                <SelectTrigger aria-label="Workspace doc" className="sm:flex-1"><SelectValue placeholder="Choose a doc you can read" /></SelectTrigger>
+                <SelectContent>{orgDocs.map((x) => <SelectItem key={x.id} value={x.id}>{x.title || "Untitled"}</SelectItem>)}</SelectContent>
+              </Select>
+              <Button disabled={!docId || Boolean(busy)} onClick={() => void go("doc", () => addOrgDocFn({ data: { orgId, spaceId: target, docId } }))}>{busy === "doc" ? "Sending…" : `${verb} snapshot`}</Button>
+            </div>
+          ) : <p className="text-sm text-muted-foreground">{docs.isLoading ? "Loading docs…" : "No docs in this workspace you can read yet."}</p>}
+          <p className="text-xs text-muted-foreground">A snapshot is stored with a link back to the doc. Later edits to the doc aren't copied.</p>
+        </TabsContent>
+      </Tabs>
+      {busy?.startsWith("upload:") && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{suggest ? "Sending" : "Processing"} {busy.slice(7)}…</p>}
+    </section>
+  );
+}
+
+function SuggestedSourceRow({ s, d }: { s: OrgSource; d: OrgData }) {
+  const refresh = useOrgRefresh();
+  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  const decide = async (decision: "approve" | "reject") => {
+    setBusy(decision);
+    try {
+      const r = await reviewOrgSourceFn({ data: { id: s.id, decision } });
+      if (r.status === "rejected") toast.success("Suggestion rejected");
+      else if (r.status === "failed") toast.error(r.error);
+      else if (r.status === "ready") { toast.success(`Approved and added: ${r.chunks} passage${r.chunks === 1 ? "" : "s"}`); if (r.note) toast.message(r.note); }
+    } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); void refresh(); }
+  };
+  return (
+    <div className="rounded-lg border border-border p-3" data-testid="org-source-suggestion">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 truncate font-medium" title={s.title}>{s.title}</span>
+        <Badge variant="outline">{KIND_NAME[s.kind] ?? s.kind}</Badge>
+        <Badge variant="outline">{scopeName(d, s.space_id)}</Badge>
+        <Badge variant="secondary">{d.canManage ? (s.mine ? "Your suggestion" : "Suggested by a teammate") : "Waiting for review"}</Badge>
+      </div>
+      {s.preview && <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">{s.preview}</p>}
+      <div className="mt-2 flex flex-wrap gap-1">
+        {s.has_file && <OpenFileButton id={s.id} />}
+        {d.canManage && (
+          <>
+            <Button size="sm" disabled={Boolean(busy)} onClick={() => void decide("approve")}>{busy === "approve" ? <><Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />Reading…</> : "Approve & add"}</Button>
+            <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => void decide("reject")}>Reject</Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OpenFileButton({ id }: { id: string }) {
+  const open = async () => {
     try { const { url } = await getOrgSourceFileUrl({ data: { id } }); window.open(url, "_blank", "noopener,noreferrer"); }
     catch (e) { toast.error(errMsg(e)); }
   };
+  return <Button size="sm" variant="ghost" onClick={() => void open()}><Download className="mr-1 h-3.5 w-3.5" aria-hidden />Open</Button>;
+}
+
+function OrgLibrary({ d, orgId, spaceId }: { d: OrgData; orgId: string; spaceId: string | null }) {
+  const refresh = useOrgRefresh();
   const remove = async (id: string) => {
     if (!window.confirm("Remove this source from team knowledge? Its passages stop being used.")) return;
     try { await removeOrgSourceFn({ data: { id } }); toast.success("Removed"); void refresh(); } catch (e) { toast.error(errMsg(e)); }
   };
+  const list = d.sources.filter((s) => s.status !== "proposed");
+  const waiting = d.sources.length - list.length;
+  const u = d.usage;
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{d.canManage ? "Add sources by sharing them from your own library (Knowledge → Library → Share with team)." : "Documents your workspace owners and admins have shared."}</p>
-      {!d.sources.length && <p className="text-sm text-muted-foreground">No team sources yet.</p>}
+    <div className="space-y-4">
+      {u && (
+        <section className="surface grid gap-4 p-5 sm:grid-cols-2" aria-label="Team library usage">
+          <div><p className="text-sm text-muted-foreground">Team sources</p><p className="font-medium tabular-nums">{u.sources} / {u.maxSources}</p><Progress value={(u.sources / u.maxSources) * 100} className="mt-1 h-1.5" aria-label="Team sources used" /></div>
+          <div><p className="text-sm text-muted-foreground">Team storage</p><p className="font-medium tabular-nums">{mb(u.bytes)} / {mb(u.maxBytes)}</p><Progress value={(u.bytes / u.maxBytes) * 100} className="mt-1 h-1.5" aria-label="Team storage used" /></div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">Counted for the whole workspace, including suggestions waiting for review. You can also share sources from your own library.</p>
+        </section>
+      )}
+      <OrgAddSource d={d} orgId={orgId} spaceId={spaceId} />
+      {waiting > 0 && <p className="text-sm text-muted-foreground">{waiting} suggested source{waiting === 1 ? "" : "s"} waiting in Suggestions.</p>}
+      {!list.length && <p className="text-sm text-muted-foreground">No team sources yet.</p>}
       <ul className="space-y-2">
-        {d.sources.map((s) => (
+        {list.map((s) => (
           <li key={s.id} className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center" data-testid="org-source">
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium" title={s.title}>{s.title}</p>
-              <p className="text-xs text-muted-foreground">{scopeName(d, s.space_id)} · {s.chunk_count} passage{s.chunk_count === 1 ? "" : "s"}{s.status !== "ready" ? ` · ${s.status}` : ""}</p>
+              <p className="text-xs text-muted-foreground">{KIND_NAME[s.kind] ?? s.kind} · {scopeName(d, s.space_id)} · {s.chunk_count} passage{s.chunk_count === 1 ? "" : "s"}{s.status !== "ready" ? ` · ${s.status}` : ""}</p>
+              {s.status === "failed" && s.error && <p className="text-xs text-destructive">{s.error}</p>}
             </div>
             <div className="flex gap-1">
-              {s.has_file && <Button size="sm" variant="ghost" onClick={() => openFile(s.id)}><Download className="mr-1 h-3.5 w-3.5" aria-hidden />Open</Button>}
-              {d.canManage && <Button size="sm" variant="ghost" onClick={() => remove(s.id)}>Remove</Button>}
+              {s.has_file && <OpenFileButton id={s.id} />}
+              {d.canManage && <Button size="sm" variant="ghost" onClick={() => void remove(s.id)}>Remove</Button>}
             </div>
           </li>
         ))}

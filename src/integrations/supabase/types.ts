@@ -2198,7 +2198,9 @@ export type Database = {
           kind: string
           mime: string | null
           org_id: string | null
+          pending: Json | null
           published_from: string | null
+          reviewed_by: string | null
           space_id: string | null
           status: string
           suggestion_count: number
@@ -2221,7 +2223,9 @@ export type Database = {
           kind: string
           mime?: string | null
           org_id?: string | null
+          pending?: Json | null
           published_from?: string | null
+          reviewed_by?: string | null
           space_id?: string | null
           status?: string
           suggestion_count?: number
@@ -2244,7 +2248,9 @@ export type Database = {
           kind?: string
           mime?: string | null
           org_id?: string | null
+          pending?: Json | null
           published_from?: string | null
+          reviewed_by?: string | null
           space_id?: string | null
           status?: string
           suggestion_count?: number
@@ -4278,6 +4284,7 @@ export type Database = {
           mentions: string[]
           org_id: string
           task_id: string
+          used_knowledge: string[]
         }
         Insert: {
           agent_id?: string | null
@@ -4291,6 +4298,7 @@ export type Database = {
           mentions?: string[]
           org_id: string
           task_id: string
+          used_knowledge?: string[]
         }
         Update: {
           agent_id?: string | null
@@ -4304,6 +4312,7 @@ export type Database = {
           mentions?: string[]
           org_id?: string
           task_id?: string
+          used_knowledge?: string[]
         }
         Relationships: [
           {
@@ -5392,6 +5401,23 @@ export type Database = {
       }
       inbox_visible: { Args: { _id: string; _type: string }; Returns: boolean }
       knowledge_ids_valid: { Args: { _ids: string[] }; Returns: boolean }
+      knowledge_reserve_org_source: {
+        Args: {
+          _actor: string
+          _bytes: number
+          _kind: string
+          _max_bytes: number
+          _max_sources: number
+          _mime: string
+          _org: string
+          _pending: Json
+          _space: string
+          _status: string
+          _title: string
+          _url: string
+        }
+        Returns: string
+      }
       knowledge_reserve_source: {
         Args: {
           _bytes: number

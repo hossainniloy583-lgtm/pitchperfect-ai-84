@@ -46,13 +46,22 @@ export async function runAssignment(db: Db, a: Assignment) {
   const knowledge = await getKnowledgeContext({ userId: a.assigned_by, workspaceId: null, mode: "org", org: { orgId: a.org_id, spaceId: a.space_id }, task: "agent", query: `${ctx.task.title} ${ctx.task.description ?? ""}`.slice(0, 600), budget: 2000 }).catch(() => null);
   const userPrompt = knowledge?.prompt ? `${prompt.user}\n\n${knowledge.prompt}\n${ROVER_KNOWLEDGE_NOTE}` : prompt.user;
   const plan = parseTaskAgentOutput(extractJson(await callAi({ system: prompt.system, user: userPrompt, json: true })), ctx);
-  await command(db, a.id, "comment", { body: plan.progress });
+  // Receipt: the comment carrying the result also carries the knowledge ids used (citation ids only, never text).
+  const { usedKnowledgeIds } = await import("../knowledge-context");
+  const used = usedKnowledgeIds(knowledge?.ids ?? []);
+  const receipt = async (body: string) => {
+    const r = await command(db, a.id, "comment", { body, usedKnowledge: used }) as { id?: string } | null;
+    const { recordKnowledgeUse } = await import("../knowledge-context.server");
+    await recordKnowledgeUse(a.assigned_by, "task_comment", r?.id ?? null, used);
+  };
+  if (plan.output) await command(db, a.id, "comment", { body: plan.progress });
+  else await receipt(plan.progress);
   const notes: string[] = [];
   for (const itemId of plan.checklist) {
     try { await enforceAction(a.assigned_by, missionId, agent, "task_create", guard); await command(db, a.id, "checklist", { itemId }); }
     catch (e) { if (e instanceof GuardrailStop) { notes.push(taskAgentBlockedText(e.state)); break; } throw e; }
   }
-  if (plan.output) await command(db, a.id, "comment", { body: plan.output });
+  if (plan.output) await receipt(plan.output);
   if (plan.status && plan.status.category === "done") {
     // Always a human decision: stage an approval on the existing flow and wait.
     const { data: staged, error } = await db.from("agent_tasks").insert({ mission_id: missionId, user_id: a.assigned_by, agent, instruction: "Workspace task: move to done", status: "waiting_approval" }).select("id").single();

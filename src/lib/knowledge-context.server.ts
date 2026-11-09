@@ -151,7 +151,7 @@ async function searchChunks(db: Db, asCaller: boolean, userId: string, workspace
 }
 
 /** Log which knowledge an output used (ids only) for "Used in N outputs this week". Never throws. */
-export async function recordKnowledgeUse(userId: string, kind: "analysis" | "outreach" | "agent_message" | "agent_artifact" | "chat_reply" | "brief", outputId: string | null, ids: string[]) {
+export async function recordKnowledgeUse(userId: string, kind: "analysis" | "outreach" | "agent_message" | "agent_artifact" | "chat_reply" | "brief" | "task_comment", outputId: string | null, ids: string[]) {
   const clean = usedKnowledgeIds(ids);
   if (!clean.length) return;
   try {

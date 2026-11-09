@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { KNOWLEDGE_LIMITS, KNOWLEDGE_SECTIONS, checkUploadMeta, detectFileType } from "./knowledge";
+import { KNOWLEDGE_LIMITS, KNOWLEDGE_SECTIONS, checkUploadMeta, detectFileType, docPlainText } from "./knowledge";
 import { checkPreviewUrl } from "./link-safety";
 
 const uuid = z.string().uuid();
@@ -228,17 +228,6 @@ export const addKnowledgeWebsite = createServerFn({ method: "POST" })
     return { id, pages: pages.map((p) => p.url), ...(await finish(context.userId, id, text)) };
   });
 
-type DocNode = { type?: string; text?: string; content?: DocNode[] };
-const DOC_BLOCKS = new Set(["paragraph", "heading", "listItem", "blockquote", "codeBlock", "taskItem", "tableRow"]);
-function docText(n: DocNode | null | undefined, out: string[] = []): string[] {
-  if (!n) return out;
-  if (n.type === "text" && typeof n.text === "string") out.push(n.text);
-  if (n.type === "hardBreak") out.push("\n");
-  n.content?.forEach((c) => docText(c, out));
-  if (n.type && DOC_BLOCKS.has(n.type)) out.push("\n\n");
-  return out;
-}
-
 export const importKnowledgeDoc = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { docId: string; workspace_id?: string | null }) => z.object({ docId: uuid, workspace_id: scope }).parse(d))
@@ -246,7 +235,7 @@ export const importKnowledgeDoc = createServerFn({ method: "POST" })
     // Read through the caller's RLS client: only docs they can open are importable.
     const { data: doc } = await context.supabase.from("space_docs").select("id,org_id,space_id,title,body_json").eq("id", data.docId).is("archived_at", null).maybeSingle();
     if (!doc) throw new Error("Doc not found.");
-    const text = docText(doc.body_json as DocNode).join("").slice(0, KNOWLEDGE_LIMITS.maxExtractChars);
+    const text = docPlainText(doc.body_json);
     await assertWorkspace(context.supabase, context.userId, data.workspace_id);
     await limit(context.userId, "knowledge_source");
     const link = `/workspace?org=${doc.org_id}&space=${doc.space_id}&tab=docs&doc=${doc.id}`;

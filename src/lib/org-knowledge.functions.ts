@@ -46,7 +46,7 @@ export const setUseOrgKnowledge = createServerFn({ method: "POST" })
 export const getOrgKnowledge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; spaceId?: string | null }) => z.object({ orgId: uuid, spaceId: space }).parse(d))
-  .handler(({ data, context }) => run(async () => (await srv()).loadOrgKnowledge(context.supabase, data.orgId, data.spaceId)));
+  .handler(({ data, context }) => run(async () => (await srv()).loadOrgKnowledge(context.supabase, data.orgId, data.spaceId, context.userId)));
 
 export const publishToOrg = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -119,3 +119,36 @@ export const askOrgKnowledge = createServerFn({ method: "POST" })
       return { ok: false as const, reason };
     }
   }));
+
+// ------------------------------------------------------------------ team library sources (add or suggest, review)
+const srcSrv = () => import("./org-sources.server");
+
+export const addOrgTextFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orgId: string; spaceId?: string | null; title: string; text: string }) => z.object({ orgId: uuid, spaceId: space, title: z.string().trim().min(1).max(200), text: z.string().trim().min(20, "Paste at least 20 characters.").max(KNOWLEDGE_LIMITS.maxPasteChars, "Pasted text can be up to 50,000 characters.") }).parse(d))
+  .handler(({ data, context }) => run(async () => (await srcSrv()).addOrgText(context.supabase, context.userId, data)));
+
+export const addOrgWebsiteFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orgId: string; spaceId?: string | null; urls: string[]; pages: number }) => z.object({ orgId: uuid, spaceId: space, urls: z.array(z.string().trim().min(4).max(2048)).min(1).max(KNOWLEDGE_LIMITS.maxPages), pages: z.number().int().min(1).max(KNOWLEDGE_LIMITS.maxPages) }).parse(d))
+  .handler(({ data, context }) => run(async () => (await srcSrv()).addOrgWebsite(context.supabase, context.userId, data)));
+
+export const addOrgDocFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orgId: string; spaceId?: string | null; docId: string }) => z.object({ orgId: uuid, spaceId: space, docId: uuid }).parse(d))
+  .handler(({ data, context }) => run(async () => (await srcSrv()).addOrgDoc(context.supabase, context.userId, data)));
+
+export const startOrgUploadFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orgId: string; spaceId?: string | null; name: string; size: number }) => z.object({ orgId: uuid, spaceId: space, name: z.string().trim().min(1).max(200), size: z.number().int() }).parse(d))
+  .handler(({ data, context }) => run(async () => (await srcSrv()).startOrgUpload(context.supabase, context.userId, data)));
+
+export const finishOrgUploadFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
+  .handler(({ data, context }) => run(async () => (await srcSrv()).finishOrgUpload(context.supabase, context.userId, data.id)));
+
+export const reviewOrgSourceFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; decision: "approve" | "reject" }) => z.object({ id: uuid, decision: z.enum(["approve", "reject"]) }).parse(d))
+  .handler(({ data, context }) => run(async () => (await srcSrv()).reviewOrgSource(context.supabase, context.userId, data)));
