@@ -29,6 +29,9 @@ export const LIMITS = {
   rover_summon: { limit: 10, windowSeconds: 60 * 60 },
   rover_summon_org: { limit: 100, windowSeconds: 60 * 60 * 24 },
   agent_tick: { limit: 300, windowSeconds: 60 * 5 },
+  // Knowledge library: new sources and Ask questions, per user per hour
+  knowledge_source: { limit: 20, windowSeconds: 60 * 60 },
+  knowledge_ask: { limit: 30, windowSeconds: 60 * 60 },
   // Ordinary authenticated writes
   write: { limit: 120, windowSeconds: 60 },
   heavy_write: { limit: 40, windowSeconds: 60 },

@@ -407,6 +407,13 @@
       "when": 1794130843681,
       "tag": "0057_share_cap_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1794209988418,
+      "tag": "0058_knowledge_library_k1",
+      "breakpoints": true
     }
   ]
 }

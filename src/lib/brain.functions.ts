@@ -2,8 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SPECIALISTS, AGENTS } from "@/lib/agents/registry";
+import { KNOWLEDGE_SECTIONS } from "@/lib/knowledge";
 
-const SECTIONS = ["identity", "goals", "services", "ideal_client", "disqualifiers", "do_not_contact", "proof", "tone", "sales_process", "approvals"] as const;
+const SECTIONS = KNOWLEDGE_SECTIONS;
 const factInput = z.object({
   section: z.enum(SECTIONS),
   label: z.string().trim().min(1).max(120),

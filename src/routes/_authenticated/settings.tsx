@@ -34,10 +34,13 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { tab?: "profile" | "services" | "offers" | "ai" | "context" | "billing" } =>
+    ["profile", "services", "offers", "ai", "context", "billing"].includes(String(s["tab"])) ? { tab: s["tab"] as "profile" } : {},
   component: SettingsPage,
 });
 
 function SettingsPage() {
+  const { tab } = Route.useSearch();
   const { data: me } = useMyContext();
   const queryClient = useQueryClient();
   const [profile, setProfile] = useState({
@@ -113,7 +116,7 @@ function SettingsPage() {
 
   return (
     <AppShell title="Settings" subtitle="Your account, services and billing">
-      <Tabs defaultValue="profile">
+      <Tabs defaultValue={tab ?? "profile"}>
         <TabsList className="mb-5">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="services">My Services</TabsTrigger>

@@ -925,8 +925,10 @@ export type Database = {
           forgotten_at: string | null
           id: string
           label: string
+          quote: string | null
           revision: number
           section: string
+          source_id: string | null
           source_kind: string
           source_ref: string | null
           status: string
@@ -943,8 +945,10 @@ export type Database = {
           forgotten_at?: string | null
           id?: string
           label: string
+          quote?: string | null
           revision?: number
           section: string
+          source_id?: string | null
           source_kind?: string
           source_ref?: string | null
           status?: string
@@ -961,8 +965,10 @@ export type Database = {
           forgotten_at?: string | null
           id?: string
           label?: string
+          quote?: string | null
           revision?: number
           section?: string
+          source_id?: string | null
           source_kind?: string
           source_ref?: string | null
           status?: string
@@ -973,6 +979,13 @@ export type Database = {
           workspace_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "business_facts_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_sources"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "business_facts_supersedes_id_fkey"
             columns: ["supersedes_id"]
@@ -2054,6 +2067,122 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_chunks: {
+        Row: {
+          created_at: string
+          id: string
+          position: number
+          source_id: string
+          text: string
+          tsv: unknown
+          user_id: string
+          workspace_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          position: number
+          source_id: string
+          text: string
+          tsv?: unknown
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          position?: number
+          source_id?: string
+          text?: string
+          tsv?: unknown
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_chunks_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_chunks_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_sources: {
+        Row: {
+          bytes: number
+          chars: number
+          chunk_count: number
+          created_at: string
+          deleted_at: string | null
+          error: string | null
+          file_path: string | null
+          id: string
+          kind: string
+          mime: string | null
+          status: string
+          suggestion_count: number
+          title: string
+          updated_at: string
+          url: string | null
+          user_id: string
+          workspace_id: string | null
+        }
+        Insert: {
+          bytes?: number
+          chars?: number
+          chunk_count?: number
+          created_at?: string
+          deleted_at?: string | null
+          error?: string | null
+          file_path?: string | null
+          id?: string
+          kind: string
+          mime?: string | null
+          status?: string
+          suggestion_count?: number
+          title: string
+          updated_at?: string
+          url?: string | null
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          bytes?: number
+          chars?: number
+          chunk_count?: number
+          created_at?: string
+          deleted_at?: string | null
+          error?: string | null
+          file_path?: string | null
+          id?: string
+          kind?: string
+          mime?: string | null
+          status?: string
+          suggestion_count?: number
+          title?: string
+          updated_at?: string
+          url?: string | null
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_sources_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -5125,6 +5254,32 @@ export type Database = {
         Returns: boolean
       }
       inbox_visible: { Args: { _id: string; _type: string }; Returns: boolean }
+      knowledge_reserve_source: {
+        Args: {
+          _bytes: number
+          _kind: string
+          _max_bytes: number
+          _max_sources: number
+          _mime: string
+          _title: string
+          _url: string
+          _user: string
+          _workspace: string
+        }
+        Returns: string
+      }
+      knowledge_search: {
+        Args: { _limit?: number; _q: string; _workspace: string }
+        Returns: {
+          chunk_position: number
+          chunk_text: string
+          id: string
+          method: string
+          score: number
+          source_id: string
+          workspace_id: string
+        }[]
+      }
       profile_avatar_readable: { Args: { _path: string }; Returns: boolean }
       profile_command: { Args: { _action: string; _data: Json }; Returns: Json }
       redeem_telegram_link: {

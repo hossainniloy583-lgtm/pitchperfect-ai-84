@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const BRAIN_SECTIONS = [
   "identity", "goals", "services", "ideal_client", "disqualifiers", "do_not_contact", "proof", "tone", "sales_process", "approvals",
+  "faq", "objections", "voice",
 ] as const;
 
 /** Confirmed facts only, company-wide plus the prospect's own client workspace. Never other workspaces. */

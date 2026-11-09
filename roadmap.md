@@ -172,3 +172,10 @@
 - [ ] Phase 3: sidebar count, draft/pipeline review gates, brief and Telegram integration
 - [ ] Phase 3: policy assertions, full tests, automatic type/build checks and signed-in desktop/mobile checks
 - [ ] Phase 3: fixture cleanup and architecture/verification notes
+
+## Knowledge K1 (workspace phase paused)
+- [x] Library: files (PDF/DOCX/TXT/MD/CSV), same-site website pages, pasted text, workspace doc snapshots; quotas and private storage
+- [x] Suggestions with verified quotes, dedupe/conflict labels, confirm/edit/dismiss/bulk
+- [x] Overview readiness, Facts (faq/objections/voice), Health (gaps, stale, conflicts), Ask with citations
+- [x] Tests (pure + live isolation), full suite, desktop/mobile browser checks, fixture cleanup
+- [ ] Use Knowledge (library chunks + citations) inside agents and drafts — later step

@@ -78,11 +78,15 @@ async function readCapped(res: Response, maxBytes: number) {
   return new TextDecoder("utf-8", { fatal: false }).decode(all);
 }
 
+export type SafeFetchOpts = { resolve?: Resolver; fetcher?: typeof fetch; timeoutMs?: number; maxBytes?: number; maxRedirects?: number; userAgent?: string; allowUrl?: (url: URL) => boolean };
+export type SafeFetchResult = { ok: true; url: string; html: string } | { ok: false; reason: string };
+
 /**
- * Fetches one preview: re-validates scheme, port, hostname and every resolved address before the
- * first request and after each redirect (max 3); 3 s total, 512 KB read cap, HTML only.
+ * Fetches one HTML page safely: re-validates scheme, port, hostname and every resolved address
+ * before the first request and after each redirect (max 3); total timeout, byte cap, HTML only.
+ * `allowUrl` is re-applied on every hop (e.g. same registrable domain for Knowledge websites).
  */
-export async function fetchLinkPreview(raw: string, opts: { resolve?: Resolver; fetcher?: typeof fetch; timeoutMs?: number; maxBytes?: number; maxRedirects?: number } = {}): Promise<PreviewResult> {
+export async function safeFetchHtml(raw: string, opts: SafeFetchOpts = {}): Promise<SafeFetchResult> {
   const resolve = opts.resolve ?? dohResolve, fetcher = opts.fetcher ?? fetch;
   const maxBytes = opts.maxBytes ?? PREVIEW_LIMITS.maxBytes, maxRedirects = opts.maxRedirects ?? PREVIEW_LIMITS.maxRedirects;
   const controller = new AbortController();
@@ -92,12 +96,13 @@ export async function fetchLinkPreview(raw: string, opts: { resolve?: Resolver; 
     for (let hop = 0; ; hop++) {
       const check = checkPreviewUrl(current);
       if (!check.ok) return { ok: false, reason: check.reason };
+      if (opts.allowUrl && !opts.allowUrl(check.url)) return { ok: false, reason: "off_site" };
       if (!check.literal) {
         const addresses = await resolve(check.url.hostname, controller.signal);
         if (!addresses.length) return { ok: false, reason: "unresolved" };
         if (addresses.some(isBlockedAddress)) return { ok: false, reason: "private_address" };
       }
-      const res = await fetcher(check.url.toString(), { redirect: "manual", signal: controller.signal, headers: { "user-agent": "RoverLinkPreview/1.0 (+link previews)", accept: "text/html,application/xhtml+xml" } });
+      const res = await fetcher(check.url.toString(), { redirect: "manual", signal: controller.signal, headers: { "user-agent": opts.userAgent ?? "RoverLinkPreview/1.0 (+link previews)", accept: "text/html,application/xhtml+xml" } });
       if (res.status >= 300 && res.status < 400) {
         await res.body?.cancel().catch(() => undefined);
         const location = res.headers.get("location");
@@ -112,15 +117,22 @@ export async function fetchLinkPreview(raw: string, opts: { resolve?: Resolver; 
       const length = Number(res.headers.get("content-length") ?? "0");
       if (length > maxBytes) { await res.body?.cancel().catch(() => undefined); return { ok: false, reason: "too_large" }; }
       const html = await readCapped(res, maxBytes);
-      const parsed = parsePreviewHtml(html, check.url.toString());
-      if (!parsed.title && !parsed.description) return { ok: false, reason: "no_metadata" };
-      return { ok: true, preview: { url: raw.slice(0, 2048), ...parsed } };
+      return { ok: true, url: check.url.toString(), html };
     }
   } catch (e) {
     return { ok: false, reason: controller.signal.aborted ? "timeout" : e instanceof Error && e.message === "dns_failed" ? "unresolved" : "fetch_failed" };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** One link preview: safeFetchHtml, then og:/twitter:/<title> parsing. */
+export async function fetchLinkPreview(raw: string, opts: SafeFetchOpts = {}): Promise<PreviewResult> {
+  const page = await safeFetchHtml(raw, opts);
+  if (!page.ok) return page;
+  const parsed = parsePreviewHtml(page.html, page.url);
+  if (!parsed.title && !parsed.description) return { ok: false, reason: "no_metadata" };
+  return { ok: true, preview: { url: raw.slice(0, 2048), ...parsed } };
 }
 
 async function urlHash(url: string) {
