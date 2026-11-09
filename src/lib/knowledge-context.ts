@@ -13,6 +13,7 @@ export type KnowledgeItem = {
   title: string;
   text: string;
   score?: number; // query relevance (facts/chunks)
+  org?: boolean; // team (workspace org) knowledge rather than the user's own
 };
 export type KnowledgeTask = "analysis" | "outreach" | "agent" | "chat" | "brief" | "lead_scoring" | "verify";
 
@@ -45,7 +46,21 @@ export function priorityOf(i: KnowledgeItem): number {
 }
 export const estimateTokens = (s: string) => Math.ceil(s.length / 4);
 export const KNOWLEDGE_TOKEN_BUDGET = 3500;
-const itemLine = (i: KnowledgeItem) => `[${i.cid}] ${i.section ? `(${i.section}) ` : ""}${i.title}: ${i.text}`;
+const itemLine = (i: KnowledgeItem) => `[${i.cid}] ${i.org ? "(team) " : ""}${i.section ? `(${i.section}) ` : ""}${i.title}: ${i.text}`;
+
+/** K3: which knowledge a feature uses. Personal features use the user's own; workspace features use org + space only. */
+export type KnowledgeMode = "personal" | "org" | "personal+org";
+/** Personal facts win on conflicts: drop org facts with the same section + label as a personal fact. */
+export function mergeOrgFacts<T extends { section: string; label: string }>(personal: T[], org: T[]): T[] {
+  const mine = new Set(personal.map((f) => `${f.section}\u0000${matchable(f.label)}`));
+  return org.filter((f) => !mine.has(`${f.section}\u0000${matchable(f.label)}`));
+}
+/** "Also use my workspace's knowledge" only applies with the switch on and exactly one non-guest org. */
+export function personalOrgScope(optIn: boolean, memberships: { org_id: string; role: string }[]): string | null {
+  if (!optIn) return null;
+  const orgs = [...new Set(memberships.filter((m) => m.role !== "guest").map((m) => m.org_id))];
+  return orgs.length === 1 ? orgs[0]! : null;
+}
 
 /** Keep items in priority order (then relevance) until the token budget is spent; items too big are clipped once. */
 export function trimToBudget(items: KnowledgeItem[], budget = KNOWLEDGE_TOKEN_BUDGET): KnowledgeItem[] {
@@ -147,7 +162,7 @@ export function receiptLabel(c: ReceiptCounts): string {
   const p = (n: number, one: string, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : "");
   return [p(c.facts, "fact"), p(c.offers, "offer"), p(c.sources, "source"), p(c.proof, "proof item")].filter(Boolean).join(", ");
 }
-export type ReceiptItem = { cid: string; kind: CitationKind; title: string; snippet: string; href: string };
+export type ReceiptItem = { cid: string; kind: CitationKind; title: string; snippet: string; href: string; team?: boolean };
 /** Split requested ids into readable items and a private count (anything the viewer's RLS read didn't return). */
 export function splitReceipt(ids: string[], readable: ReceiptItem[]): { items: ReceiptItem[]; privateCount: number } {
   const want = usedKnowledgeIds(ids);

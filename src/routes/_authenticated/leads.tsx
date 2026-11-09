@@ -21,6 +21,7 @@ import {
   Check,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { KnowledgeReceipt } from "@/components/knowledge-receipt";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -353,6 +354,7 @@ function LeadsPage() {
                       onEnrichLater={enrichLater}
                     />
                   ) : null}
+                  {leadsByMsg.get(m.id)?.length ? <KnowledgeReceipt ids={(m as { used_knowledge?: string[] | null }).used_knowledge} /> : null}
                 </div>
               ),
             )}

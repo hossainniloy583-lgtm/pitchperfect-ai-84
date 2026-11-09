@@ -33,7 +33,7 @@ export function KnowledgeReceipt({ ids, className }: { ids: string[] | null | un
             {q.data.items.map((i) => (
               <li key={i.cid} className="rounded-md border border-border p-2">
                 <a href={i.href} className="block text-xs font-medium text-primary hover:underline">{i.title}</a>
-                <p className="text-[11px] text-muted-foreground">{KIND_LABEL[i.kind]}</p>
+                <p className="text-[11px] text-muted-foreground">{i.team ? "Team · " : ""}{KIND_LABEL[i.kind]}</p>
                 {i.snippet && <p className="mt-1 line-clamp-2 text-xs">{i.snippet}</p>}
               </li>
             ))}
@@ -45,19 +45,19 @@ export function KnowledgeReceipt({ ids, className }: { ids: string[] | null | un
   );
 }
 
-/** For an @Rover "not in your knowledge" reply: lets the summoner propose a fact (always lands in Suggestions). */
+/** For an @Rover "not in your knowledge" reply: the summoner suggests a team fact (owners/admins review it). */
 export function AddToKnowledgeButton({ replyId, question }: { replyId: string; question: string }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  if (done) return <p className="mt-1 text-xs text-muted-foreground">Added to your Knowledge suggestions.</p>;
+  if (done) return <p className="mt-1 text-xs text-muted-foreground">Suggested for team knowledge. An owner or admin will review it.</p>;
   return (
     <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" disabled={busy} onClick={async () => {
-      const answer = window.prompt(`Add to your knowledge:\n${question.slice(0, 200)}\n\nWhat's the answer?`);
+      const answer = window.prompt(`Suggest for team knowledge:\n${question.slice(0, 200)}\n\nWhat's the answer?`);
       if (!answer?.trim()) return;
       setBusy(true);
-      try { await proposeKnowledgeFact({ data: { origin: "chat", ref: replyId, section: "faq", label: question.slice(0, 120) || "Question", value: answer.trim().slice(0, 2000) } }); setDone(true); toast.success("Added to Suggestions on Knowledge"); }
+      try { await proposeKnowledgeFact({ data: { origin: "chat", ref: replyId, section: "faq", label: question.slice(0, 120) || "Question", value: answer.trim().slice(0, 2000) } }); setDone(true); toast.success("Suggested for team knowledge"); }
       catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't add it."); }
       finally { setBusy(false); }
-    }}>Add to knowledge</Button>
+    }}>Suggest for team knowledge</Button>
   );
 }

@@ -931,19 +931,24 @@ export type Database = {
           checked_at: string
           confirmed_at: string | null
           created_at: string
+          created_by: string | null
           forgotten_at: string | null
           id: string
           label: string
+          org_id: string | null
+          published_from: string | null
           quote: string | null
+          reviewed_by: string | null
           revision: number
           section: string
           source_id: string | null
           source_kind: string
           source_ref: string | null
+          space_id: string | null
           status: string
           supersedes_id: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
           value: string
           workspace_id: string | null
         }
@@ -951,19 +956,24 @@ export type Database = {
           checked_at?: string
           confirmed_at?: string | null
           created_at?: string
+          created_by?: string | null
           forgotten_at?: string | null
           id?: string
           label: string
+          org_id?: string | null
+          published_from?: string | null
           quote?: string | null
+          reviewed_by?: string | null
           revision?: number
           section: string
           source_id?: string | null
           source_kind?: string
           source_ref?: string | null
+          space_id?: string | null
           status?: string
           supersedes_id?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
           value: string
           workspace_id?: string | null
         }
@@ -971,28 +981,54 @@ export type Database = {
           checked_at?: string
           confirmed_at?: string | null
           created_at?: string
+          created_by?: string | null
           forgotten_at?: string | null
           id?: string
           label?: string
+          org_id?: string | null
+          published_from?: string | null
           quote?: string | null
+          reviewed_by?: string | null
           revision?: number
           section?: string
           source_id?: string | null
           source_kind?: string
           source_ref?: string | null
+          space_id?: string | null
           status?: string
           supersedes_id?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
           value?: string
           workspace_id?: string | null
         }
         Relationships: [
           {
+            foreignKeyName: "business_facts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_facts_published_from_fkey"
+            columns: ["published_from"]
+            isOneToOne: false
+            referencedRelation: "business_facts"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "business_facts_source_id_fkey"
             columns: ["source_id"]
             isOneToOne: false
             referencedRelation: "knowledge_sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_facts_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
             referencedColumns: ["id"]
           },
           {
@@ -2084,39 +2120,59 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          org_id: string | null
           position: number
           source_id: string
+          space_id: string | null
           text: string
           tsv: unknown
-          user_id: string
+          user_id: string | null
           workspace_id: string | null
         }
         Insert: {
           created_at?: string
           id?: string
+          org_id?: string | null
           position: number
           source_id: string
+          space_id?: string | null
           text: string
           tsv?: unknown
-          user_id: string
+          user_id?: string | null
           workspace_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
+          org_id?: string | null
           position?: number
           source_id?: string
+          space_id?: string | null
           text?: string
           tsv?: unknown
-          user_id?: string
+          user_id?: string | null
           workspace_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "knowledge_chunks_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "knowledge_chunks_source_id_fkey"
             columns: ["source_id"]
             isOneToOne: false
             referencedRelation: "knowledge_sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_chunks_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
             referencedColumns: ["id"]
           },
           {
@@ -2134,18 +2190,22 @@ export type Database = {
           chars: number
           chunk_count: number
           created_at: string
+          created_by: string | null
           deleted_at: string | null
           error: string | null
           file_path: string | null
           id: string
           kind: string
           mime: string | null
+          org_id: string | null
+          published_from: string | null
+          space_id: string | null
           status: string
           suggestion_count: number
           title: string
           updated_at: string
           url: string | null
-          user_id: string
+          user_id: string | null
           workspace_id: string | null
         }
         Insert: {
@@ -2153,18 +2213,22 @@ export type Database = {
           chars?: number
           chunk_count?: number
           created_at?: string
+          created_by?: string | null
           deleted_at?: string | null
           error?: string | null
           file_path?: string | null
           id?: string
           kind: string
           mime?: string | null
+          org_id?: string | null
+          published_from?: string | null
+          space_id?: string | null
           status?: string
           suggestion_count?: number
           title: string
           updated_at?: string
           url?: string | null
-          user_id: string
+          user_id?: string | null
           workspace_id?: string | null
         }
         Update: {
@@ -2172,21 +2236,46 @@ export type Database = {
           chars?: number
           chunk_count?: number
           created_at?: string
+          created_by?: string | null
           deleted_at?: string | null
           error?: string | null
           file_path?: string | null
           id?: string
           kind?: string
           mime?: string | null
+          org_id?: string | null
+          published_from?: string | null
+          space_id?: string | null
           status?: string
           suggestion_count?: number
           title?: string
           updated_at?: string
           url?: string | null
-          user_id?: string
+          user_id?: string | null
           workspace_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "knowledge_sources_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_sources_published_from_fkey"
+            columns: ["published_from"]
+            isOneToOne: false
+            referencedRelation: "knowledge_sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_sources_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "knowledge_sources_workspace_id_fkey"
             columns: ["workspace_id"]
@@ -2231,6 +2320,7 @@ export type Database = {
           filters: Json | null
           id: string
           role: string
+          used_knowledge: string[]
           user_id: string
         }
         Insert: {
@@ -2240,6 +2330,7 @@ export type Database = {
           filters?: Json | null
           id?: string
           role: string
+          used_knowledge?: string[]
           user_id: string
         }
         Update: {
@@ -2249,6 +2340,7 @@ export type Database = {
           filters?: Json | null
           id?: string
           role?: string
+          used_knowledge?: string[]
           user_id?: string
         }
         Relationships: [
@@ -3047,6 +3139,7 @@ export type Database = {
           email: string | null
           full_name: string | null
           id: string
+          knowledge_use_org: boolean
           onboarded: boolean
           outreach_length: string
           outreach_tone: string
@@ -3069,6 +3162,7 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id: string
+          knowledge_use_org?: boolean
           onboarded?: boolean
           outreach_length?: string
           outreach_tone?: string
@@ -3091,6 +3185,7 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id?: string
+          knowledge_use_org?: boolean
           onboarded?: boolean
           outreach_length?: string
           outreach_tone?: string
@@ -5322,6 +5417,24 @@ export type Database = {
           source_id: string
           workspace_id: string
         }[]
+      }
+      knowledge_search_org: {
+        Args: { _limit?: number; _org: string; _q: string; _space: string }
+        Returns: {
+          chunk_position: number
+          chunk_text: string
+          id: string
+          method: string
+          score: number
+          source_id: string
+          space_id: string
+        }[]
+      }
+      org_knowledge_admin: { Args: { _org: string }; Returns: boolean }
+      org_knowledge_file_readable: { Args: { _name: string }; Returns: boolean }
+      org_knowledge_readable: {
+        Args: { _org: string; _space: string }
+        Returns: boolean
       }
       profile_avatar_readable: { Args: { _path: string }; Returns: boolean }
       profile_command: { Args: { _action: string; _data: Json }; Returns: Json }

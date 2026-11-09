@@ -45,8 +45,9 @@ type ProcessResult = { status: "ready"; chunks: number; suggestions: number; not
 async function finish(userId: string, sourceId: string, raw: string): Promise<ProcessResult> {
   const db = await adminDb();
   const { storeSourceText, extractSuggestions, failSource, KnowledgeError } = await import("./knowledge.server");
-  const { data: source } = await db.from("knowledge_sources").select("id,user_id,workspace_id,kind,title,url").eq("id", sourceId).eq("user_id", userId).maybeSingle();
-  if (!source) return { status: "failed", error: "Source not found." };
+  const { data: found } = await db.from("knowledge_sources").select("id,user_id,workspace_id,kind,title,url").eq("id", sourceId).eq("user_id", userId).maybeSingle();
+  if (!found) return { status: "failed", error: "Source not found." };
+  const source = { ...found, user_id: userId };
   let stored: { text: string; chunks: number };
   try { stored = await storeSourceText(db, { ...source, kind: source.kind as Kind }, raw); }
   catch (e) {
@@ -168,8 +169,9 @@ export const processKnowledgeUpload = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<ProcessResult> => {
     const db = await adminDb();
     const { failSource, extractFileText, KnowledgeError } = await import("./knowledge.server");
-    const { data: src } = await db.from("knowledge_sources").select("id,user_id,title,file_path,bytes,status,kind").eq("id", data.id).eq("user_id", context.userId).eq("kind", "upload").is("deleted_at", null).maybeSingle();
-    if (!src?.file_path) throw new Error("Upload not found.");
+    const { data: found } = await db.from("knowledge_sources").select("id,user_id,title,file_path,bytes,status,kind").eq("id", data.id).eq("user_id", context.userId).eq("kind", "upload").is("deleted_at", null).maybeSingle();
+    if (!found?.file_path) throw new Error("Upload not found.");
+    const src = { ...found, user_id: context.userId };
     if (src.status !== "processing") throw new Error("This file was already processed.");
     const fail = async (msg: string) => {
       await db.storage.from("knowledge-files").remove([src.file_path!]);
@@ -177,7 +179,7 @@ export const processKnowledgeUpload = createServerFn({ method: "POST" })
       await failSource(db, src, msg);
       return { status: "failed" as const, error: msg };
     };
-    const { data: blob } = await db.storage.from("knowledge-files").download(src.file_path);
+    const { data: blob } = await db.storage.from("knowledge-files").download(found.file_path);
     if (!blob) return fail("The upload didn't arrive. Try again.");
     if (blob.size > KNOWLEDGE_LIMITS.maxFileBytes) return fail("Files can be up to 10 MB.");
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -360,17 +362,17 @@ export const getKnowledgeReceipt = createServerFn({ method: "POST" })
     const sb = context.supabase;
     const none = Promise.resolve({ data: [] as never[] });
     const [facts, offers, chunks, proof] = await Promise.all([
-      by("fact").length ? sb.from("business_facts").select("id,section,label,value").in("id", by("fact")) : none,
+      by("fact").length ? sb.from("business_facts").select("id,section,label,value,org_id").in("id", by("fact")) : none,
       by("offer").length ? sb.from("offers").select("id,title,fields").in("id", by("offer")) : none,
-      by("chunk").length ? sb.from("knowledge_chunks").select("id,text,source_id,knowledge_sources(title)").in("id", by("chunk")) : none,
+      by("chunk").length ? sb.from("knowledge_chunks").select("id,text,source_id,org_id,knowledge_sources(title)").in("id", by("chunk")) : none,
       by("proof").length ? sb.from("proof_items").select("id,title,detail,metric").in("id", by("proof")) : none,
     ]);
     const snip = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
-    type Item = { cid: string; kind: "fact" | "offer" | "chunk" | "proof"; title: string; snippet: string; href: string };
+    type Item = { cid: string; kind: "fact" | "offer" | "chunk" | "proof"; title: string; snippet: string; href: string; team?: boolean };
     const readable: Item[] = [
-      ...((facts.data ?? []) as { id: string; label: string; value: string }[]).map((f) => ({ cid: `fact:${f.id}`, kind: "fact" as const, title: f.label, snippet: snip(f.value), href: "/knowledge?tab=facts" })),
+      ...((facts.data ?? []) as { id: string; label: string; value: string; org_id: string | null }[]).map((f) => ({ cid: `fact:${f.id}`, kind: "fact" as const, title: f.label, snippet: snip(f.value), href: f.org_id ? `/knowledge?scope=${f.org_id}&tab=facts` : "/knowledge?tab=facts", ...(f.org_id ? { team: true } : {}) })),
       ...((offers.data ?? []) as { id: string; title: string; fields: Record<string, unknown> | null }[]).map((o) => ({ cid: `offer:${o.id}`, kind: "offer" as const, title: o.title, snippet: snip(typeof o.fields?.["price_range"] === "string" ? `Price: ${o.fields["price_range"] as string}` : String(o.fields?.["description"] ?? "")), href: "/settings?tab=offers" })),
-      ...((chunks.data ?? []) as { id: string; text: string; knowledge_sources: { title: string } | null }[]).map((c) => ({ cid: `chunk:${c.id}`, kind: "chunk" as const, title: c.knowledge_sources?.title ?? "Document", snippet: snip(c.text), href: "/knowledge?tab=library" })),
+      ...((chunks.data ?? []) as { id: string; text: string; org_id: string | null; knowledge_sources: { title: string } | null }[]).map((c) => ({ cid: `chunk:${c.id}`, kind: "chunk" as const, title: c.knowledge_sources?.title ?? "Document", snippet: snip(c.text), href: c.org_id ? `/knowledge?scope=${c.org_id}&tab=library` : "/knowledge?tab=library", ...(c.org_id ? { team: true } : {}) })),
       ...((proof.data ?? []) as { id: string; title: string; detail: string | null; metric: string | null }[]).map((p) => ({ cid: `proof:${p.id}`, kind: "proof" as const, title: p.title, snippet: snip([p.metric, p.detail].filter(Boolean).join(" · ")), href: "/verifier?tab=proof" })),
     ];
     return splitReceipt(ids, readable);
@@ -389,8 +391,15 @@ export const proposeKnowledgeFact = createServerFn({ method: "POST" })
       if (!v) throw new Error("Case not found.");
     } else {
       const db = await adminDb();
-      const { data: run } = await db.from("workspace_agent_runs").select("id").eq("reply_message_id", data.ref).eq("summoner_id", context.userId).maybeSingle();
+      const { data: run } = await db.from("workspace_agent_runs").select("id,org_id,channel_id").eq("reply_message_id", data.ref).eq("summoner_id", context.userId).maybeSingle();
       if (!run) throw new Error("Only the person who asked Rover can add this to their knowledge.");
+      // K3: workspace @Rover answers from TEAM knowledge, so the gap becomes a team suggestion an owner/admin reviews.
+      const { data: ch } = await db.from("channels").select("space_id").eq("id", run.channel_id).maybeSingle();
+      const { suggestOrgFact, OrgKnowledgeError } = await import("./org-knowledge.server");
+      try {
+        await suggestOrgFact(context.supabase, context.userId, { orgId: run.org_id, spaceId: (ch?.space_id as string | null) ?? null, section: data.section as never, label: data.label, value: data.value });
+      } catch (e) { throw new Error(e instanceof OrgKnowledgeError ? e.message : "Could not add the suggestion."); }
+      return { ok: true };
     }
     const { error } = await (await adminDb()).from("business_facts").insert({
       user_id: context.userId, workspace_id: data.workspace_id ?? null, section: data.section, label: data.label, value: data.value, quote: data.quote ?? null,

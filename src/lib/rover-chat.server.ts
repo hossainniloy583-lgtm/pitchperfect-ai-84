@@ -149,11 +149,11 @@ async function execute(x: Exec) {
   const { loadRoverContext } = await import("./rover-reads");
   const context = await loadRoverContext(sb, scope.channelId, rootId, label);
   const prompt = buildRoverPrompt({ intent, request: x.request, ...context });
-  // Knowledge K2: the SUMMONER's own knowledge (company + the client this space was moved from), read with their RLS client.
-  const clientWs = x.channelSpaceId ? (await sb.from("client_workspaces").select("id").eq("user_id", userId).eq("moved_space_id", x.channelSpaceId).maybeSingle()).data?.id ?? null : null;
+  // Knowledge K3: workspace Rover uses ONLY the org's knowledge (org-wide + this channel's space), never anyone's
+  // personal knowledge. Read with the summoner's RLS client, so role and space access decide what is visible.
   const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
   const { ROVER_KNOWLEDGE_NOTE } = await import("./knowledge-context");
-  const knowledge = await getKnowledgeContext({ db: sb, userId, workspaceId: clientWs, task: "chat", query: x.request, budget: 2500 }).catch(() => null);
+  const knowledge = await getKnowledgeContext({ db: sb, userId, workspaceId: null, mode: "org", org: { orgId: scope.orgId, spaceId: x.channelSpaceId }, task: "chat", query: x.request, budget: 2500 }).catch(() => null);
   const userPrompt = knowledge?.prompt ? `${prompt.user}\n\n${knowledge.prompt}\n${ROVER_KNOWLEDGE_NOTE}` : prompt.user;
   const { callAi, extractJson } = await import("./ai.server");
   const raw = await callAi({ system: prompt.system, user: userPrompt, json: true });

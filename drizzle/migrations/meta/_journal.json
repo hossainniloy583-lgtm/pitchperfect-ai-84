@@ -421,6 +421,13 @@
       "when": 1794211676237,
       "tag": "0059_knowledge_k2_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1794214293294,
+      "tag": "0060_knowledge_k3_org",
+      "breakpoints": true
     }
   ]
 }

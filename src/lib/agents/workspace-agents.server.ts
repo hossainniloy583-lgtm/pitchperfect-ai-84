@@ -38,7 +38,14 @@ export async function runAssignment(db: Db, a: Assignment) {
   await enforceAction(a.assigned_by, missionId, agent, "research", { ...guard, aiStep: true });
   const { callAi, extractJson } = await import("../ai.server");
   const prompt = buildTaskAgentPrompt(agent, ctx);
-  const plan = parseTaskAgentOutput(extractJson(await callAi({ system: prompt.system, user: prompt.user, json: true })), ctx);
+  // Knowledge K3: org-wide + this task's space only — never the assigner's personal knowledge. The service read is
+  // org/space-filtered and only runs after work_person_access confirmed the assigner is a non-guest with space access
+  // (the same condition the org knowledge RLS policies apply).
+  const { getKnowledgeContext } = await import("../knowledge-context.server");
+  const { ROVER_KNOWLEDGE_NOTE } = await import("../knowledge-context");
+  const knowledge = await getKnowledgeContext({ userId: a.assigned_by, workspaceId: null, mode: "org", org: { orgId: a.org_id, spaceId: a.space_id }, task: "agent", query: `${ctx.task.title} ${ctx.task.description ?? ""}`.slice(0, 600), budget: 2000 }).catch(() => null);
+  const userPrompt = knowledge?.prompt ? `${prompt.user}\n\n${knowledge.prompt}\n${ROVER_KNOWLEDGE_NOTE}` : prompt.user;
+  const plan = parseTaskAgentOutput(extractJson(await callAi({ system: prompt.system, user: userPrompt, json: true })), ctx);
   await command(db, a.id, "comment", { body: plan.progress });
   const notes: string[] = [];
   for (const itemId of plan.checklist) {
