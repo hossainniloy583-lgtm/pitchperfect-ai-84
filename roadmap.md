@@ -179,4 +179,5 @@
 - [x] Overview readiness, Facts (faq/objections/voice), Health (gaps, stale, conflicts), Ask with citations
 - [x] Tests (pure + live isolation), full suite, desktop/mobile browser checks, fixture cleanup
 - [x] K2: Knowledge used in analysis, drafts, @Rover, Team agents, brief and lead finder, with receipts and Verifier checks
-- [ ] K3: org/team knowledge
+- [x] K3: team knowledge — one-owner rows, role/space access, share copies, suggestions, workspace-only Rover knowledge, opt-in, Workspace Knowledge tab
+- [x] K2 leftovers: receipts on daily brief and lead finder results
