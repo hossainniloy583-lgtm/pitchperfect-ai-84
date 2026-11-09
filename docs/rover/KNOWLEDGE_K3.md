@@ -29,3 +29,11 @@ Migration `0060_knowledge_k3_org` (additive; personal K1/K2 rows and policies un
 
 ## Tests
 - `knowledge-k3.test.ts` (roles, opt-in, conflict merge), `knowledge-k3-live.test.ts` (fixture orgs: role/space/guest RLS, server-only writes, one owner, copies, suggestions, context isolation, opt-in, files, search), K3 catalog block in `legacy-privileges.test.ts`.
+
+## Knowledge polish (0061)
+
+- **Direct team sources.** Owners/admins add uploads, websites, pasted text and workspace-doc snapshots straight into the team Library (`org-sources.server.ts`), workspace-wide or one client space. Files: `knowledge-files/org/{org_id}/{source_id}`. Same K1 extraction, chunking, quote-verified suggestions (as proposed *team* facts).
+- **Org quota.** `knowledge_reserve_org_source` (service-only, per-org advisory lock): 300 sources / 200 MB per org, suggestions included; real size re-checked after upload/crawl. 20 adds/hour per person.
+- **Member suggestions.** Managers/members create `status = 'proposed'` sources: website addresses or a text/doc snapshot are kept in `pending`; uploads are type/size checked only. Nothing is crawled, extracted, chunked or searchable until an owner/admin approves (atomic claim; second review refused). Reject = `rejected` + soft delete + file removed. Proposed rows and files are visible only to owners/admins and the suggester (policy + `org_knowledge_file_readable`).
+- **Task-agent receipts.** `task_comments.used_knowledge` (citation ids, CHECK: only agent comments). `agent_task_command` stores `usedKnowledge`; the result comment shows the chip; uses are logged as `task_comment`.
+- **Tests.** `knowledge-team-sources.test.ts` (rules + SQL contract), `knowledge-team-sources-live.test.ts` (fixtures: add vs suggest, review, quotas, files, Ask in a space, receipts). Live DB tests run serially (`vitest.config.ts`).

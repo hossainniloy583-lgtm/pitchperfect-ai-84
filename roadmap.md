@@ -181,3 +181,4 @@
 - [x] K2: Knowledge used in analysis, drafts, @Rover, Team agents, brief and lead finder, with receipts and Verifier checks
 - [x] K3: team knowledge — one-owner rows, role/space access, share copies, suggestions, workspace-only Rover knowledge, opt-in, Workspace Knowledge tab
 - [x] K2 leftovers: receipts on daily brief and lead finder results
+- [x] Polish: deterministic live tests (serial, per-run fixtures), direct team sources + member source suggestions, task-agent receipts, lead results table sizing
