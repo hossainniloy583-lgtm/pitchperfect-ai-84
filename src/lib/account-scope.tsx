@@ -50,6 +50,10 @@ export function useAccountScope() {
   const requested = fromUrl ?? storedOk;
   const account = requested ? accounts.find((a) => a.spaceId === requested.spaceId && a.orgId === requested.orgId) ?? null : null;
   const scope: { orgId: string; spaceId: string } | null = requested ? { orgId: requested.orgId, spaceId: requested.spaceId } : null;
+  // An accessible account opened by link is remembered, so following links inside the app (which don't
+  // carry ?account=) stays in that account instead of falling back to Personal.
+  const remember = fromUrl && account && (stored?.spaceId !== fromUrl.spaceId || stored?.orgId !== fromUrl.orgId) ? fromUrl : null;
+  useEffect(() => { if (remember) { writeStored(remember); setStored(remember); } }, [remember?.spaceId, remember?.orgId]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = hydrated && (isSuccess || (!fromUrl && !stored));
   return {
     scope, account, accounts, ready, hasOrgs: (data?.orgs.length ?? 0) > 0,
