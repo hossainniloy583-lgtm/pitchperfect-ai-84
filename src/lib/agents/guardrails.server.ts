@@ -62,7 +62,7 @@ export async function prospectOptedOut(userId: string, prospectId: string | null
   if(!prospectId) return false;
   const sb=await db();
   const [{data:p,error},{data:f,error:fe}]=await Promise.all([
-    sb.from("prospects").select("business_name,website,outcome").eq("id",prospectId).eq("user_id",userId).maybeSingle(),
+    sb.from("prospects").select("business_name,website,outcome").eq("id",prospectId).eq("user_id",userId).is("org_id", null).maybeSingle(),
     sb.from("business_facts").select("label,value").eq("user_id",userId).eq("section","do_not_contact").eq("status","confirmed").is("forgotten_at",null)
   ]);
   if(error||fe||!p) return true;
@@ -72,7 +72,7 @@ export async function prospectOptedOut(userId: string, prospectId: string | null
 /** One hidden Team mission per user anchors workspace runs to the existing budgets, approvals and traces. */
 export async function ensureWorkspaceMission(userId: string) {
   const sb=await db();
-  const {data:found}=await sb.from("agent_missions").select("id").eq("user_id",userId).eq("kind","workspace").order("created_at").limit(1).maybeSingle();
+  const {data:found}=await sb.from("agent_missions").select("id").eq("user_id",userId).is("org_id", null).eq("kind","workspace").order("created_at").limit(1).maybeSingle();
   if(found) return found.id;
   const {data,error}=await sb.from("agent_missions").insert({user_id:userId,kind:"workspace",title:"Workspace Rover",goal:"Requests from the shared workspace",status:"chat"}).select("id").single();
   if(error||!data) throw new GuardrailStop("paused","mission_unavailable");

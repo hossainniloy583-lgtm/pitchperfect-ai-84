@@ -80,8 +80,8 @@ export const getKnowledge = createServerFn({ method: "GET" })
       supabase.from("client_workspaces").select("id,name,moved_at").eq("user_id", userId).order("name"),
       supabase.from("profiles").select("agency_name,website,agency_description,target_markets,target_industries,outreach_tone").eq("id", userId).maybeSingle(),
       supabase.from("user_services").select("service_name,typical_pricing").eq("user_id", userId),
-      supabase.from("offers").select("id,title,status,workspace_id,fields").eq("user_id", userId).eq("is_current", true).limit(500),
-      supabase.from("proof_items").select("id", { count: "exact", head: true }).eq("user_id", userId),
+      supabase.from("offers").select("id,title,status,workspace_id,fields").eq("user_id", userId).is("org_id", null).eq("is_current", true).limit(500),
+      supabase.from("proof_items").select("id", { count: "exact", head: true }).eq("user_id", userId).is("org_id", null),
       supabase.from("knowledge_sources").select("id,workspace_id,kind,title,status,error,url,mime,bytes,chars,chunk_count,suggestion_count,file_path,created_at,deleted_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(500),
       supabase.from("knowledge_uses").select("citation,output_id,output_kind").eq("user_id", userId).gte("created_at", weekAgo).limit(5000),
     ]);
@@ -376,7 +376,7 @@ export const proposeKnowledgeFact = createServerFn({ method: "POST" })
     await limit(context.userId, "write");
     await assertWorkspace(context.supabase, context.userId, data.workspace_id);
     if (data.origin === "verifier") {
-      const { data: v } = await context.supabase.from("verifications").select("id").eq("id", data.ref).eq("user_id", context.userId).maybeSingle();
+      const { data: v } = await context.supabase.from("verifications").select("id").eq("id", data.ref).eq("user_id", context.userId).is("org_id", null).maybeSingle();
       if (!v) throw new Error("Case not found.");
     } else {
       const db = await adminDb();
@@ -404,14 +404,14 @@ export const fixWithKnowledge = createServerFn({ method: "POST" })
   .inputValidator((d: { verificationId: string }) => z.object({ verificationId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: v } = await supabase.from("verifications").select("id,source_kind,source_id,prospect_id").eq("id", data.verificationId).eq("user_id", userId).maybeSingle();
+    const { data: v } = await supabase.from("verifications").select("id,source_kind,source_id,prospect_id").eq("id", data.verificationId).eq("user_id", userId).is("org_id", null).maybeSingle();
     if (!v) throw new Error("Case not found.");
     await limit(userId, "knowledge_ask");
     const { loadSource } = await import("./verify/verify.server");
     const src = await loadSource(await adminDb(), userId, v.source_kind as never, v.source_id);
     if (!src) throw new Error("Draft not found.");
     const { data: fs } = await supabase.from("verification_findings").select("sentence,reason,rule").eq("verification_id", v.id).eq("resolved", "open").limit(20);
-    const workspaceId = v.prospect_id ? (await supabase.from("prospects").select("workspace_id").eq("id", v.prospect_id).eq("user_id", userId).maybeSingle()).data?.workspace_id ?? null : null;
+    const workspaceId = v.prospect_id ? (await supabase.from("prospects").select("workspace_id").eq("id", v.prospect_id).eq("user_id", userId).is("org_id", null).maybeSingle()).data?.workspace_id ?? null : null;
     const { getKnowledgeContext } = await import("./knowledge-context.server");
     const k = await getKnowledgeContext({ db: supabase, userId, workspaceId, task: "verify", query: src.body.slice(0, 300), budget: 2500 });
     const { responsesObject } = await import("./ai-responses.server");

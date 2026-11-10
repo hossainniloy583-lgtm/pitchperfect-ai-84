@@ -41,7 +41,7 @@ export async function bumpRulebook(userId: string, overrides?: RulebookSnapshot[
 /** Account-level mission that carries AI verification steps for outputs with no mission, so budgets and pause apply. */
 export async function courtMissionId(userId: string) {
   const db = await admin();
-  const { data } = await db.from("agent_missions").select("id").eq("user_id", userId).eq("kind", "court").limit(1).maybeSingle();
+  const { data } = await db.from("agent_missions").select("id").eq("user_id", userId).is("org_id", null).eq("kind", "court").limit(1).maybeSingle();
   if (data) return data.id as string;
   const { data: row, error } = await db.from("agent_missions").insert({ user_id: userId, kind: "court", title: "Verifier court checks", goal: "AI verification of drafts outside missions", status: "completed" }).select("id").single();
   if (error || !row) throw new Error("AI check unavailable");
@@ -59,13 +59,13 @@ export async function verifyOutput(input: VerifyInput) {
   const body = input.body.slice(0, 8000);
   const hash = await bodyHash(body);
   const book = await loadRulebook(db, input.userId);
-  const { data: prev } = await db.from("verifications").select("id,version,body_hash,status,rounds,verdict,rulebook_version,ai_status").eq("source_kind", input.sourceKind).eq("source_id", input.sourceId).eq("user_id", input.userId).order("version", { ascending: false }).limit(1).maybeSingle();
+  const { data: prev } = await db.from("verifications").select("id,version,body_hash,status,rounds,verdict,rulebook_version,ai_status").eq("source_kind", input.sourceKind).eq("source_id", input.sourceId).eq("user_id", input.userId).is("org_id", null).order("version", { ascending: false }).limit(1).maybeSingle();
   // Same body, same rulebook, nothing new to ask: keep the existing case (old cases are never silently re-judged).
   if (prev && !input.force && prev.body_hash === hash && ((!input.ai && !input.aiVerdict) || (input.ai && prev.ai_status === 'done' && prev.rulebook_version === book.version))) return { id: prev.id as string, verdict: prev.verdict as CourtVerdict, reused: true, aiNote: null };
 
   let workspaceId: string | null = null;
   if (input.prospectId) {
-    const { data: p } = await db.from("prospects").select("workspace_id").eq("id", input.prospectId).eq("user_id", input.userId).maybeSingle();
+    const { data: p } = await db.from("prospects").select("workspace_id").eq("id", input.prospectId).eq("user_id", input.userId).is("org_id", null).maybeSingle();
     workspaceId = p?.workspace_id ?? null;
   }
 
@@ -160,7 +160,7 @@ export function parseAi(raw: string, sentences: string[], known: Set<string>, kn
 /** Load the current body + metadata of a source, scoped to its owner. */
 export async function loadSource(db: Db, userId: string, kind: SourceKind, id: string) {
   if (kind === "outreach_message") {
-    const { data } = await db.from("outreach_messages").select("id,channel,content,prospect_id,prospects(business_name)").eq("id", id).eq("user_id", userId).maybeSingle();
+    const { data } = await db.from("outreach_messages").select("id,channel,content,prospect_id,prospects(business_name)").eq("id", id).eq("user_id", userId).is("org_id", null).maybeSingle();
     if (!data) return null;
     return { body: data.content as string, title: `${data.channel} outreach`, kind: data.channel as string, prospect_id: data.prospect_id as string, mission_id: null, author: "writer", prospect: data.prospects?.business_name ?? null, status: "pending", version: 0 };
   }
@@ -169,7 +169,7 @@ export async function loadSource(db: Db, userId: string, kind: SourceKind, id: s
     if (!data) return null;
     return { body: `${data.action_type}:${data.version}:${data.body}`, raw: data.body as string, title: data.action_type.replace(/_/g, " "), kind: data.action_type as string, prospect_id: data.agent_missions?.prospect_id ?? null, mission_id: data.mission_id as string, author: "lead", prospect: data.agent_missions?.prospects?.business_name ?? null, status: data.status as string, version: data.version as number, missionTitle: data.agent_missions?.title ?? null };
   }
-  const { data } = await db.from("agent_artifacts").select("id,kind,title,body,agent,status,approval_version,verdict,mission_id,agent_missions(prospect_id,routine_id,playbook_id,prospects(business_name))").eq("id", id).eq("user_id", userId).maybeSingle();
+  const { data } = await db.from("agent_artifacts").select("id,kind,title,body,agent,status,approval_version,verdict,mission_id,agent_missions(prospect_id,routine_id,playbook_id,prospects(business_name))").eq("id", id).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (!data) return null;
   return { body: data.body as string, title: data.title as string, kind: data.kind as string, prospect_id: data.agent_missions?.prospect_id ?? null, mission_id: data.mission_id as string, author: data.agent as string, prospect: data.agent_missions?.prospects?.business_name ?? null, status: data.status as string, version: data.approval_version as number, aiVerdict: data.verdict as string | null, routine: !!data.agent_missions?.routine_id, playbook: !!data.agent_missions?.playbook_id };
 }
@@ -181,7 +181,7 @@ export function artifactSourceKind(kind: string, m: { routine_id?: string | null
 /** Verify a mission artifact by id (used at creation, after Verifier verdicts and lazily in the court). */
 export async function verifyArtifact(userId: string, artifactId: string, ai = false, force = false) {
   const db = await admin();
-  const { data: a } = await db.from("agent_artifacts").select("id,kind,title,body,agent,verdict,mission_id,agent_missions(prospect_id,routine_id,playbook_id)").eq("id", artifactId).eq("user_id", userId).maybeSingle();
+  const { data: a } = await db.from("agent_artifacts").select("id,kind,title,body,agent,verdict,mission_id,agent_missions(prospect_id,routine_id,playbook_id)").eq("id", artifactId).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (!a || a.agent === "verifier") return null;
   const m = a.agent_missions ?? {};
   return verifyOutput({ userId, sourceKind: artifactSourceKind(a.kind, m), sourceId: a.id, prospectId: m.prospect_id ?? null, missionId: a.mission_id, body: a.body ?? "", kind: a.kind, title: a.title, author: a.agent, aiVerdict: ai ? null : a.verdict, ai, force });
@@ -189,7 +189,7 @@ export async function verifyArtifact(userId: string, artifactId: string, ai = fa
 
 export async function verifyOutreach(userId: string, prospectId: string, channel: string, ai = false, force = false) {
   const db = await admin();
-  const { data } = await db.from("outreach_messages").select("id,content,channel").eq("prospect_id", prospectId).eq("user_id", userId).eq("channel", channel).maybeSingle();
+  const { data } = await db.from("outreach_messages").select("id,content,channel").eq("prospect_id", prospectId).eq("user_id", userId).is("org_id", null).eq("channel", channel).maybeSingle();
   if (!data) return null;
   const book = await loadRulebook(db, userId);
   return verifyOutput({ userId, sourceKind: "outreach_message", sourceId: data.id, prospectId, missionId: null, body: data.content, kind: channel, title: `${channel} outreach`, author: "writer", ai: ai || book.aiMode === 'always', force });
@@ -198,7 +198,7 @@ export async function verifyOutreach(userId: string, prospectId: string, channel
 /** Re-capture the prospect's site through enforceAction(site_check, aiStep), refresh evidence capture dates, return ok. */
 export async function recheckEvidence(userId: string, prospectId: string, missionId: string | null) {
   const db = await admin();
-  const { data: p } = await db.from("prospects").select("website").eq("id", prospectId).eq("user_id", userId).maybeSingle();
+  const { data: p } = await db.from("prospects").select("website").eq("id", prospectId).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (!p?.website) throw new Error("This prospect has no website to re-check.");
   const mid = missionId ?? await courtMissionId(userId);
   const { enforceAction } = await import("../agents/guardrails.server");
@@ -206,7 +206,7 @@ export async function recheckEvidence(userId: string, prospectId: string, missio
   const { fetchSiteSnapshot } = await import("../scrape.server");
   const snap = await fetchSiteSnapshot(p.website);
   if (!snap.ok) throw new Error("The website could not be fetched right now.");
-  const { data: an } = await db.from("analyses").select("id,analysis_json").eq("prospect_id", prospectId).eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: an } = await db.from("analyses").select("id,analysis_json").eq("prospect_id", prospectId).eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!an) throw new Error("Analyze this prospect first.");
   const { refreshEvidence } = await import("./verify");
   const json = (an.analysis_json ?? {}) as Record<string, unknown>;

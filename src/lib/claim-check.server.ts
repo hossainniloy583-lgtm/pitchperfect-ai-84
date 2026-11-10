@@ -7,18 +7,18 @@ export type FullClaimContext = ClaimContext & { rule: RuleContext };
 
 /** Load the proof a draft may rely on: evidence, approved deliverables, offer proof, proof library, sourced titles. */
 export async function loadClaimContext(db: SupabaseClient<any>, userId: string, prospectId: string | null, report?: Record<string, any> | null): Promise<FullClaimContext> {
-  const prospectRes = prospectId ? await db.from("prospects").select("business_name,city,country,workspace_id,website").eq("id", prospectId).eq("user_id", userId).maybeSingle() : { data: null };
+  const prospectRes = prospectId ? await db.from("prospects").select("business_name,city,country,workspace_id,website").eq("id", prospectId).eq("user_id", userId).is("org_id", null).maybeSingle() : { data: null };
   const p = (prospectRes as any).data as { business_name: string; city: string | null; country: string | null; workspace_id: string | null; website: string | null } | null;
   const workspaceId = p?.workspace_id ?? null;
   const offersMod = await import("./offers.server");
   let factsQ = db.from("business_facts").select("section,label,value,workspace_id").eq("user_id", userId).eq("status", "confirmed").is("forgotten_at", null).limit(300);
   factsQ = workspaceId ? factsQ.or(`workspace_id.is.null,workspace_id.eq.${workspaceId}`) : factsQ.is("workspace_id", null);
   const [analysisRes, artifactsRes, services, leadRes, proofRes, factsRes] = await Promise.all([
-    report ? Promise.resolve({ data: { analysis_json: report } }) : prospectId ? db.from("analyses").select("analysis_json").eq("prospect_id", prospectId).eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
-    prospectId ? db.from("agent_artifacts").select("kind,title,status,agent_missions!inner(prospect_id)").eq("user_id", userId).eq("status", "approved").eq("agent_missions.prospect_id", prospectId) : Promise.resolve({ data: [] }),
+    report ? Promise.resolve({ data: { analysis_json: report } }) : prospectId ? db.from("analyses").select("analysis_json").eq("prospect_id", prospectId).eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    prospectId ? db.from("agent_artifacts").select("kind,title,status,agent_missions!inner(prospect_id)").eq("user_id", userId).is("org_id", null).eq("status", "approved").eq("agent_missions.prospect_id", prospectId) : Promise.resolve({ data: [] }),
     offersMod.loadOffersForProspect(db, userId, workspaceId),
-    prospectId ? db.from("leads").select("title,email").eq("user_id", userId).eq("prospect_id", prospectId).limit(5) : Promise.resolve({ data: [] }),
-    db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("user_id", userId).limit(500),
+    prospectId ? db.from("leads").select("title,email").eq("user_id", userId).is("org_id", null).eq("prospect_id", prospectId).limit(5) : Promise.resolve({ data: [] }),
+    db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("user_id", userId).is("org_id", null).limit(500),
     factsQ,
   ]);
   // Knowledge K2: confirmed facts (company + this client only) back prices, results and client names.

@@ -71,7 +71,7 @@ export async function learnFromRejection(userId: string, missionId: string, agen
 export async function weeklyOutcomeLearning() {
   const sb = await db();
   const week = new Date().toISOString().slice(0, 10);
-  const { data: users } = await sb.from("deals").select("user_id").not("outcome", "is", null).limit(500);
+  const { data: users } = await sb.from("deals").select("user_id").is("org_id", null).not("outcome", "is", null).limit(500);
   for (const userId of [...new Set((users ?? []).map((u) => u.user_id))].slice(0, 10)) {
     const token = crypto.randomUUID();
     const { data: claim } = await sb.rpc("acquire_agent_lease", { _key: `learn:${userId}:${week}`, _token: token, _seconds: 7 * 86400 });
@@ -81,8 +81,8 @@ export async function weeklyOutcomeLearning() {
       if (settings.paused || settings.blocked || !learningOn(null, "strategist") || !(await learningEnabled(userId, "strategist"))) continue;
       const since = new Date(Date.now() - 90 * 86400000).toISOString();
       const [deals, replies] = await Promise.all([
-        sb.from("deals").select("outcome,value,prospects(status,industry)").eq("user_id", userId).gte("updated_at", since).limit(200),
-        sb.from("prospect_activities").select("kind,created_at,prospects(status,industry)").eq("user_id", userId).eq("kind", "reply").gte("created_at", since).limit(200),
+        sb.from("deals").select("outcome,value,prospects(status,industry)").eq("user_id", userId).is("org_id", null).gte("updated_at", since).limit(200),
+        sb.from("prospect_activities").select("kind,created_at,prospects(status,industry)").eq("user_id", userId).is("org_id", null).eq("kind", "reply").gte("created_at", since).limit(200),
       ]);
       const closed = (deals.data ?? []).filter((d) => d.outcome === "won" || d.outcome === "lost");
       const total = closed.length + (replies.data ?? []).length;

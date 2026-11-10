@@ -10,11 +10,11 @@ export const checkDraft=createServerFn({method:'POST'}).middleware([requireSupab
   const {enforceRateLimit}=await import('./rate-limit.server');await enforceRateLimit(context.userId,'write');
   const c=await import('./verify/verify.server'),p=await import('./verify/phase3');
   const book=await c.loadRulebook(context.supabase,context.userId);
-  const {data:before}=await context.supabase.from('outreach_messages').select('content').eq('user_id',context.userId).eq('prospect_id',data.prospectId).eq('channel',data.channel).maybeSingle();
+  const {data:before}=await context.supabase.from('outreach_messages').select('content').eq('user_id',context.userId).is("org_id", null).eq('prospect_id',data.prospectId).eq('channel',data.channel).maybeSingle();
   if(!before)throw new Error('Draft not found.');
   if(data.expectedBody!==undefined&&before.content!==data.expectedBody)throw new Error('Draft changed. Save and review the latest version first.');
   const r=await c.verifyOutreach(context.userId,data.prospectId,data.channel,p.shouldDoubleCheck(book.aiMode??'on_open',data.trigger));
-  const {data:msg}=await context.supabase.from('outreach_messages').select('id,content').eq('user_id',context.userId).eq('prospect_id',data.prospectId).eq('channel',data.channel).maybeSingle();
+  const {data:msg}=await context.supabase.from('outreach_messages').select('id,content').eq('user_id',context.userId).is("org_id", null).eq('prospect_id',data.prospectId).eq('channel',data.channel).maybeSingle();
   if(!r||!msg)throw new Error('Draft not found.');
   if(msg.content!==before.content)throw new Error('Draft changed during review. Check the latest version again.');
   if(data.trigger==='copy'||data.trigger==='send'||data.trigger==='approve')await c.assertSendable(context.userId,'outreach_message',msg.id,msg.content,()=>c.verifyOutreach(context.userId,data.prospectId,data.channel,true));

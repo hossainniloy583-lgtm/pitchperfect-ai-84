@@ -97,9 +97,9 @@ async function saveLeads(admin: Admin, userId: string, chatId: string, rows: Row
   const keys = pending.map((r) => r.apollo_person_id);
   const companyKeys = pending.filter((r) => r.source === "web").map((r) => r.company_key);
   const [byId, byCompany] = await Promise.all([
-    admin.from("leads").select("apollo_person_id, company_key").eq("user_id", userId).in("apollo_person_id", keys),
+    admin.from("leads").select("apollo_person_id, company_key").eq("user_id", userId).is("org_id", null).in("apollo_person_id", keys),
     companyKeys.length
-      ? admin.from("leads").select("apollo_person_id, company_key").eq("user_id", userId).eq("source", "web").in("company_key", companyKeys)
+      ? admin.from("leads").select("apollo_person_id, company_key").eq("user_id", userId).is("org_id", null).eq("source", "web").in("company_key", companyKeys)
       : Promise.resolve({ data: [] as { apollo_person_id: string; company_key: string | null }[] }),
   ]);
   const existing = [...(byId.data ?? []), ...(byCompany.data ?? [])];
@@ -107,7 +107,7 @@ async function saveLeads(admin: Admin, userId: string, chatId: string, rows: Row
   const haveKeys = new Set(existing.map((e) => e.company_key).filter(Boolean));
   const fresh = pending.filter((r) => !haveIds.has(r.apollo_person_id) && !(r.source === "web" && haveKeys.has(r.company_key)));
   if (fresh.length) await admin.from("leads").insert(fresh as never);
-  if (haveIds.size) await admin.from("leads").update({ chat_id: chatId }).eq("user_id", userId).in("apollo_person_id", [...haveIds]);
+  if (haveIds.size) await admin.from("leads").update({ chat_id: chatId }).eq("user_id", userId).is("org_id", null).in("apollo_person_id", [...haveIds]);
   keys.forEach((k) => ids.add(k));
   haveIds.forEach((k) => ids.add(k));
 }
@@ -115,7 +115,7 @@ async function saveLeads(admin: Admin, userId: string, chatId: string, rows: Row
 export async function runLeadSearchJob(jobId: string, userId: string) {
   const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
   const now = () => new Date().toISOString();
-  const { data: job } = await admin.from("lead_search_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
+  const { data: job } = await admin.from("lead_search_jobs").select("*").eq("id", jobId).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (!job) throw new Error("Search not found");
 
   const decision = runDecision(job, now());
@@ -234,7 +234,7 @@ export async function runLeadSearchJob(jobId: string, userId: string) {
       reply += `\n\nFound **${found}** businesses from public web sources${timedOut ? " before the search time limit — this is a partial list" : ""}. Contact details aren't checked yet: click **Reveal** on a lead to look up its public contact details.`;
 
     const { data: msg } = await say(reply, plan.search, icpIds);
-    if (msg && ids.size) await admin.from("leads").update({ message_id: msg.id }).eq("user_id", userId).eq("chat_id", chatId).in("apollo_person_id", [...ids]);
+    if (msg && ids.size) await admin.from("leads").update({ message_id: msg.id }).eq("user_id", userId).is("org_id", null).eq("chat_id", chatId).in("apollo_person_id", [...ids]);
     await admin.from("lead_chats").update({ updated_at: now() }).eq("id", chatId);
     timings["total_ms"] = Date.now() - t0;
     await set({ status: timedOut ? "partial" : "completed", stage: "done", found, finished_at: now(), timings, claim_expires_at: null });

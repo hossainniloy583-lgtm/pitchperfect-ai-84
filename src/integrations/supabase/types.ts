@@ -138,6 +138,8 @@ export type Database = {
           id: string
           kind: string
           mission_id: string
+          org_id: string | null
+          space_id: string | null
           status: string
           title: string
           updated_at: string
@@ -154,6 +156,8 @@ export type Database = {
           id?: string
           kind: string
           mission_id: string
+          org_id?: string | null
+          space_id?: string | null
           status?: string
           title: string
           updated_at?: string
@@ -170,6 +174,8 @@ export type Database = {
           id?: string
           kind?: string
           mission_id?: string
+          org_id?: string | null
+          space_id?: string | null
           status?: string
           title?: string
           updated_at?: string
@@ -184,6 +190,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "agent_missions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_artifacts_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_artifacts_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -306,6 +326,8 @@ export type Database = {
           identity_snapshot: Json | null
           meta: Json
           mission_id: string
+          org_id: string | null
+          space_id: string | null
           used_knowledge: string[]
           user_id: string
         }
@@ -317,6 +339,8 @@ export type Database = {
           identity_snapshot?: Json | null
           meta?: Json
           mission_id: string
+          org_id?: string | null
+          space_id?: string | null
           used_knowledge?: string[]
           user_id: string
         }
@@ -328,6 +352,8 @@ export type Database = {
           identity_snapshot?: Json | null
           meta?: Json
           mission_id?: string
+          org_id?: string | null
+          space_id?: string | null
           used_knowledge?: string[]
           user_id?: string
         }
@@ -338,6 +364,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "agent_missions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_messages_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_messages_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -350,10 +390,12 @@ export type Database = {
           goal: string
           id: string
           kind: string
+          org_id: string | null
           plan: Json
           playbook_id: string | null
           prospect_id: string | null
           routine_id: string | null
+          space_id: string | null
           status: string
           summary: Json | null
           title: string
@@ -369,10 +411,12 @@ export type Database = {
           goal: string
           id?: string
           kind?: string
+          org_id?: string | null
           plan?: Json
           playbook_id?: string | null
           prospect_id?: string | null
           routine_id?: string | null
+          space_id?: string | null
           status?: string
           summary?: Json | null
           title?: string
@@ -388,10 +432,12 @@ export type Database = {
           goal?: string
           id?: string
           kind?: string
+          org_id?: string | null
           plan?: Json
           playbook_id?: string | null
           prospect_id?: string | null
           routine_id?: string | null
+          space_id?: string | null
           status?: string
           summary?: Json | null
           title?: string
@@ -400,6 +446,13 @@ export type Database = {
           verify_rounds?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "agent_missions_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "agent_missions_prospect_id_fkey"
             columns: ["prospect_id"]
@@ -413,6 +466,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "agent_routines"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_missions_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -685,8 +745,10 @@ export type Database = {
           last_error_code: string | null
           mission_id: string
           next_retry_at: string | null
+          org_id: string | null
           pending_output: Json | null
           position: number
+          space_id: string | null
           status: string
           updated_at: string
           user_id: string
@@ -703,8 +765,10 @@ export type Database = {
           last_error_code?: string | null
           mission_id: string
           next_retry_at?: string | null
+          org_id?: string | null
           pending_output?: Json | null
           position?: number
+          space_id?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -721,8 +785,10 @@ export type Database = {
           last_error_code?: string | null
           mission_id?: string
           next_retry_at?: string | null
+          org_id?: string | null
           pending_output?: Json | null
           position?: number
+          space_id?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -734,6 +800,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "agent_missions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_tasks_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_tasks_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -887,7 +967,9 @@ export type Database = {
           executive_summary: string | null
           id: string
           model: string | null
+          org_id: string | null
           prospect_id: string
+          space_id: string | null
           used_knowledge: string[]
           user_id: string
           website_fetched: boolean
@@ -899,7 +981,9 @@ export type Database = {
           executive_summary?: string | null
           id?: string
           model?: string | null
+          org_id?: string | null
           prospect_id: string
+          space_id?: string | null
           used_knowledge?: string[]
           user_id: string
           website_fetched?: boolean
@@ -911,18 +995,34 @@ export type Database = {
           executive_summary?: string | null
           id?: string
           model?: string | null
+          org_id?: string | null
           prospect_id?: string
+          space_id?: string | null
           used_knowledge?: string[]
           user_id?: string
           website_fetched?: boolean
         }
         Relationships: [
           {
+            foreignKeyName: "analyses_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "analyses_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "analyses_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -1496,9 +1596,11 @@ export type Database = {
           is_primary: boolean
           lead_id: string | null
           linkedin_url: string | null
+          org_id: string | null
           phone: string | null
           prospect_id: string
           source: string
+          space_id: string | null
           title: string | null
           updated_at: string
           user_id: string
@@ -1512,9 +1614,11 @@ export type Database = {
           is_primary?: boolean
           lead_id?: string | null
           linkedin_url?: string | null
+          org_id?: string | null
           phone?: string | null
           prospect_id: string
           source?: string
+          space_id?: string | null
           title?: string | null
           updated_at?: string
           user_id: string
@@ -1528,9 +1632,11 @@ export type Database = {
           is_primary?: boolean
           lead_id?: string | null
           linkedin_url?: string | null
+          org_id?: string | null
           phone?: string | null
           prospect_id?: string
           source?: string
+          space_id?: string | null
           title?: string | null
           updated_at?: string
           user_id?: string
@@ -1545,11 +1651,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "contacts_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "contacts_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contacts_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -1628,9 +1748,11 @@ export type Database = {
           currency: string
           expected_close: string | null
           id: string
+          org_id: string | null
           outcome: string
           outcome_reason: string | null
           prospect_id: string
+          space_id: string | null
           title: string
           updated_at: string
           user_id: string
@@ -1641,9 +1763,11 @@ export type Database = {
           currency?: string
           expected_close?: string | null
           id?: string
+          org_id?: string | null
           outcome?: string
           outcome_reason?: string | null
           prospect_id: string
+          space_id?: string | null
           title: string
           updated_at?: string
           user_id: string
@@ -1654,9 +1778,11 @@ export type Database = {
           currency?: string
           expected_close?: string | null
           id?: string
+          org_id?: string | null
           outcome?: string
           outcome_reason?: string | null
           prospect_id?: string
+          space_id?: string | null
           title?: string
           updated_at?: string
           user_id?: string
@@ -1664,11 +1790,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "deals_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "deals_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -1679,8 +1819,10 @@ export type Database = {
           first_seen_at: string
           kind: string
           last_shown_at: string
+          org_id: string | null
           prospect_id: string | null
           snoozed_until: string | null
+          space_id: string | null
           user_id: string
         }
         Insert: {
@@ -1689,8 +1831,10 @@ export type Database = {
           first_seen_at?: string
           kind: string
           last_shown_at?: string
+          org_id?: string | null
           prospect_id?: string | null
           snoozed_until?: string | null
+          space_id?: string | null
           user_id: string
         }
         Update: {
@@ -1699,11 +1843,28 @@ export type Database = {
           first_seen_at?: string
           kind?: string
           last_shown_at?: string
+          org_id?: string | null
           prospect_id?: string | null
           snoozed_until?: string | null
+          space_id?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "desk_alerts_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "desk_alerts_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
       }
       desk_settings: {
         Row: {
@@ -2037,7 +2198,9 @@ export type Database = {
           errors: Json
           file_hash: string
           id: string
+          org_id: string | null
           skipped: number
+          space_id: string | null
           total: number
           updated: number
           user_id: string
@@ -2048,7 +2211,9 @@ export type Database = {
           errors?: Json
           file_hash: string
           id?: string
+          org_id?: string | null
           skipped?: number
+          space_id?: string | null
           total?: number
           updated?: number
           user_id: string
@@ -2059,12 +2224,29 @@ export type Database = {
           errors?: Json
           file_hash?: string
           id?: string
+          org_id?: string | null
           skipped?: number
+          space_id?: string | null
           total?: number
           updated?: number
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "import_runs_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_runs_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
       }
       invites: {
         Row: {
@@ -2363,6 +2545,8 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          org_id: string | null
+          space_id: string | null
           title: string
           updated_at: string
           user_id: string
@@ -2370,6 +2554,8 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          org_id?: string | null
+          space_id?: string | null
           title?: string
           updated_at?: string
           user_id: string
@@ -2377,11 +2563,28 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          org_id?: string | null
+          space_id?: string | null
           title?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "lead_chats_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_chats_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
       }
       lead_search_jobs: {
         Row: {
@@ -2396,7 +2599,9 @@ export type Database = {
           idempotency_key: string
           message: string
           next_attempt_at: string | null
+          org_id: string | null
           source: string | null
+          space_id: string | null
           stage: string
           started_at: string | null
           status: string
@@ -2417,7 +2622,9 @@ export type Database = {
           idempotency_key: string
           message: string
           next_attempt_at?: string | null
+          org_id?: string | null
           source?: string | null
+          space_id?: string | null
           stage?: string
           started_at?: string | null
           status?: string
@@ -2438,7 +2645,9 @@ export type Database = {
           idempotency_key?: string
           message?: string
           next_attempt_at?: string | null
+          org_id?: string | null
           source?: string | null
+          space_id?: string | null
           stage?: string
           started_at?: string | null
           status?: string
@@ -2454,6 +2663,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "lead_chats"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_search_jobs_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_search_jobs_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
           {
             foreignKeyName: "lead_search_jobs_workspace_id_fkey"
@@ -2490,11 +2713,13 @@ export type Database = {
           linkedin_url: string | null
           match_reason: string | null
           message_id: string | null
+          org_id: string | null
           phone: string | null
           prospect_id: string | null
           provenance: Json
           revealed: boolean
           source: string
+          space_id: string | null
           title: string | null
           updated_at: string
           user_id: string
@@ -2524,11 +2749,13 @@ export type Database = {
           linkedin_url?: string | null
           match_reason?: string | null
           message_id?: string | null
+          org_id?: string | null
           phone?: string | null
           prospect_id?: string | null
           provenance?: Json
           revealed?: boolean
           source?: string
+          space_id?: string | null
           title?: string | null
           updated_at?: string
           user_id: string
@@ -2558,11 +2785,13 @@ export type Database = {
           linkedin_url?: string | null
           match_reason?: string | null
           message_id?: string | null
+          org_id?: string | null
           phone?: string | null
           prospect_id?: string | null
           provenance?: Json
           revealed?: boolean
           source?: string
+          space_id?: string | null
           title?: string | null
           updated_at?: string
           user_id?: string
@@ -2583,11 +2812,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "leads_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "leads_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -2933,13 +3176,16 @@ export type Database = {
       }
       offers: {
         Row: {
+          copied_from: string | null
           created_at: string
           fields: Json
           id: string
           is_current: boolean
           lineage_id: string
+          org_id: string | null
           schema_version: number
           source_service_id: string | null
+          space_id: string | null
           status: string
           template_id: string | null
           title: string
@@ -2949,13 +3195,16 @@ export type Database = {
           workspace_id: string | null
         }
         Insert: {
+          copied_from?: string | null
           created_at?: string
           fields?: Json
           id?: string
           is_current?: boolean
           lineage_id?: string
+          org_id?: string | null
           schema_version?: number
           source_service_id?: string | null
+          space_id?: string | null
           status?: string
           template_id?: string | null
           title: string
@@ -2965,13 +3214,16 @@ export type Database = {
           workspace_id?: string | null
         }
         Update: {
+          copied_from?: string | null
           created_at?: string
           fields?: Json
           id?: string
           is_current?: boolean
           lineage_id?: string
+          org_id?: string | null
           schema_version?: number
           source_service_id?: string | null
+          space_id?: string | null
           status?: string
           template_id?: string | null
           title?: string
@@ -2981,6 +3233,20 @@ export type Database = {
           workspace_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "offers_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offers_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
           {
             foreignKeyName: "offers_workspace_id_fkey"
             columns: ["workspace_id"]
@@ -3046,7 +3312,9 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          org_id: string | null
           prospect_id: string
+          space_id: string | null
           tone: string | null
           updated_at: string
           used_knowledge: string[]
@@ -3058,7 +3326,9 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          org_id?: string | null
           prospect_id: string
+          space_id?: string | null
           tone?: string | null
           updated_at?: string
           used_knowledge?: string[]
@@ -3070,7 +3340,9 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          org_id?: string | null
           prospect_id?: string
+          space_id?: string | null
           tone?: string | null
           updated_at?: string
           used_knowledge?: string[]
@@ -3079,11 +3351,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "outreach_messages_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "outreach_messages_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -3256,45 +3542,69 @@ export type Database = {
       }
       proof_items: {
         Row: {
+          copied_from: string | null
           created_at: string
           detail: string | null
           file_path: string | null
           id: string
           kind: string
           metric: string | null
+          org_id: string | null
           source_url: string | null
+          space_id: string | null
           title: string
           user_id: string
           verified_at: string | null
           workspace_id: string | null
         }
         Insert: {
+          copied_from?: string | null
           created_at?: string
           detail?: string | null
           file_path?: string | null
           id?: string
           kind: string
           metric?: string | null
+          org_id?: string | null
           source_url?: string | null
+          space_id?: string | null
           title: string
           user_id: string
           verified_at?: string | null
           workspace_id?: string | null
         }
         Update: {
+          copied_from?: string | null
           created_at?: string
           detail?: string | null
           file_path?: string | null
           id?: string
           kind?: string
           metric?: string | null
+          org_id?: string | null
           source_url?: string | null
+          space_id?: string | null
           title?: string
           user_id?: string
           verified_at?: string | null
           workspace_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "proof_items_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proof_items_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
       }
       prospect_activities: {
         Row: {
@@ -3304,7 +3614,9 @@ export type Database = {
           due_at: string | null
           id: string
           kind: string
+          org_id: string | null
           prospect_id: string
+          space_id: string | null
           user_id: string
         }
         Insert: {
@@ -3314,7 +3626,9 @@ export type Database = {
           due_at?: string | null
           id?: string
           kind: string
+          org_id?: string | null
           prospect_id: string
+          space_id?: string | null
           user_id: string
         }
         Update: {
@@ -3324,16 +3638,32 @@ export type Database = {
           due_at?: string | null
           id?: string
           kind?: string
+          org_id?: string | null
           prospect_id?: string
+          space_id?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "prospect_activities_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "prospect_activities_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_activities_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -3342,7 +3672,9 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          org_id: string | null
           prospect_id: string
+          space_id: string | null
           updated_at: string
           user_id: string
         }
@@ -3350,7 +3682,9 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          org_id?: string | null
           prospect_id: string
+          space_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -3358,17 +3692,33 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          org_id?: string | null
           prospect_id?: string
+          space_id?: string | null
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "prospect_notes_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "prospect_notes_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_notes_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -3389,6 +3739,7 @@ export type Database = {
           next_action_due: string | null
           notes: string | null
           opportunity_score: number | null
+          org_id: string | null
           outcome: string | null
           outcome_reason: string | null
           owner_label: string | null
@@ -3396,6 +3747,7 @@ export type Database = {
           recommended_service: string | null
           source: string | null
           source_mission_id: string | null
+          space_id: string | null
           stage_changed_at: string | null
           starred: boolean
           status: string
@@ -3422,6 +3774,7 @@ export type Database = {
           next_action_due?: string | null
           notes?: string | null
           opportunity_score?: number | null
+          org_id?: string | null
           outcome?: string | null
           outcome_reason?: string | null
           owner_label?: string | null
@@ -3429,6 +3782,7 @@ export type Database = {
           recommended_service?: string | null
           source?: string | null
           source_mission_id?: string | null
+          space_id?: string | null
           stage_changed_at?: string | null
           starred?: boolean
           status?: string
@@ -3455,6 +3809,7 @@ export type Database = {
           next_action_due?: string | null
           notes?: string | null
           opportunity_score?: number | null
+          org_id?: string | null
           outcome?: string | null
           outcome_reason?: string | null
           owner_label?: string | null
@@ -3462,6 +3817,7 @@ export type Database = {
           recommended_service?: string | null
           source?: string | null
           source_mission_id?: string | null
+          space_id?: string | null
           stage_changed_at?: string | null
           starred?: boolean
           status?: string
@@ -3474,11 +3830,25 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "prospects_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "prospects_source_mission_id_fkey"
             columns: ["source_mission_id"]
             isOneToOne: false
             referencedRelation: "agent_missions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospects_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
           {
             foreignKeyName: "prospects_workspace_id_fkey"
@@ -3614,7 +3984,9 @@ export type Database = {
           last_hash: string | null
           last_run_at: string | null
           next_run_at: string
+          org_id: string | null
           prospect_id: string
+          space_id: string | null
           status: string
           updated_at: string
           user_id: string
@@ -3629,7 +4001,9 @@ export type Database = {
           last_hash?: string | null
           last_run_at?: string | null
           next_run_at?: string
+          org_id?: string | null
           prospect_id: string
+          space_id?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -3644,18 +4018,34 @@ export type Database = {
           last_hash?: string | null
           last_run_at?: string | null
           next_run_at?: string
+          org_id?: string | null
           prospect_id?: string
+          space_id?: string | null
           status?: string
           updated_at?: string
           user_id?: string
         }
         Relationships: [
           {
+            foreignKeyName: "signal_monitors_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "signal_monitors_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "signal_monitors_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -3712,8 +4102,10 @@ export type Database = {
           excerpt: string | null
           id: string
           kind: string
+          org_id: string | null
           prospect_id: string
           source_url: string
+          space_id: string | null
           status: string
           summary: string
           user_id: string
@@ -3726,8 +4118,10 @@ export type Database = {
           excerpt?: string | null
           id?: string
           kind: string
+          org_id?: string | null
           prospect_id: string
           source_url: string
+          space_id?: string | null
           status?: string
           summary: string
           user_id: string
@@ -3740,19 +4134,35 @@ export type Database = {
           excerpt?: string | null
           id?: string
           kind?: string
+          org_id?: string | null
           prospect_id?: string
           source_url?: string
+          space_id?: string | null
           status?: string
           summary?: string
           user_id?: string
         }
         Relationships: [
           {
+            foreignKeyName: "signals_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "signals_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "signals_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -3952,25 +4362,40 @@ export type Database = {
       }
       spaces: {
         Row: {
+          archived_at: string | null
+          brand_color: string | null
+          brand_logo_path: string | null
           created_at: string
           id: string
+          is_house: boolean
           kind: string
           name: string
           org_id: string
+          target_meetings_per_month: number | null
         }
         Insert: {
+          archived_at?: string | null
+          brand_color?: string | null
+          brand_logo_path?: string | null
           created_at?: string
           id?: string
+          is_house?: boolean
           kind: string
           name: string
           org_id: string
+          target_meetings_per_month?: number | null
         }
         Update: {
+          archived_at?: string | null
+          brand_color?: string | null
+          brand_logo_path?: string | null
           created_at?: string
           id?: string
+          is_house?: boolean
           kind?: string
           name?: string
           org_id?: string
+          target_meetings_per_month?: number | null
         }
         Relationships: [
           {
@@ -4901,12 +5326,14 @@ export type Database = {
           id: string
           kind: string
           mission_id: string | null
+          org_id: string | null
           prospect_id: string | null
           rounds: number
           rulebook_version: number
           sentences: Json
           source_id: string
           source_kind: string
+          space_id: string | null
           status: string
           title: string
           user_id: string
@@ -4927,12 +5354,14 @@ export type Database = {
           id?: string
           kind: string
           mission_id?: string | null
+          org_id?: string | null
           prospect_id?: string | null
           rounds?: number
           rulebook_version?: number
           sentences?: Json
           source_id: string
           source_kind: string
+          space_id?: string | null
           status?: string
           title?: string
           user_id: string
@@ -4953,12 +5382,14 @@ export type Database = {
           id?: string
           kind?: string
           mission_id?: string | null
+          org_id?: string | null
           prospect_id?: string | null
           rounds?: number
           rulebook_version?: number
           sentences?: Json
           source_id?: string
           source_kind?: string
+          space_id?: string | null
           status?: string
           title?: string
           user_id?: string
@@ -4966,7 +5397,22 @@ export type Database = {
           version?: number
           workspace_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "verifications_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "verifications_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
       }
       verifier_ai_cache: {
         Row: {
@@ -5492,6 +5938,24 @@ export type Database = {
         Returns: Json
       }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
+      rover_house_space: { Args: { _org: string }; Returns: string }
+      rover_move_set_scope: {
+        Args: { _ids: string[]; _org: string; _owner: string; _space: string }
+        Returns: undefined
+      }
+      rover_move_to_client: {
+        Args: { _ids: string[]; _org: string; _space: string }
+        Returns: Json
+      }
+      rover_move_to_personal: { Args: { _ids: string[] }; Returns: Json }
+      rover_scope_readable: {
+        Args: { _org: string; _space: string }
+        Returns: boolean
+      }
+      rover_scope_role: {
+        Args: { _org: string; _space: string }
+        Returns: string
+      }
       save_team_prospect: {
         Args: {
           _city: string

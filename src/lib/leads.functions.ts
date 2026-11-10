@@ -8,6 +8,7 @@ export const listLeadChats = createServerFn({ method: "GET" })
     const { data } = await context.supabase
       .from("lead_chats")
       .select("id, title, updated_at")
+      .is("org_id", null)
       .order("updated_at", { ascending: false })
       .limit(50);
     return data ?? [];
@@ -139,7 +140,7 @@ export const cancelLeadSearch = createServerFn({ method: "POST" })
       .from("lead_search_jobs")
       .update({ status: "cancelled", stage: "done", finished_at: new Date().toISOString(), claim_expires_at: null })
       .eq("id", data.jobId)
-      .eq("user_id", context.userId)
+      .eq("user_id", context.userId).is("org_id", null)
       .in("status", ["queued", "running", "failed"]);
     return { ok: true };
   });
@@ -236,7 +237,7 @@ export const setEnrichLater = createServerFn({ method: "POST" })
     const ids = (own ?? []).map((l) => l.id);
     if (!ids.length) return { ok: true, count: 0 };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("leads").update({ enrich_later: data.value }).eq("user_id", context.userId).in("id", ids);
+    await supabaseAdmin.from("leads").update({ enrich_later: data.value }).eq("user_id", context.userId).is("org_id", null).in("id", ids);
     return { ok: true, count: ids.length };
   });
 

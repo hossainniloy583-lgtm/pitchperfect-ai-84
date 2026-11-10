@@ -19,7 +19,7 @@ export const listOffers = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const [offers, ws] = await Promise.all([
-      supabase.from("offers").select("id,lineage_id,version,status,title,workspace_id,template_id,fields,updated_at").eq("user_id", userId).eq("is_current", true).neq("status", "archived").order("created_at"),
+      supabase.from("offers").select("id,lineage_id,version,status,title,workspace_id,template_id,fields,updated_at").eq("user_id", userId).is("org_id", null).eq("is_current", true).neq("status", "archived").order("created_at"),
       supabase.from("client_workspaces").select("id,name,color").eq("user_id", userId).order("created_at"),
     ]);
     return { offers: offers.data ?? [], workspaces: ws.data ?? [] };
@@ -50,9 +50,9 @@ export const saveOffer = createServerFn({ method: "POST" })
     let lineage: string | undefined;
     let prevStatus = "draft";
     if (data.lineage_id) {
-      const { data: cur } = await db.from("offers").select("id,version,status").eq("lineage_id", data.lineage_id).eq("user_id", userId).eq("is_current", true).maybeSingle();
+      const { data: cur } = await db.from("offers").select("id,version,status").eq("lineage_id", data.lineage_id).eq("user_id", userId).is("org_id", null).eq("is_current", true).maybeSingle();
       if (!cur) throw new Error("Offer not found.");
-      await db.from("offers").update({ is_current: false }).eq("id", cur.id).eq("user_id", userId);
+      await db.from("offers").update({ is_current: false }).eq("id", cur.id).eq("user_id", userId).is("org_id", null);
       version = cur.version + 1;
       lineage = data.lineage_id;
       prevStatus = cur.status;
@@ -79,7 +79,7 @@ export const setOfferStatus = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
     const db = await adminDb();
-    const { error } = await db.from("offers").update({ status: data.status }).eq("lineage_id", data.lineage_id).eq("user_id", context.userId).eq("is_current", true);
+    const { error } = await db.from("offers").update({ status: data.status }).eq("lineage_id", data.lineage_id).eq("user_id", context.userId).is("org_id", null).eq("is_current", true);
     if (error) throw new Error("Could not update this offer.");
     return { ok: true };
   });

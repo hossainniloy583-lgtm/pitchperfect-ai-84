@@ -7,7 +7,7 @@ export type ProspectInput={business_name:string;industry:string;country?:string|
 export async function persistProspect(db:SupabaseClient<Database>,userId:string,data:ProspectInput,missionId?:string){
  if(!data.business_name.trim()||!data.industry.trim())throw new Error("Business name and industry are required.");
  if(missionId){
-   const {data:existing,error}=await db.from("prospects").select("id,business_name,city,website").eq("user_id",userId);
+   const {data:existing,error}=await db.from("prospects").select("id,business_name,city,website").eq("user_id",userId).is("org_id", null);
    if(error)throw new Error("Could not check existing prospects.");
    const duplicate=findDuplicate(existing??[],data);if(duplicate)return {id:duplicate.id,created:false};
    const website=data.website&&isValidHttpUrl(data.website)?data.website:null;

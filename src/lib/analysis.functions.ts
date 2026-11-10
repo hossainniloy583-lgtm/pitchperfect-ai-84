@@ -26,7 +26,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
       .from("prospects")
       .select("*")
       .eq("id", data.prospect_id)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
 
@@ -127,7 +127,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
         status: prospect.status === "New" ? "Reviewed" : prospect.status,
       })
       .eq("id", prospect.id)
-      .eq("user_id", userId);
+      .eq("user_id", userId).is("org_id", null);
 
     const { getEntitlement } = await import("./entitlements.server");
     const { channelAllowed } = await import("./plans");
@@ -182,7 +182,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       .from("prospects")
       .select("*")
       .eq("id", data.prospect_id)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
 
@@ -200,7 +200,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
         .from("analyses")
         .select("analysis_json")
         .eq("prospect_id", prospect.id)
-        .eq("user_id", userId)
+        .eq("user_id", userId).is("org_id", null)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -210,7 +210,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
         .from("outreach_messages")
         .select("content")
         .eq("prospect_id", prospect.id)
-        .eq("user_id", userId)
+        .eq("user_id", userId).is("org_id", null)
         .eq("channel", data.channel)
         .maybeSingle(),
     ]);
@@ -269,7 +269,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    { const { data: row } = await supabase.from("outreach_messages").select("id").eq("prospect_id", prospect.id).eq("user_id", userId).eq("channel", data.channel).maybeSingle(); await recordKnowledgeUse(userId, "outreach", row?.id ?? null, knowledge.ids); }
+    { const { data: row } = await supabase.from("outreach_messages").select("id").eq("prospect_id", prospect.id).eq("user_id", userId).is("org_id", null).eq("channel", data.channel).maybeSingle(); await recordKnowledgeUse(userId, "outreach", row?.id ?? null, knowledge.ids); }
     { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { charge: true, value: { content, verification, used_knowledge: knowledge.ids } };
       });
@@ -295,7 +295,7 @@ export const saveOutreach = createServerFn({ method: "POST" })
     const { checkClaims } = await import("./claim-check");
     const { loadClaimContext } = await import("./claim-check.server");
     const verification = checkClaims(data.content.slice(0, 8000), await loadClaimContext(context.supabase, context.userId, data.prospect_id));
-    const { data: before } = await context.supabase.from("outreach_messages").select("content").eq("prospect_id", data.prospect_id).eq("user_id", context.userId).eq("channel", data.channel).maybeSingle();
+    const { data: before } = await context.supabase.from("outreach_messages").select("content").eq("prospect_id", data.prospect_id).eq("user_id", context.userId).is("org_id", null).eq("channel", data.channel).maybeSingle();
     const { error } = await context.supabase.from("outreach_messages").upsert(
       {
         user_id: context.userId,

@@ -146,7 +146,7 @@ export const saveAgentIdentity = createServerFn({ method: "POST" })
     if (data.avatar_path && !data.avatar_path.startsWith(`${context.userId}/`)) throw new Error("Invalid image.");
     if (!data.enabled && (data.agent_id === "lead" || data.agent_id === "verifier")) throw new Error(`${AGENTS[data.agent_id as "lead"].name} can't be turned off.`);
     if (!data.enabled) {
-      const { count } = await context.supabase.from("agent_tasks").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("agent", data.agent_id).in("status", ["running", "queued"]);
+      const { count } = await context.supabase.from("agent_tasks").select("id", { count: "exact", head: true }).eq("user_id", context.userId).is("org_id", null).eq("agent", data.agent_id).in("status", ["running", "queued"]);
       if (count) throw new Error("This agent has active tasks. Stop or finish those missions first.");
     }
     const db = await adminDb();

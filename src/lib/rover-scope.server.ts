@@ -1,0 +1,44 @@
+// Rover Agency A1: the ONE server-side scope helper. Every core server function resolves its optional scope input here.
+// Personal = always the caller. Client = rover_scope_role for the caller (staff with access to that client space)
+// plus the role the action needs. Client rows have no client-side write policies, so client writes use the service
+// client only AFTER this check; reads keep the caller's RLS client (client_read policies) as defence in depth.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { applyScope, roleAllows, scopedInsertValues, scopeKey, type Scope, type ScopeAction, type ScopeInput } from "./rover-scope";
+import type { UsageKind } from "./plans";
+
+export { applyScope, scopedInsertValues, scopeKey, type Scope };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = SupabaseClient<any>;
+type Ctx = { supabase: unknown; userId: string };
+
+export class ScopeError extends Error {}
+
+export type Resolved = { scope: Scope; role: string | null; userId: string; read: Db; write: Db };
+
+export async function resolveScope(context: Ctx, input: ScopeInput | undefined, action: ScopeAction = "read"): Promise<Resolved> {
+  const user = context.supabase as Db;
+  if (!input) return { scope: { kind: "personal" }, role: null, userId: context.userId, read: user, write: user };
+  const { data: role, error } = await user.rpc("rover_scope_role", { _org: input.orgId, _space: input.spaceId });
+  if (error || !role) throw new ScopeError("You don't have access to that client account.");
+  if (!roleAllows(role as string, action)) throw new ScopeError("Your role on this client account can't do that.");
+  const write = action === "read" ? user : ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as Db);
+  return { scope: { kind: "client", orgId: input.orgId, spaceId: input.spaceId }, role: role as string, userId: context.userId, read: user, write };
+}
+
+/** Load one prospect inside the resolved scope or fail. Children of it can then be read/written in the same scope. */
+export async function prospectInScope(r: Resolved, prospectId: string, columns = "*") {
+  const { data } = await applyScope(r.read.from("prospects").select(columns).eq("id", prospectId), r.scope, r.userId).maybeSingle();
+  if (!data) throw new Error("Prospect not found.");
+  return data as unknown as Record<string, unknown> & { id: string };
+}
+
+/**
+ * The single credit seam. A1: every scope consumes the acting user's own plan credits exactly as today.
+ * (A2 swaps the client branch to the org pool here, and only here.)
+ */
+export async function chargeUsage<T>(scope: Scope, userId: string, kind: UsageKind, key: string, ref: string | null, work: () => Promise<{ charge: boolean; value: T }>): Promise<T> {
+  const { chargeOnce } = await import("./usage.server");
+  void scope; // same key in every scope: moving a prospect never makes an operation billable twice
+  return chargeOnce(userId, kind, key, ref, work);
+}

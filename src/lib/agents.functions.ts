@@ -11,7 +11,7 @@ function friendly(err: unknown): never {
 }
 
 async function ownMission(supabase: any, userId: string, id: string) {
-  const { data } = await supabase.from("agent_missions").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
+  const { data } = await supabase.from("agent_missions").select("*").eq("id", id).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (!data) throw new Error("Mission not found.");
   return data as { id: string; prospect_id: string | null; status: string; kind: string; goal: string; title: string; plan: { steps?: { agent: string; instruction: string }[]; billable?: string[]; agents?: string[] }; created_at: string };
 }
@@ -24,7 +24,7 @@ export const listMissions = createServerFn({ method: "POST" })
       .from("agent_missions")
       .select("id,kind,title,goal,status,plan,created_at,updated_at")
       .eq("prospect_id", data.prospectId)
-      .eq("user_id", context.userId)
+      .eq("user_id", context.userId).is("org_id", null)
       .order("created_at", { ascending: false })
       .limit(100);
     const ids = (rows ?? []).map((r) => r.id);
@@ -152,7 +152,7 @@ export const listPendingDecisions = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { data } = await context.supabase.from("agent_artifacts")
       .select("id,title,kind,agent,created_at,mission_id,agent_missions!inner(prospect_id,title,prospects(business_name))")
-      .eq("user_id", context.userId).eq("status", "pending").order("created_at", { ascending: false }).limit(8);
+      .eq("user_id", context.userId).is("org_id", null).eq("status", "pending").order("created_at", { ascending: false }).limit(8);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (data ?? []).map((a: any) => ({ id: a.id, title: a.title, kind: a.kind, mission_id: a.mission_id, created_at: a.created_at, prospect_id: a.agent_missions?.prospect_id as string, prospect: a.agent_missions?.prospects?.business_name ?? "Prospect" }));
   });
@@ -164,12 +164,12 @@ export const listCompletionNotices = createServerFn({ method: "POST" })
     const { data } = await context.supabase
       .from("agent_missions")
       .select("id,prospect_id,title")
-      .eq("user_id", context.userId)
+      .eq("user_id", context.userId).is("org_id", null)
       .eq("completion_unseen", true)
       .limit(5);
     if (data?.length) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin.from("agent_missions").update({ completion_unseen: false }).in("id", data.map((m) => m.id)).eq("user_id", context.userId);
+      await supabaseAdmin.from("agent_missions").update({ completion_unseen: false }).in("id", data.map((m) => m.id)).eq("user_id", context.userId).is("org_id", null);
     }
     return data ?? [];
   });
@@ -181,7 +181,7 @@ export const getMissionTrace = createServerFn({ method: "POST" })
     const m = await ownMission(context.supabase, context.userId, data.id);
     const [traces, tasks] = await Promise.all([
       context.supabase.from("agent_traces").select("id,task_id,agent,tool,decision,rule,attempt,started_at,duration_ms,tokens_in,tokens_out,result,error_code,source_count").eq("mission_id", m.id).eq("user_id", context.userId).order("started_at").limit(500),
-      context.supabase.from("agent_tasks").select("id,agent,status,position,attempts,last_error_code,instruction").eq("mission_id", m.id).eq("user_id", context.userId).order("position"),
+      context.supabase.from("agent_tasks").select("id,agent,status,position,attempts,last_error_code,instruction").eq("mission_id", m.id).eq("user_id", context.userId).is("org_id", null).order("position"),
     ]);
     return { traces: traces.data ?? [], tasks: tasks.data ?? [] };
   });

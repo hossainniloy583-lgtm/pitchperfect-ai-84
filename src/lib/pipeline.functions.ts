@@ -15,14 +15,14 @@ export const listPipeline = createServerFn({ method: "GET" })
   .inputValidator((i: unknown) => z.object({ workspace: uuid.optional() }).parse(i ?? {}))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    let pq = supabase.from("prospects").select("*").eq("user_id", userId).order("created_at", { ascending: false });
+    let pq = supabase.from("prospects").select("*").eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false });
     if (data.workspace) pq = pq.eq("workspace_id", data.workspace);
     const [p, d, c, a, o] = await Promise.all([
       pq,
-      supabase.from("deals").select("*").eq("user_id", userId),
-      supabase.from("contacts").select("*").eq("user_id", userId).order("is_primary", { ascending: false }),
-      supabase.from("prospect_activities").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
-      supabase.from("outreach_messages").select("prospect_id").eq("user_id", userId),
+      supabase.from("deals").select("*").eq("user_id", userId).is("org_id", null),
+      supabase.from("contacts").select("*").eq("user_id", userId).is("org_id", null).order("is_primary", { ascending: false }),
+      supabase.from("prospect_activities").select("*").eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }),
+      supabase.from("outreach_messages").select("prospect_id").eq("user_id", userId).is("org_id", null),
     ]);
     if (p.error) throw new Error("Could not load your pipeline.");
 
@@ -76,7 +76,7 @@ export const completeNextStep = createServerFn({ method: "POST" })
       .from("prospects")
       .select("id,status,next_action,follow_up_step")
       .eq("id", data.prospectId)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .maybeSingle();
     if (error || !prospect) throw new Error("Prospect not found.");
 
@@ -84,7 +84,7 @@ export const completeNextStep = createServerFn({ method: "POST" })
     if (result.kind === "prompt_lost") return { kind: "prompt_lost" as const };
     if (!result.patch || !result.activity) throw new Error('Next step unavailable.');
     if (result.activity.kind === 'sent' || ['Contacted','Qualified'].includes(prospect.status)) {
-      const {data:draft}=await supabase.from('outreach_messages').select('id,content,channel').eq('user_id',userId).eq('prospect_id',data.prospectId).order('created_at',{ascending:false}).limit(1).maybeSingle();
+      const {data:draft}=await supabase.from('outreach_messages').select('id,content,channel').eq('user_id',userId).is("org_id", null).eq('prospect_id',data.prospectId).order('created_at',{ascending:false}).limit(1).maybeSingle();
       if(!draft)throw new Error('No draft to review. Open Outreach drafts first.');
       const c=await import('./verify/verify.server');
       await c.assertSendable(userId,'outreach_message',draft.id,draft.content,()=>c.verifyOutreach(userId,data.prospectId,draft.channel,true));
@@ -119,7 +119,7 @@ async function applyStep(
   const update: Record<string, unknown> = { ...patch };
   const stageChanged = patch.status != null && patch.status !== previousStatus;
   if (stageChanged) update["stage_changed_at"] = new Date().toISOString();
-  const { error } = await supabase.from("prospects").update(update as never).eq("id", prospectId).eq("user_id", userId);
+  const { error } = await supabase.from("prospects").update(update as never).eq("id", prospectId).eq("user_id", userId).is("org_id", null);
   if (error) throw new Error("Could not update this prospect.");
   await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: prospectId, kind: activity.kind, detail: activity.detail });
   if (stageChanged) {
@@ -146,7 +146,7 @@ export const closeProspect = createServerFn({ method: "POST" })
       .from("prospects")
       .select("id,status,recommended_service")
       .eq("id", data.prospectId)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
     if (phaseForStatus(prospect.status)) {
@@ -168,7 +168,7 @@ export const closeProspect = createServerFn({ method: "POST" })
         follow_up_step: 0,
       } as never)
       .eq("id", data.prospectId)
-      .eq("user_id", userId);
+      .eq("user_id", userId).is("org_id", null);
     if (error) throw new Error("Could not update this prospect.");
     await supabase.from("prospect_activities").insert({
       user_id: userId,
@@ -180,7 +180,7 @@ export const closeProspect = createServerFn({ method: "POST" })
       .from("deals")
       .select("prospect_id")
       .eq("prospect_id", data.prospectId)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .maybeSingle();
     if (deal) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -188,7 +188,7 @@ export const closeProspect = createServerFn({ method: "POST" })
         .from("deals")
         .update({ outcome: data.outcome, outcome_reason: data.reason || null })
         .eq("prospect_id", data.prospectId)
-        .eq("user_id", userId);
+        .eq("user_id", userId).is("org_id", null);
     }
     return { ok: true };
   });
@@ -205,14 +205,14 @@ export const reopenProspect = createServerFn({ method: "POST" })
       .from("prospects")
       .select("id,status")
       .eq("id", data.prospectId)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
     const { data: marker } = await supabase
       .from("prospect_activities")
       .select("detail")
       .eq("prospect_id", data.prospectId)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .eq("kind", "note")
       .like("detail", "Last open stage:%")
       .order("created_at", { ascending: false })
@@ -233,7 +233,7 @@ export const reopenProspect = createServerFn({ method: "POST" })
         next_action_due: new Date(Date.now() + phase.defaultDueDays * 86_400_000).toISOString(),
       } as never)
       .eq("id", data.prospectId)
-      .eq("user_id", userId);
+      .eq("user_id", userId).is("org_id", null);
     if (error) throw new Error("Could not reopen this prospect.");
     await supabase.from("prospect_activities").insert({
       user_id: userId,

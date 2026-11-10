@@ -39,7 +39,7 @@ export async function buildBriefData(admin: Admin, userId: string, orgId: string
     admin.from("tasks").select("id,title,due_date,space_id,task_assignees!inner(user_id)").eq("org_id", orgId).eq("task_assignees.user_id", userId).is("archived_at", null).is("completed_at", null).not("due_date", "is", null).lte("due_date", today).order("due_date").limit(100),
     admin.from("notifications").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("user_id", userId).in("kind", ["mention", "doc_mention"]).is("read_at", null).is("archived_at", null),
     admin.from("agent_action_approvals").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "pending"),
-    admin.from("agent_artifacts").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "pending"),
+    admin.from("agent_artifacts").select("id", { count: "exact", head: true }).eq("user_id", userId).is("org_id", null).eq("status", "pending"),
     pipeline(userId),
   ]);
   if (!member || member.role === "guest") throw new Error("No brief for guests.");

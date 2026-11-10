@@ -4,7 +4,7 @@ import { isApprovalCurrent } from "../agents/claim";
 import { ACTIONS, LEVELS, capsFor, effectiveLevel, type Action, type Level } from "../agents/guardrails";
 type ActionContext = {supabase: SupabaseClient<Database>; userId: string};
 async function ownMission(supabase: SupabaseClient<Database>, userId: string, id: string) {
- const {data,error}=await supabase.from("agent_missions").select("*").eq("id",id).eq("user_id",userId).maybeSingle();
+ const {data,error}=await supabase.from("agent_missions").select("*").eq("id",id).eq("user_id",userId).is("org_id", null).maybeSingle();
  if(error||!data)throw new Error("Mission not found."); return data;
 }
 export async function createMissionForUser(context: ActionContext, data: any) {
@@ -12,7 +12,7 @@ export async function createMissionForUser(context: ActionContext, data: any) {
     const { enforceRateLimit } = await import("../rate-limit.server");
     await enforceRateLimit(userId, data.kind === "chat" ? "agent_chat" : "agent_mission");
     if (data.prospectId) {
-      const { data: p } = await supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", userId).maybeSingle();
+      const { data: p } = await supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", userId).is("org_id", null).maybeSingle();
       if (!p) throw new Error("Prospect not found.");
     }
     if (data.kind === "mission") {
@@ -68,7 +68,7 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("../rate-limit.server");
     await enforceRateLimit(userId, data.action === "reveal" ? "lead_reveal" : "write");
-    const { data: art } = await supabase.from("agent_artifacts").select("*").eq("id", data.id).eq("user_id", userId).maybeSingle();
+    const { data: art } = await supabase.from("agent_artifacts").select("*").eq("id", data.id).eq("user_id", userId).is("org_id", null).maybeSingle();
     if (!art) throw new Error("Output not found.");
     const m = await ownMission(supabase, userId, art.mission_id);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -209,23 +209,23 @@ export async function saveTeamRulesForUser(context: ActionContext, data: any) {
 export async function decideAgentActionForUser(context: ActionContext, data: any) {
   const {enforceRateLimit}=await import("../rate-limit.server");await enforceRateLimit(context.userId,"write");
   const {data:a}=await context.supabase.from("agent_action_approvals").select("*").eq("id",data.id).eq("user_id",context.userId).maybeSingle();if(!a||a.status!=="pending"||a.version!==data.version)throw new Error("Approval changed. Refresh and review the current version.");
-  const {data:missionRow}=await context.supabase.from("agent_missions").select("prospect_id").eq("id",a.mission_id).eq("user_id",context.userId).maybeSingle();
+  const {data:missionRow}=await context.supabase.from("agent_missions").select("prospect_id").eq("id",a.mission_id).eq("user_id",context.userId).is("org_id", null).maybeSingle();
   const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");
   if(data.action==="edit"){
     if(!data.body?.trim())throw new Error("Instruction cannot be empty.");
     const {error}=await db.from("agent_action_approvals").update({body:data.body,version:a.version+1,status:"pending"}).eq("id",a.id).eq("version",a.version);if(error)throw new Error("Could not edit approval.");
     if(a.task_id) {
-      const {data:task}=await db.from("agent_tasks").select("pending_output").eq("id",a.task_id).eq("user_id",context.userId).maybeSingle();
+      const {data:task}=await db.from("agent_tasks").select("pending_output").eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null).maybeSingle();
       const output=task?.pending_output as {artifact?:{body:string};note?:string;records?:unknown[]}|null;
-      if(output && a.action_type==="draft_create" && output.artifact) {const before=output.artifact.body;output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);const {recordDraftEdit}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await recordDraftEdit(context.userId,a.mission_id,taskRow?.agent??"writer",null,before,data.body,missionRow?.prospect_id??null);}
-      else if(output && a.action_type==="record_create") {let records:unknown;try{records=JSON.parse(data.body);}catch{throw new Error("Record approval must contain valid company data.");}if(!Array.isArray(records)||records.length>25)throw new Error("Review at most 25 records.");output.records=records;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
-      else if(output && a.action_type==="note_write") {output.note=data.body.slice(0,500);await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId);}
-      else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("user_id",context.userId);
+      if(output && a.action_type==="draft_create" && output.artifact) {const before=output.artifact.body;output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);const {recordDraftEdit}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await recordDraftEdit(context.userId,a.mission_id,taskRow?.agent??"writer",null,before,data.body,missionRow?.prospect_id??null);}
+      else if(output && a.action_type==="record_create") {let records:unknown;try{records=JSON.parse(data.body);}catch{throw new Error("Record approval must contain valid company data.");}if(!Array.isArray(records)||records.length>25)throw new Error("Review at most 25 records.");output.records=records;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);}
+      else if(output && a.action_type==="note_write") {output.note=data.body.slice(0,500);await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);}
+      else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);
     }
   }else{
     const {data:changed,error}=await db.from("agent_action_approvals").update({status:data.action==="approve"?"approved":"rejected"}).eq("id",a.id).eq("version",a.version).eq("status","pending").select("id");if(error||!changed?.length)throw new Error("Approval changed.");
-    if(data.action==="reject"&&a.task_id){await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("user_id",context.userId);if(data.reason?.trim()){const {learnFromRejection}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await learnFromRejection(context.userId,a.mission_id,taskRow?.agent??"writer",data.reason,null,missionRow?.prospect_id??null);}}
-    await db.from("agent_missions").update({status:"running"}).eq("id",a.mission_id).eq("user_id",context.userId).eq("status","waiting_approval");
+    if(data.action==="reject"&&a.task_id){await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);if(data.reason?.trim()){const {learnFromRejection}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await learnFromRejection(context.userId,a.mission_id,taskRow?.agent??"writer",data.reason,null,missionRow?.prospect_id??null);}}
+    await db.from("agent_missions").update({status:"running"}).eq("id",a.mission_id).eq("user_id",context.userId).is("org_id", null).eq("status","waiting_approval");
   }
   const {auditAction}=await import("../agents/guardrails.server");await auditAction(context.userId,a.mission_id,"user",a.action_type as Action,data.action,`human_${data.action}:version_${a.version}`,a.task_id??undefined);
   return {ok:true};

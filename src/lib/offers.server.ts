@@ -24,7 +24,7 @@ export type ScopedService = {
  * legacy service list only for accounts with no offer cards at all.
  */
 export async function loadOffersForProspect(db: { from: (t: string) => any }, userId: string, workspaceId: string | null): Promise<ScopedService[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const { data } = await db.from("offers").select("id,title,status,workspace_id,fields").eq("user_id", userId).eq("is_current", true);
+  const { data } = await db.from("offers").select("id,title,status,workspace_id,fields").eq("user_id", userId).is("org_id", null).eq("is_current", true);
   const rows = (data ?? []) as { id: string; title: string; status: string; workspace_id: string | null; fields: OfferFields }[];
   if (rows.length === 0) {
     const legacy = await db.from("user_services").select("id,service_name,description,ideal_customer,problems_solved,typical_pricing,proof").eq("user_id", userId);

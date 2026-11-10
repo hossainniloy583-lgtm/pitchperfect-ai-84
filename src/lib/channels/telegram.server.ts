@@ -19,7 +19,7 @@ async function callbackButton(link:Link,target:{id:string|null;kind:"action"|"ar
   return {text:operation==="confirm"?"Confirm":operation==="resume"?"Confirm resume":operation==="approve"?"Approve":"Reject",callback_data:row.id};
 }
 async function approvals(link:Link) {
-  const sb=await db();const [a,b]=await Promise.all([sb.from("agent_action_approvals").select("id,version,action_type").eq("user_id",link.user_id).eq("status","pending").limit(5),sb.from("agent_artifacts").select("id,approval_version,kind,verdict").eq("user_id",link.user_id).eq("status","pending").limit(5)]);
+  const sb=await db();const [a,b]=await Promise.all([sb.from("agent_action_approvals").select("id,version,action_type").eq("user_id",link.user_id).eq("status","pending").limit(5),sb.from("agent_artifacts").select("id,approval_version,kind,verdict").eq("user_id",link.user_id).is("org_id", null).eq("status","pending").limit(5)]);
   if(a.error||b.error)throw new Error("Could not load approvals.");
   if(!a.data?.length&&!b.data?.length)await sendTelegram(link.external_chat_id,"No decisions waiting.");
   for(const row of a.data??[]){
@@ -32,7 +32,7 @@ async function approvals(link:Link) {
 }
 async function approvalCourt(userId:string,id:string,kind:'action'|'artifact') {
   const sb=await db();
-  const {data:v}=await sb.from('verifications').select('id,source_kind,body_hash,verdict,status,ai_checked,verification_findings(severity,resolved)').eq('user_id',userId).eq('source_id',id).order('version',{ascending:false}).limit(1).maybeSingle();
+  const {data:v}=await sb.from('verifications').select('id,source_kind,body_hash,verdict,status,ai_checked,verification_findings(severity,resolved)').eq('user_id',userId).is("org_id", null).eq('source_id',id).order('version',{ascending:false}).limit(1).maybeSingle();
   if(!v)return {v:null,criticals:0,warnings:0,allowed:false};
   const {loadSource}=await import('../verify/verify.server');
   const src=await loadSource(sb,userId,v.source_kind as import('../verify/verify').SourceKind,id);
@@ -113,7 +113,7 @@ export async function processTelegramUpdate(input:unknown) {
   else await sendMissionMessageForUser(context,{id:missionId,text});
   // Same planner/chat path as the web app; only safe output is transported.
   await sb.from("agent_traces").insert({user_id:link.user_id,mission_id:missionId,agent:"lead",tool:"channel:telegram",action_type:"research",decision:"allowed",rule:"linked_private_chat",result:"ok"});
-  const {data:reply}=await sb.from("agent_messages").select("content,meta").eq("mission_id",missionId).eq("user_id",link.user_id).eq("agent","lead").order("created_at",{ascending:false}).limit(1).maybeSingle();
+  const {data:reply}=await sb.from("agent_messages").select("content,meta").eq("mission_id",missionId).eq("user_id",link.user_id).is("org_id", null).eq("agent","lead").order("created_at",{ascending:false}).limit(1).maybeSingle();
   const errorReply=(reply?.meta as {kind?:string}|null)?.kind==="error";
   await sendTelegram(chatId,errorReply?"Rover could not complete that request. Open Rover to review.":reply?.content??"Your request is saved in Rover.");return {ok:true};
 }
@@ -134,17 +134,17 @@ export async function deliverTelegramNotifications() {
         let missionId:string|null=null;
         if(row.kind==="mission_finished"||row.kind==="budget_reached")missionId=row.target_id;
         else if(row.kind==="waiting"){
-          const [artifact,action,mission]=await Promise.all([sb.from("agent_artifacts").select("mission_id").eq("id",row.target_id).eq("user_id",row.user_id).maybeSingle(),sb.from("agent_action_approvals").select("mission_id").eq("id",row.target_id).eq("user_id",row.user_id).maybeSingle(),sb.from("agent_missions").select("id").eq("id",row.target_id).eq("user_id",row.user_id).maybeSingle()]);
+          const [artifact,action,mission]=await Promise.all([sb.from("agent_artifacts").select("mission_id").eq("id",row.target_id).eq("user_id",row.user_id).is("org_id", null).maybeSingle(),sb.from("agent_action_approvals").select("mission_id").eq("id",row.target_id).eq("user_id",row.user_id).maybeSingle(),sb.from("agent_missions").select("id").eq("id",row.target_id).eq("user_id",row.user_id).is("org_id", null).maybeSingle()]);
           missionId=artifact.data?.mission_id??action.data?.mission_id??mission.data?.id??null;
         }
         if(missionId){
-          const {data:m}=await sb.from("agent_missions").select("prospect_id").eq("id",missionId).eq("user_id",row.user_id).maybeSingle();
+          const {data:m}=await sb.from("agent_missions").select("prospect_id").eq("id",missionId).eq("user_id",row.user_id).is("org_id", null).maybeSingle();
           destination=`${APP_URL}/team?mission=${missionId}`;
-          if(m?.prospect_id){const {data:p}=await sb.from("prospects").select("business_name").eq("id",m.prospect_id).eq("user_id",row.user_id).maybeSingle();business=p?.business_name??"";destination=`${APP_URL}/prospects/${m.prospect_id}/agents/${missionId}`;}
+          if(m?.prospect_id){const {data:p}=await sb.from("prospects").select("business_name").eq("id",m.prospect_id).eq("user_id",row.user_id).is("org_id", null).maybeSingle();business=p?.business_name??"";destination=`${APP_URL}/prospects/${m.prospect_id}/agents/${missionId}`;}
         }
       }
       let courtLine='';
-      if(row.kind==='waiting'&&row.target_id){const {data:v}=await sb.from('verifications').select('id,verdict,verification_findings(severity,resolved)').eq('user_id',row.user_id).eq('source_id',row.target_id).order('version',{ascending:false}).limit(1).maybeSingle();const open=(v?.verification_findings??[]).filter(f=>f.resolved==='open');courtLine=`\n${v?.verdict.replaceAll('_',' ')??'Not checked'} · ${open.filter(f=>f.severity==='critical').length} critical · ${open.filter(f=>f.severity==='warning').length} warning`;destination=v?`${APP_URL}/verifier?case=${v.id}`:`${APP_URL}/verifier`;}
+      if(row.kind==='waiting'&&row.target_id){const {data:v}=await sb.from('verifications').select('id,verdict,verification_findings(severity,resolved)').eq('user_id',row.user_id).is("org_id", null).eq('source_id',row.target_id).order('version',{ascending:false}).limit(1).maybeSingle();const open=(v?.verification_findings??[]).filter(f=>f.resolved==='open');courtLine=`\n${v?.verdict.replaceAll('_',' ')??'Not checked'} · ${open.filter(f=>f.severity==='critical').length} critical · ${open.filter(f=>f.severity==='warning').length} warning`;destination=v?`${APP_URL}/verifier?case=${v.id}`:`${APP_URL}/verifier`;}
       if(row.kind==='daily_brief'){const {courtDocketForUser}=await import('../verify/phase3.server');const n=(await courtDocketForUser(row.user_id)).filter(v=>v.status==='pending'&&['revision_required','insufficient_evidence'].includes(v.verdict)).length;courtLine=`\n${n} drafts need fixes in Verifier Court\n${APP_URL}/verifier`;}
       await sendTelegram(link.external_chat_id,notificationText(row.kind,business)+courtLine,{inline_keyboard:[[{text:"Open in Rover",url:destination}]]});
       await sb.from("channel_notifications").update({delivered_at:new Date().toISOString()}).eq("id",row.id);delivered++;

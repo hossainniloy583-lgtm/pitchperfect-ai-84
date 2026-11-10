@@ -12,10 +12,10 @@ export const listDocket = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const vs = await import("./verify/verify.server");
     const [arts, outs, acts, existing] = await Promise.all([
-      supabase.from("agent_artifacts").select("id").eq("user_id", userId).eq("status", "pending").neq("agent", "verifier").limit(40),
-      supabase.from("outreach_messages").select("id,prospect_id,channel").eq("user_id", userId).order("updated_at", { ascending: false }).limit(40),
+      supabase.from("agent_artifacts").select("id").eq("user_id", userId).is("org_id", null).eq("status", "pending").neq("agent", "verifier").limit(40),
+      supabase.from("outreach_messages").select("id,prospect_id,channel").eq("user_id", userId).is("org_id", null).order("updated_at", { ascending: false }).limit(40),
       supabase.from("agent_action_approvals").select("id").eq("user_id", userId).eq("status", "pending").in("action_type", ["contact_reveal", "spend_credits", "stage_change"]).limit(40),
-      supabase.from("verifications").select("source_id").eq("user_id", userId).limit(2000),
+      supabase.from("verifications").select("source_id").eq("user_id", userId).is("org_id", null).limit(2000),
     ]);
     const have = new Set((existing.data ?? []).map((r) => r.source_id));
     // Lazy, rule-only backfill in small batches so the docket stays fast; the rest fill in on later loads.
@@ -27,7 +27,7 @@ export const listDocket = createServerFn({ method: "POST" })
 
     const { data, error } = await supabase.from("verifications")
       .select("id,source_kind,source_id,prospect_id,mission_id,kind,title,verdict,status,rounds,author_agent,checked_at,decided_at,verification_findings(severity,resolved)")
-      .eq("user_id", userId).neq("status", "superseded").order("checked_at", { ascending: false }).limit(200);
+      .eq("user_id", userId).is("org_id", null).neq("status", "superseded").order("checked_at", { ascending: false }).limit(200);
     if (error) { console.error("docket", error.message); throw new Error("Could not load the docket."); }
     const pids = [...new Set((data ?? []).map((v) => v.prospect_id).filter(Boolean))] as string[];
     const names = new Map((pids.length ? (await supabase.from("prospects").select("id,business_name").in("id", pids)).data ?? [] : []).map((p) => [p.id, p.business_name]));
@@ -46,14 +46,14 @@ export const getCase = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: v } = await supabase.from("verifications").select("*").eq("id", data.id).eq("user_id", userId).maybeSingle();
+    const { data: v } = await supabase.from("verifications").select("*").eq("id", data.id).eq("user_id", userId).is("org_id", null).maybeSingle();
     if (!v) throw new Error("Case not found.");
     const vs = await import("./verify/verify.server");
     const src = await vs.loadSource(supabase, userId, v.source_kind as SourceKind, v.source_id);
     const { data: findings } = await supabase.from("verification_findings").select("id,sentence_index,sentence,rule,severity,reason,suggestion,evidence_ids,origin,resolved,overrule_reason,resolved_at").eq("verification_id", v.id).eq("user_id", userId).order("created_at");
     let evidence: import("./evidence").EvidenceItem[] = [];
     if (v.prospect_id) {
-      const { data: an } = await supabase.from("analyses").select("analysis_json").eq("prospect_id", v.prospect_id).eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const { data: an } = await supabase.from("analyses").select("analysis_json").eq("prospect_id", v.prospect_id).eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
       const j = (an?.analysis_json ?? {}) as Record<string, unknown>;
       evidence = Array.isArray(j["evidence_items"]) ? (j["evidence_items"] as never) : [];
     }
@@ -82,7 +82,7 @@ export const courtDecide = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "write");
-    const { data: v } = await supabase.from("verifications").select("*").eq("id", data.id).eq("user_id", userId).maybeSingle();
+    const { data: v } = await supabase.from("verifications").select("*").eq("id", data.id).eq("user_id", userId).is("org_id", null).maybeSingle();
     if (!v) throw new Error("Case not found.");
     if (!SOURCE_KINDS.includes(v.source_kind as SourceKind)) throw new Error("Unknown source.");
     const kind = v.source_kind as SourceKind;
@@ -101,7 +101,7 @@ export const courtDecide = createServerFn({ method: "POST" })
       if (!f || f.resolved !== "open") throw new Error("Finding not open.");
       const kinds = rules.PROOF_FOR_RULE[f.rule];
       if (!kinds) throw new Error("This finding can't be resolved with proof.");
-      const { data: proof } = await supabase.from("proof_items").select("id,kind,source_url,file_path").eq("id", data.proofId).eq("user_id", userId).maybeSingle();
+      const { data: proof } = await supabase.from("proof_items").select("id,kind,source_url,file_path").eq("id", data.proofId).eq("user_id", userId).is("org_id", null).maybeSingle();
       if (!proof) throw new Error("Proof not found.");
       if (!kinds.includes(proof.kind as never)) throw new Error(`This finding needs ${kinds.join(" or ").replace(/_/g, " ")} proof.`);
       if (!rules.proofCounts(proof as never)) throw new Error("A testimonial needs a source link or file to count as proof.");
@@ -141,7 +141,7 @@ export const courtDecide = createServerFn({ method: "POST" })
         const { artifactActionForUser } = await import("./channels/actions.server");
         await artifactActionForUser(context, { id: v.source_id, action: "edit", body: data.body });
       } else {
-        const { error } = await db.from("outreach_messages").update({ content: data.body!.slice(0, 8000) }).eq("id", v.source_id).eq("user_id", userId);
+        const { error } = await db.from("outreach_messages").update({ content: data.body!.slice(0, 8000) }).eq("id", v.source_id).eq("user_id", userId).is("org_id", null);
         if (error) throw new Error("Could not save the draft.");
       }
       const r = await recheck();
@@ -265,7 +265,7 @@ export const deleteCustomRule = createServerFn({ method: "POST" })
 export const listProof = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id,verified_at,created_at").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(500);
+    const { data, error } = await context.supabase.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id,verified_at,created_at").eq("user_id", context.userId).is("org_id", null).order("created_at", { ascending: false }).limit(500);
     if (error) throw new Error("Could not load your proof.");
     return data ?? [];
   });
@@ -305,10 +305,10 @@ export const deleteProof = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: p } = await context.supabase.from("proof_items").select("id,file_path").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    const { data: p } = await context.supabase.from("proof_items").select("id,file_path").eq("id", data.id).eq("user_id", context.userId).is("org_id", null).maybeSingle();
     if (!p) throw new Error("Proof not found.");
     if (p.file_path) await db.storage.from("proof").remove([p.file_path]);
-    await db.from("proof_items").delete().eq("id", p.id).eq("user_id", context.userId);
+    await db.from("proof_items").delete().eq("id", p.id).eq("user_id", context.userId).is("org_id", null);
     return { ok: true };
   });
 
@@ -316,7 +316,7 @@ export const proofFileUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: p } = await context.supabase.from("proof_items").select("file_path").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
+    const { data: p } = await context.supabase.from("proof_items").select("file_path").eq("id", data.id).eq("user_id", context.userId).is("org_id", null).maybeSingle();
     if (!p?.file_path) throw new Error("No file attached.");
     const { SIGNED_URL_SECONDS } = await import("./verify/rules");
     // Signed as the caller, so storage RLS still applies.

@@ -6,11 +6,11 @@ export const listProspectWorkflow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { prospectId: string }) => z.object({ prospectId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: prospect } = await context.supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", context.userId).maybeSingle();
+    const { data: prospect } = await context.supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", context.userId).is("org_id", null).maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
     const [activities, lead] = await Promise.all([
-      context.supabase.from("prospect_activities").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).order("created_at", { ascending: false }),
-       context.supabase.from("leads").select("first_name,last_name,title,email,email_status,linkedin_url,source,employee_count,created_at,revealed").eq("prospect_id", data.prospectId).eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      context.supabase.from("prospect_activities").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).order("created_at", { ascending: false }),
+       context.supabase.from("leads").select("first_name,last_name,title,email,email_status,linkedin_url,source,employee_count,created_at,revealed").eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     if (activities.error) throw new Error("Could not load activity.");
     return { activities: activities.data ?? [], lead: lead.data ? { ...lead.data, email: lead.data.revealed ? lead.data.email : null } : null };
@@ -25,12 +25,12 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    const { data: prospect } = await context.supabase.from("prospects").select("id,status").eq("id", data.prospectId).eq("user_id", context.userId).maybeSingle();
+    const { data: prospect } = await context.supabase.from("prospects").select("id,status").eq("id", data.prospectId).eq("user_id", context.userId).is("org_id", null).maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
     if (data.kind === "sent") {
       if(!data.channel)throw new Error('Choose a draft channel before marking it sent.');
       const { sendBlocked } = await import("./claim-check");
-      const { data: msg } = await context.supabase.from("outreach_messages").select("id,content,verification").eq("prospect_id", data.prospectId).eq("user_id", context.userId).eq("channel", data.channel).maybeSingle();
+      const { data: msg } = await context.supabase.from("outreach_messages").select("id,content,verification").eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).eq("channel", data.channel).maybeSingle();
       if (sendBlocked(msg?.verification as never)) throw new Error("CLAIMS_UNVERIFIED: This draft contains claims Rover can't back up. Edit the flagged sentences, save, then mark it sent.");
       if (!msg) throw new Error('Draft not found.');
       if (msg) {
@@ -45,7 +45,7 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
     if (error) throw new Error("Could not save activity.");
     const status = data.kind === "sent" && ["New", "Reviewed", "Ready to Contact"].includes(prospect.status) ? "Contacted" : data.kind === "reply" ? "Replied" : data.kind === "meeting" ? "Meeting Booked" : null;
     if (status) {
-      const { error: statusError } = await context.supabase.from("prospects").update({ status }).eq("id", data.prospectId).eq("user_id", context.userId);
+      const { error: statusError } = await context.supabase.from("prospects").update({ status }).eq("id", data.prospectId).eq("user_id", context.userId).is("org_id", null);
       if (statusError) throw new Error("Activity saved, but the stage could not be updated.");
     }
     return { ok: true };
@@ -56,7 +56,7 @@ export const listActionCenter = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase.from("prospect_activities")
       .select("id, prospect_id, kind, due_at, detail, prospects(business_name, status)")
-      .eq("user_id", context.userId).eq("kind", "follow_up").not("due_at", "is", null)
+      .eq("user_id", context.userId).is("org_id", null).eq("kind", "follow_up").not("due_at", "is", null)
       .order("due_at", { ascending: true }).limit(100);
     if (error) throw new Error("Could not load follow-ups.");
     return data ?? [];

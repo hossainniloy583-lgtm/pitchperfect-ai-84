@@ -11,9 +11,9 @@ export const getTeamHQ=createServerFn({method:"POST"}).middleware([requireSupaba
   const settings=await agentSettings(uid);
   const today=localDate(new Date().toISOString(),settings.timezone);
   const [missions,tasks,artifacts,approvals,traces,notes,steps,credits,customs]=await Promise.all([
-    sb.from("agent_missions").select("id,prospect_id,title,status,plan,goal,created_at").eq("user_id",uid).not("kind","in","(court,workspace)").is("brief_date",null).order("created_at",{ascending:false}).limit(100),
-    sb.from("agent_tasks").select("id,mission_id,agent,instruction,status,error").eq("user_id",uid).in("status",["running","queued"]).limit(200),
-    sb.from("agent_artifacts").select("id,mission_id,agent,title,kind,body,status,verdict,approval_version").eq("user_id",uid).eq("status","pending").order("created_at",{ascending:false}).limit(100),
+    sb.from("agent_missions").select("id,prospect_id,title,status,plan,goal,created_at").eq("user_id",uid).is("org_id", null).not("kind","in","(court,workspace)").is("brief_date",null).order("created_at",{ascending:false}).limit(100),
+    sb.from("agent_tasks").select("id,mission_id,agent,instruction,status,error").eq("user_id",uid).is("org_id", null).in("status",["running","queued"]).limit(200),
+    sb.from("agent_artifacts").select("id,mission_id,agent,title,kind,body,status,verdict,approval_version").eq("user_id",uid).is("org_id", null).eq("status","pending").order("created_at",{ascending:false}).limit(100),
     sb.from("agent_action_approvals").select("*").eq("user_id",uid).eq("status","pending").order("created_at",{ascending:false}).limit(100),
     sb.from("agent_traces").select("id,mission_id,agent,action_type,tool,decision,guard_decision,rule,result,started_at").eq("user_id",uid).gte("started_at",new Date(Date.now()-48*3600000).toISOString()).order("started_at",{ascending:false}).limit(100),
     sb.from("agent_notes").select("*").eq("user_id",uid).order("pinned",{ascending:false}).order("created_at",{ascending:false}),

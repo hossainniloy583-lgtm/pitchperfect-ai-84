@@ -61,7 +61,7 @@ export const savePlaybook = createServerFn({ method: "POST" }).middleware([requi
 export const savePlaybookFromMission = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((d) => z.object({ mission_id: z.string().uuid(), name: z.string().trim().min(1).max(NAME_MAX), description: z.string().trim().max(DESCRIPTION_MAX).optional() }).parse(d)).handler(async ({ data, context }) => {
   const { enforceRateLimit } = await import("./rate-limit.server");
   await enforceRateLimit(context.userId, "write");
-  const { data: mission } = await context.supabase.from("agent_missions").select("id,title,plan,status").eq("id", data.mission_id).eq("user_id", context.userId).maybeSingle();
+  const { data: mission } = await context.supabase.from("agent_missions").select("id,title,plan,status").eq("id", data.mission_id).eq("user_id", context.userId).is("org_id", null).maybeSingle();
   if (!mission) throw new Error("Mission not found.");
   if (mission.status !== "completed") throw new Error("Only completed missions can become playbooks.");
   const steps = stepsFromPlan(mission.plan as { steps?: { agent: string; instruction: string }[] });

@@ -40,7 +40,7 @@ export async function runMonitor(monitorId: string, nowIso = new Date().toISOStr
     return { monitor_id: m.id, outcome: decision, signals: 0 };
   }
 
-  const { data: p } = await db.from("prospects").select("id,website").eq("id", m.prospect_id).eq("user_id", m.user_id).maybeSingle();
+  const { data: p } = await db.from("prospects").select("id,website").eq("id", m.prospect_id).eq("user_id", m.user_id).is("org_id", null).maybeSingle();
   if (!p) {
     await db.from("signal_monitors").update({ status: "cancelled" }).eq("id", m.id);
     return { monitor_id: m.id, outcome: "no_prospect", signals: 0 };
@@ -98,7 +98,7 @@ export async function runMonitor(monitorId: string, nowIso = new Date().toISOStr
 /** Scheduler entry: due monitors, small bounded batch. */
 export async function runDueMonitors(limit = 25, budgetMs = 40_000) {
   const db = await admin();
-  const { data } = await db.from("signal_monitors").select("id").eq("status", "active").lte("next_run_at", new Date().toISOString()).order("next_run_at").limit(limit);
+  const { data } = await db.from("signal_monitors").select("id").eq("status", "active").is("org_id", null).lte("next_run_at", new Date().toISOString()).order("next_run_at").limit(limit);
   const started = Date.now();
   const results: MonitorResult[] = [];
   for (const r of data ?? []) {

@@ -21,7 +21,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     let pq = supabase
       .from("prospects")
       .select("id, created_at, updated_at, status, opportunity_score, stage_changed_at, industry, country, recommended_service")
-      .eq("user_id", userId);
+      .eq("user_id", userId).is("org_id", null);
     if (data.workspaceId) pq = pq.eq("workspace_id", data.workspaceId);
     const { data: prospectRows, error } = await pq;
     if (error) throw new Error("Could not load your analytics.");
@@ -29,9 +29,9 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const ids = new Set(prospects.map((p) => p.id));
 
     const [actsRes, analysesRes, missionsRes, usageRes, identitiesRes] = await Promise.all([
-      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).in("kind", ["contact", "sent", "outreach", "stage", "reply"]),
-      supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
-      supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId).neq("kind", "court"),
+      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).is("org_id", null).in("kind", ["contact", "sent", "outreach", "stage", "reply"]),
+      supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).is("org_id", null).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
+      supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId).is("org_id", null).neq("kind", "court"),
       supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
       supabase.from("agent_identity_overrides").select("agent_id,display_name,role_label,enabled").eq("user_id", userId),
     ]);
@@ -89,8 +89,8 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     let teamWork = { agents: [] as { agent: string; name: string; tasks: number }[], checked: 0, sentBack: 0 };
     if (missionIds.length) {
       const [tasksRes, artsRes] = await Promise.all([
-        supabase.from("agent_tasks").select("agent, mission_id").eq("user_id", userId).eq("status", "completed").in("mission_id", missionIds.slice(0, 500)),
-        supabase.from("agent_artifacts").select("verdict, status").eq("user_id", userId).in("mission_id", missionIds.slice(0, 500)),
+        supabase.from("agent_tasks").select("agent, mission_id").eq("user_id", userId).is("org_id", null).eq("status", "completed").in("mission_id", missionIds.slice(0, 500)),
+        supabase.from("agent_artifacts").select("verdict, status").eq("user_id", userId).is("org_id", null).in("mission_id", missionIds.slice(0, 500)),
       ]);
       const per = new Map<string, number>();
       for (const t of tasksRes.data ?? []) per.set(t.agent, (per.get(t.agent) ?? 0) + 1);

@@ -15,7 +15,7 @@ export const listProspects = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("prospects")
       .select("*")
-      .eq("user_id", context.userId)
+      .eq("user_id", context.userId).is("org_id", null)
       .order("created_at", { ascending: false });
     if (error) throw new Error("Could not load your prospects.");
     return data ?? [];
@@ -30,7 +30,7 @@ export const getProspect = createServerFn({ method: "POST" })
       .from("prospects")
       .select("*")
       .eq("id", data.id)
-      .eq("user_id", userId)
+      .eq("user_id", userId).is("org_id", null)
       .maybeSingle();
     if (error || !prospect) throw new Error("Prospect not found.");
 
@@ -39,18 +39,18 @@ export const getProspect = createServerFn({ method: "POST" })
         .from("analyses")
         .select("*")
         .eq("prospect_id", data.id)
-        .eq("user_id", userId)
+        .eq("user_id", userId).is("org_id", null)
         .order("created_at", { ascending: false }),
       supabase
         .from("outreach_messages")
         .select("*")
         .eq("prospect_id", data.id)
-        .eq("user_id", userId),
+        .eq("user_id", userId).is("org_id", null),
       supabase
         .from("prospect_notes")
         .select("*")
         .eq("prospect_id", data.id)
-        .eq("user_id", userId)
+        .eq("user_id", userId).is("org_id", null)
         .order("created_at", { ascending: false }),
     ]);
 
@@ -143,7 +143,7 @@ export const updateProspect = createServerFn({ method: "POST" })
     if (typeof patch["outcome"] === "string" && patch["outcome"] && !["won", "lost", "no_decision"].includes(patch["outcome"])) throw new Error("Unknown outcome.");
     if (typeof patch["next_action_due"] === "string" && patch["next_action_due"] && Number.isNaN(Date.parse(patch["next_action_due"]))) throw new Error("Invalid due date.");
     const previous = typeof patch["status"] === "string"
-      ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).maybeSingle()
+      ? await context.supabase.from("prospects").select("status").eq("id", data.id).eq("user_id", context.userId).is("org_id", null).maybeSingle()
       : null;
 
     if (typeof patch["status"] === "string" && previous?.data) {
@@ -153,7 +153,7 @@ export const updateProspect = createServerFn({ method: "POST" })
       .from("prospects")
       .update(patch as never)
       .eq("id", data.id)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId).is("org_id", null);
     if (error) throw new Error("Could not update this prospect.");
     if (typeof patch["status"] === "string" && previous?.data?.status !== patch["status"]) {
       await context.supabase.from("prospect_activities").insert({ user_id: context.userId, prospect_id: data.id, kind: "stage", detail: `Moved to ${patch["status"]}` });
@@ -172,7 +172,7 @@ export const deleteProspect = createServerFn({ method: "POST" })
       .from("prospects")
       .delete()
       .eq("id", data.id)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId).is("org_id", null);
     if (error) throw new Error("Could not delete this prospect.");
     return { ok: true };
   });
@@ -211,7 +211,7 @@ export const deleteNote = createServerFn({ method: "POST" })
       .from("prospect_notes")
       .delete()
       .eq("id", data.id)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId).is("org_id", null);
     if (error) throw new Error("Could not delete this note.");
     return { ok: true };
   });
@@ -222,7 +222,7 @@ export const listOutreach = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("outreach_messages")
       .select("*, prospects(business_name, industry)")
-      .eq("user_id", context.userId)
+      .eq("user_id", context.userId).is("org_id", null)
       .order("created_at", { ascending: false });
     if (error) throw new Error("Could not load your outreach.");
     return data ?? [];

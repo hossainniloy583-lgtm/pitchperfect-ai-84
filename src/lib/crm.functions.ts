@@ -7,7 +7,7 @@ const uuid = z.string().uuid();
 const opt = (n: number) => z.string().trim().max(n).optional().nullable();
 
 async function ownProspect(ctx: { supabase: any; userId: string }, id: string) {
-  const { data } = await ctx.supabase.from("prospects").select("id,business_name").eq("id", id).eq("user_id", ctx.userId).maybeSingle();
+  const { data } = await ctx.supabase.from("prospects").select("id,business_name").eq("id", id).eq("user_id", ctx.userId).is("org_id", null).maybeSingle();
   if (!data) throw new Error("Prospect not found.");
   return data as { id: string; business_name: string };
 }
@@ -18,8 +18,8 @@ export const getProspectCrm = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await ownProspect(context, data.prospectId);
     const [contacts, deal] = await Promise.all([
-      context.supabase.from("contacts").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).order("is_primary", { ascending: false }),
-      context.supabase.from("deals").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).maybeSingle(),
+      context.supabase.from("contacts").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).order("is_primary", { ascending: false }),
+      context.supabase.from("deals").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).maybeSingle(),
     ]);
     return { contacts: contacts.data ?? [], deal: deal.data ?? null };
   });
@@ -43,9 +43,9 @@ export const saveContact = createServerFn({ method: "POST" })
       title: data.title || null, email: data.email || null, phone: data.phone || null,
       linkedin_url: data.linkedin_url || null, is_primary: data.is_primary ?? false,
     };
-    if (row.is_primary) await supabaseAdmin.from("contacts").update({ is_primary: false }).eq("prospect_id", data.prospectId).eq("user_id", context.userId);
+    if (row.is_primary) await supabaseAdmin.from("contacts").update({ is_primary: false }).eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null);
     const q = data.id
-      ? supabaseAdmin.from("contacts").update(row).eq("id", data.id).eq("user_id", context.userId)
+      ? supabaseAdmin.from("contacts").update(row).eq("id", data.id).eq("user_id", context.userId).is("org_id", null)
       : supabaseAdmin.from("contacts").insert({ ...row, source: "manual", verification: "unverified" });
     const { error } = await q;
     if (error) throw new Error("Could not save this contact.");
@@ -57,7 +57,7 @@ export const deleteContact = createServerFn({ method: "POST" })
   .inputValidator((i: { id: string }) => z.object({ id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("contacts").delete().eq("id", data.id).eq("user_id", context.userId);
+    await supabaseAdmin.from("contacts").delete().eq("id", data.id).eq("user_id", context.userId).is("org_id", null);
     return { ok: true };
   });
 
@@ -69,7 +69,7 @@ export const syncLeadContact = createServerFn({ method: "POST" })
     await ownProspect(context, data.prospectId);
     const { data: lead } = await context.supabase.from("leads")
       .select("id,first_name,last_name,title,email,phone,linkedin_url,revealed,source,candidate_status")
-      .eq("prospect_id", data.prospectId).eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      .eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!lead) return { created: false };
     const name = [lead.first_name, lead.last_name].filter(Boolean).join(" ").trim();
     if (!name) return { created: false };
@@ -102,7 +102,7 @@ export const saveDeal = createServerFn({ method: "POST" })
     }, { onConflict: "prospect_id" });
     if (error) throw new Error("Could not save the deal.");
     if (data.outcome && data.outcome !== "open") {
-      await context.supabase.from("prospects").update({ outcome: data.outcome, outcome_reason: data.outcome_reason || null }).eq("id", data.prospectId).eq("user_id", context.userId);
+      await context.supabase.from("prospects").update({ outcome: data.outcome, outcome_reason: data.outcome_reason || null }).eq("id", data.prospectId).eq("user_id", context.userId).is("org_id", null);
     }
     return { ok: true };
   });
@@ -116,9 +116,9 @@ export const exportPipelineCsv = createServerFn({ method: "GET" })
     const { requireFeature } = await import("./entitlements.server");
     await requireFeature(context.supabase, context.userId, "sheet_export");
     const [p, c, d] = await Promise.all([
-      context.supabase.from("prospects").select("*").eq("user_id", context.userId).order("created_at"),
-      context.supabase.from("contacts").select("*").eq("user_id", context.userId).order("is_primary", { ascending: false }),
-      context.supabase.from("deals").select("*").eq("user_id", context.userId),
+      context.supabase.from("prospects").select("*").eq("user_id", context.userId).is("org_id", null).order("created_at"),
+      context.supabase.from("contacts").select("*").eq("user_id", context.userId).is("org_id", null).order("is_primary", { ascending: false }),
+      context.supabase.from("deals").select("*").eq("user_id", context.userId).is("org_id", null),
     ]);
     const contact = new Map<string, any>();
     for (const x of c.data ?? []) if (!contact.has(x.prospect_id)) contact.set(x.prospect_id, x);
@@ -141,7 +141,7 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, data.dryRun ? "write" : "lead_import");
     const { rows, duplicates } = dedupeImport(data.rows as ImportRow[]);
-    const { data: existing } = await context.supabase.from("prospects").select("id,business_name,website,city").eq("user_id", context.userId);
+    const { data: existing } = await context.supabase.from("prospects").select("id,business_name,website,city").eq("user_id", context.userId).is("org_id", null);
     const byKey = new Map<string, string>();
     for (const e of existing ?? []) {
       byKey.set(importKey({ rover_id: e.id }), e.id);
@@ -160,7 +160,7 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
       let pid = id;
       if (pid) {
         if (r.status) fields["stage_changed_at"] = new Date().toISOString();
-        const { error } = await supabaseAdmin.from("prospects").update(fields as never).eq("id", pid).eq("user_id", context.userId);
+        const { error } = await supabaseAdmin.from("prospects").update(fields as never).eq("id", pid).eq("user_id", context.userId).is("org_id", null);
         if (error) { summary.errors.push({ row: r.business_name!, message: "Could not update" }); continue; }
         summary.updated++;
       } else {
@@ -172,7 +172,7 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
         await supabaseAdmin.from("prospect_activities").insert({ user_id: context.userId, prospect_id: pid, kind: "stage", detail: "Imported from CSV" });
       }
       if (r.contact_name) {
-        const { data: same } = await supabaseAdmin.from("contacts").select("id").eq("prospect_id", pid).eq("user_id", context.userId).ilike("full_name", r.contact_name).maybeSingle();
+        const { data: same } = await supabaseAdmin.from("contacts").select("id").eq("prospect_id", pid).eq("user_id", context.userId).is("org_id", null).ilike("full_name", r.contact_name).maybeSingle();
         const c = { title: r.contact_title, email: r.contact_email, phone: r.contact_phone, linkedin_url: r.contact_linkedin && /linkedin\.com\//i.test(r.contact_linkedin) ? r.contact_linkedin : undefined };
         const clean = Object.fromEntries(Object.entries(c).filter(([, v]) => v));
         if (same) await supabaseAdmin.from("contacts").update(clean as never).eq("id", same.id);

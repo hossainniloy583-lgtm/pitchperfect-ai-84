@@ -20,7 +20,7 @@ export const toggleStar = createServerFn({ method: "POST" })
       .from("prospects")
       .update({ starred: Boolean(data.starred) })
       .eq("id", data.id)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId).is("org_id", null);
     if (error) throw new Error("Could not update this prospect.");
     return { ok: true };
   });
@@ -36,7 +36,7 @@ export const getAgencyData = createServerFn({ method: "GET" })
       context.supabase
         .from("prospects")
         .select("id, business_name, workspace_id, status, opportunity_score")
-        .eq("user_id", context.userId)
+        .eq("user_id", context.userId).is("org_id", null)
         .order("business_name"),
     ]);
     return { workspaces: ws.data ?? [], tasks: tasks.data ?? [], prospects: prospects.data ?? [] };
@@ -107,7 +107,7 @@ export const assignProspectWorkspace = createServerFn({ method: "POST" })
       .from("prospects")
       .update({ workspace_id: data.workspace_id })
       .eq("id", data.prospect_id)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId).is("org_id", null);
     if (error) throw new Error("Could not move this prospect.");
     return { ok: true };
   });

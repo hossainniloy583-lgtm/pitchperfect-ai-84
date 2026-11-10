@@ -291,13 +291,13 @@ export async function buildContext(userId: string, prospectId: string | null, mi
   const db = await admin();
   if (!prospectId) return buildAccountContext(userId, missionId);
   const [p, a, leads, prof, svc, out, act, arts] = await Promise.all([
-    db.from("prospects").select("*").eq("id", prospectId).eq("user_id", userId).maybeSingle(),
-    db.from("analyses").select("executive_summary, analysis_json, created_at").eq("prospect_id", prospectId).eq("user_id", userId).order("created_at", { ascending: false }).limit(1),
-    db.from("leads").select("first_name,last_name,title,company_name,linkedin_url,email,email_status,revealed,source").eq("prospect_id", prospectId).eq("user_id", userId).limit(5),
+    db.from("prospects").select("*").eq("id", prospectId).eq("user_id", userId).is("org_id", null).maybeSingle(),
+    db.from("analyses").select("executive_summary, analysis_json, created_at").eq("prospect_id", prospectId).eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }).limit(1),
+    db.from("leads").select("first_name,last_name,title,company_name,linkedin_url,email,email_status,revealed,source").eq("prospect_id", prospectId).eq("user_id", userId).is("org_id", null).limit(5),
     db.from("profiles").select("agency_name,account_type,agency_description,target_markets,target_industries,outreach_tone,outreach_length,ai_context").eq("id", userId).maybeSingle(),
     Promise.resolve({ data: null as unknown[] | null }),
-    db.from("outreach_messages").select("channel,content,updated_at").eq("prospect_id", prospectId).eq("user_id", userId).limit(6),
-    db.from("prospect_activities").select("kind,channel,detail,created_at").eq("prospect_id", prospectId).eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
+    db.from("outreach_messages").select("channel,content,updated_at").eq("prospect_id", prospectId).eq("user_id", userId).is("org_id", null).limit(6),
+    db.from("prospect_activities").select("kind,channel,detail,created_at").eq("prospect_id", prospectId).eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }).limit(10),
     missionId
       ? db.from("agent_artifacts").select("agent,kind,title,body,data,status,verdict").eq("mission_id", missionId).neq("status", "superseded").order("created_at")
       : Promise.resolve({ data: [] as never[] }),
@@ -381,7 +381,7 @@ export async function planMission(userId: string, missionId: string, prospectId:
   const db = await admin();
   // Playbook-driven missions skip AI planning: steps come from the saved playbook,
   // re-validated at run time. Playbook text stays fenced untrusted guidance.
-  const { data: missionRow } = await db.from("agent_missions").select("playbook_id").eq("id", missionId).eq("user_id", userId).maybeSingle();
+  const { data: missionRow } = await db.from("agent_missions").select("playbook_id").eq("id", missionId).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (missionRow?.playbook_id) {
     const { loadPlaybookSteps, recordPlaybookUse } = await import("../playbooks.functions");
     const pb = await loadPlaybookSteps(userId, missionRow.playbook_id);
@@ -437,7 +437,7 @@ import { pickRunnable, checkTool, checkArtifact, decideFailure, AGENT_POLICY } f
 
 export async function runTick(userId: string, missionId: string): Promise<{ state: string }> {
   const db = await admin();
-  const { data: mission } = await db.from("agent_missions").select("*").eq("id", missionId).eq("user_id", userId).maybeSingle();
+  const { data: mission } = await db.from("agent_missions").select("*").eq("id", missionId).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (!mission) throw new AgentError("not_found", "Mission not found.");
   if (mission.status !== "running") return { state: mission.status };
   const settings=await agentSettings(userId);
@@ -574,7 +574,7 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
     if (useWeb) await usage(userId, missionId, agent, "research");
 
     if(!task.pending_output) {
-      const {error}=await db.from("agent_tasks").update({pending_output:out as never}).eq("id",task.id).eq("user_id",userId);
+      const {error}=await db.from("agent_tasks").update({pending_output:out as never}).eq("id",task.id).eq("user_id",userId).is("org_id", null);
       if(error) throw new AgentError("ai","Could not retain the step output.");
     }
     let sourceIds: string[] = [];
@@ -725,7 +725,7 @@ async function finishMission(userId: string, missionId: string, prospectId: stri
 // ---------------------------------------------------------------- user turns
 export async function handleUserMessage(userId: string, missionId: string, text: string) {
   const db = await admin();
-  const { data: mission } = await db.from("agent_missions").select("*").eq("id", missionId).eq("user_id", userId).maybeSingle();
+  const { data: mission } = await db.from("agent_missions").select("*").eq("id", missionId).eq("user_id", userId).is("org_id", null).maybeSingle();
   if (!mission) throw new AgentError("not_found", "Mission not found.");
   await say(userId, missionId, "user", text);
 
@@ -789,16 +789,16 @@ export async function handleUserMessage(userId: string, missionId: string, text:
 async function buildAccountContext(userId: string, missionId?: string) {
   const db=await admin();
   let scope:{workspace_id?:string|null;stages?:string[];min_score?:number}={workspace_id:null};
-  if(missionId){const {data:m}=await db.from("agent_missions").select("routine_id").eq("id",missionId).eq("user_id",userId).maybeSingle();if(m?.routine_id){const {data:r}=await db.from("agent_routines").select("scope").eq("id",m.routine_id).eq("user_id",userId).maybeSingle();scope=(r?.scope??{}) as typeof scope;}}
+  if(missionId){const {data:m}=await db.from("agent_missions").select("routine_id").eq("id",missionId).eq("user_id",userId).is("org_id", null).maybeSingle();if(m?.routine_id){const {data:r}=await db.from("agent_routines").select("scope").eq("id",m.routine_id).eq("user_id",userId).maybeSingle();scope=(r?.scope??{}) as typeof scope;}}
   const workspaceId=scope.workspace_id??null;
-  const prospectQuery=db.from("prospects").select("id,business_name,industry,status,opportunity_score,next_action,next_action_due,website,outcome,workspace_id,updated_at").eq("user_id",userId);
+  const prospectQuery=db.from("prospects").select("id,business_name,industry,status,opportunity_score,next_action,next_action_due,website,outcome,workspace_id,updated_at").eq("user_id",userId).is("org_id", null);
   const factsQuery=db.from("business_facts").select("section,label,value").eq("user_id",userId).eq("status","confirmed").is("forgotten_at",null);
   const [p,a,s,brain,arts]=await Promise.all([
     (workspaceId?prospectQuery.eq("workspace_id",workspaceId):prospectQuery.is("workspace_id",null)).order("updated_at",{ascending:false}).limit(100),
-    db.from("prospect_activities").select("prospect_id,kind,detail,created_at,due_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(100),
-    db.from("signals").select("id,prospect_id,kind,summary,checked_at,source_url,confidence,status").eq("user_id",userId).order("checked_at",{ascending:false}).limit(30),
+    db.from("prospect_activities").select("prospect_id,kind,detail,created_at,due_at").eq("user_id",userId).is("org_id", null).order("created_at",{ascending:false}).limit(100),
+    db.from("signals").select("id,prospect_id,kind,summary,checked_at,source_url,confidence,status").eq("user_id",userId).is("org_id", null).order("checked_at",{ascending:false}).limit(30),
     workspaceId?factsQuery.eq("workspace_id",workspaceId):factsQuery.is("workspace_id",null),
-    missionId ? db.from("agent_artifacts").select("kind,title,body,status,verdict").eq("user_id",userId).eq("mission_id",missionId).neq("status","superseded") : Promise.resolve({data:[]})
+    missionId ? db.from("agent_artifacts").select("kind,title,body,status,verdict").eq("user_id",userId).is("org_id", null).eq("mission_id",missionId).neq("status","superseded") : Promise.resolve({data:[]})
   ]);
   const { optedOut }=await import("../desk");
   const prospects=(p.data??[]).filter(x=>!optedOut(x,(brain.data??[]).filter(f=>f.section==="do_not_contact"))).filter(x=>!scope.stages?.length||scope.stages.includes(x.status)).filter(x=>scope.min_score===undefined||(x.opportunity_score??0)>=scope.min_score);
@@ -811,6 +811,6 @@ async function buildAccountContext(userId: string, missionId?: string) {
 }
 
 async function accountCitations(userId:string) {
- const db=await admin();const {data}=await db.from("prospects").select("id,business_name").eq("user_id",userId).is("workspace_id",null).limit(100);
+ const db=await admin();const {data}=await db.from("prospects").select("id,business_name").eq("user_id",userId).is("org_id", null).is("workspace_id",null).limit(100);
  return (data??[]).map(p=>({id:p.id,label:p.business_name}));
 }

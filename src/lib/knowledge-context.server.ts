@@ -58,7 +58,7 @@ export async function getKnowledgeContext(opts: {
   const [factsRes, offers, proofRes, orgFactsRes] = await Promise.all([
     orgOnly ? none : scope(db.from("business_facts").select("id,section,label,value,workspace_id").eq("user_id", userId).eq("status", "confirmed").is("forgotten_at", null).limit(300)),
     orgOnly ? Promise.resolve([]) : loadOffersForProspect(db, userId, workspaceId),
-    orgOnly ? none : scope(db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("user_id", userId).limit(100)),
+    orgOnly ? none : scope(db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("user_id", userId).is("org_id", null).limit(100)),
     org ? orgFactsQuery(db, org.orgId, org.spaceId) : none,
   ]);
   const personalFacts = ((factsRes.data ?? []) as KnowledgeContext["facts"]).filter((f) => !f.workspace_id || f.workspace_id === workspaceId);
