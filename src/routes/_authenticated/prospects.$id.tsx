@@ -43,6 +43,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CrmPanel } from "@/components/crm-panel";
+import { AccountDenied, useAccountScope } from "@/lib/account-scope";
 import { WatchProspect } from "@/components/work-desk";
 import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-shared";
 import { KnowledgeReceipt } from "@/components/knowledge-receipt";
@@ -91,9 +92,13 @@ function ProspectDetail() {
   const [note, setNote] = useState("");
   const [tab, setTab] = useState("overview");
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["prospect", id],
-    queryFn: () => getProspect({ data: { id } }),
+  const acct = useAccountScope();
+  const scope = acct.scope;
+  const { data, isLoading, error: loadError } = useQuery({
+    queryKey: ["prospect", id, acct.key],
+    queryFn: () => getProspect({ data: { id, scope } }),
+    enabled: acct.ready,
+    retry: false,
   });
   const { data: workflow } = useQuery({ queryKey: ["workflow", id], queryFn: () => listProspectWorkflow({ data: { prospectId: id } }) });
 
@@ -117,7 +122,7 @@ function ProspectDetail() {
   async function runAnalysis() {
     setAnalyzing(true);
     try {
-      await analyzeProspect({ data: { prospect_id: id } });
+      await analyzeProspect({ data: { prospect_id: id, scope } });
       await refresh();
       toast.success("Analysis ready");
     } catch (err) {
@@ -129,11 +134,15 @@ function ProspectDetail() {
   }
 
   const statusMutation = useMutation({
-    mutationFn: (status: string) => updateProspect({ data: { id, patch: { status } } }),
+    mutationFn: (status: string) => updateProspect({ data: { id, patch: { status }, scope } }),
     onSuccess: refresh,
     onError: () => toast.error("We couldn't update the status"),
   });
+  // Agency A1a: these actions are still personal-only; client accounts get them in a later step.
+  const clientMode = Boolean(acct.scope);
+  const notYet = () => void toast("Not available for client accounts yet", { description: "Switch to Personal to use this, or wait for the next agency update." });
   async function logActivity(kind: "sent" | "reply" | "meeting" | "follow_up", channel?: string, dueAt?: string) {
+    if (clientMode) { notYet(); return; }
     try {
        await recordProspectActivity({ data: { prospectId: id, kind, ...(channel ? { channel } : {}), dueAt: dueAt ? new Date(dueAt).toISOString() : null } });
       await refresh();
@@ -144,6 +153,13 @@ function ProspectDetail() {
     }
   }
 
+  if (acct.denied || loadError) {
+    return (
+      <AppShell title="Prospect">
+        {acct.denied ? <AccountDenied /> : <p role="alert" className="text-sm text-muted-foreground">This prospect isn't in the current account. Switch accounts from the account menu.</p>}
+      </AppShell>
+    );
+  }
   if (isLoading || !prospect) {
     return (
       <AppShell title="Prospect">
@@ -173,6 +189,7 @@ function ProspectDetail() {
                 });
                 return;
               }
+              if (clientMode) { notYet(); return; }
               await toggleStar({ data: { id, starred: !prospect.starred } });
               await refresh();
             }}
@@ -234,7 +251,7 @@ function ProspectDetail() {
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={async () => {
-                    await deleteProspect({ data: { id } });
+                    await deleteProspect({ data: { id, scope } });
                     await queryClient.invalidateQueries({ queryKey: ["prospects"] });
                     toast.success("Prospect deleted");
                     navigate({ to: "/prospects" });
@@ -345,7 +362,7 @@ function ProspectDetail() {
            </section>}
            {!report && <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
              {report && <section className="mt-5"><h2 className="mb-3 font-semibold">Key opportunities</h2><div className="grid gap-3 md:grid-cols-3">{report.top_opportunities.slice(0, 3).map((o, i) => <div key={i} className="border border-border p-4"><EvidenceBadge type={o.evidence && analysis?.website_fetched ? "inferred" : "unknown"} /><h3 className="mt-2 font-semibold">{o.title}</h3><p className="mt-1 text-sm text-muted-foreground">{o.description}</p>{o.evidence && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence}</details>}</div>)}</div></section>}
-           <div className="flex justify-end"><WatchProspect prospectId={prospect.id} /></div>
+           {!clientMode && <div className="flex justify-end"><WatchProspect prospectId={prospect.id} /></div>}
            <CrmPanel prospect={prospect} onChanged={refresh} />
            {report && <div className="mt-5 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("outreach")}><Mail className="size-4" /> Review outreach</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div>}
          </TabsContent>
@@ -412,7 +429,7 @@ function ProspectDetail() {
             className="h-11 shrink-0"
             disabled={!note.trim()}
             onClick={async () => {
-              await addNote({ data: { prospect_id: id, content: note } });
+              await addNote({ data: { prospect_id: id, content: note, scope } });
               setNote("");
               await queryClient.invalidateQueries({ queryKey: ["prospect", id] });
             }}
@@ -431,7 +448,7 @@ function ProspectDetail() {
                  <Button variant="ghost" size="sm"
                    className="text-xs text-muted-foreground hover:text-destructive"
                   onClick={async () => {
-                    await deleteNote({ data: { id: n.id } });
+                    await deleteNote({ data: { id: n.id, scope } });
                     await queryClient.invalidateQueries({ queryKey: ["prospect", id] });
                   }}
                 >
@@ -447,7 +464,7 @@ function ProspectDetail() {
       </section>
          </TabsContent>
          <TabsContent value="team" className="mt-0">
-           <RoverTeamTab prospectId={id} businessName={prospect.business_name} />
+           {clientMode ? <p className="mt-5 text-sm text-muted-foreground">Rover Team missions run in Personal for now. Client-account missions arrive in a later agency update.</p> : <RoverTeamTab prospectId={id} businessName={prospect.business_name} />}
          </TabsContent>
        </Tabs>
 
@@ -699,6 +716,7 @@ function OutreachPanel({
   contactEmail: string | null;
 }) {
   const outreachLimit = OUTREACH_LIMITS[plan];
+  const { scope } = useAccountScope();
   const [busy, setBusy] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [followDate, setFollowDate] = useState("");
@@ -708,8 +726,8 @@ function OutreachPanel({
     try {
       await regenerateOutreach({
         data: adjustment
-          ? { prospect_id: prospectId, channel, adjustment }
-          : { prospect_id: prospectId, channel },
+          ? { prospect_id: prospectId, channel, adjustment, scope }
+          : { prospect_id: prospectId, channel, scope },
       });
       await onChanged();
        setDrafts((old) => { const next = { ...old }; delete next[channel]; return next; });
@@ -778,7 +796,7 @@ function OutreachPanel({
                {message && <div className="mt-2"><KnowledgeReceipt ids={message.used_knowledge} /></div>}
                {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the prospect report available when this draft was generated. Review observed and inferred findings in the Research tab before sending.</details>}
               <div className="mt-4 flex flex-wrap gap-2 print:hidden">
-                 <Button size="sm" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] ?? message?.content ?? "" } }); await onChanged(); toast.success("Draft saved"); } catch { toast.error("Could not save draft"); } }}>Save draft</Button>
+                 <Button size="sm" disabled={!((drafts[c.key] ?? message?.content ?? "").trim())} onClick={async () => { try { await saveOutreach({ data: { prospect_id: prospectId, channel: c.key, content: drafts[c.key] ?? message?.content ?? "", scope } }); await onChanged(); toast.success("Draft saved"); } catch { toast.error("Could not save draft"); } }}>Save draft</Button>
                 <DraftActions prospectId={prospectId} channel={c.key} body={drafts[c.key] ?? message?.content ?? ""} beforeCheck={async()=>{const body=drafts[c.key] ?? message?.content ?? "";if(body!==message?.content){await saveOutreach({data:{prospect_id:prospectId,channel:c.key,content:body}});await onChanged();}}} onSent={()=>onSent(c.key)}/>
                 <Button size="sm" variant="outline" disabled={busy === c.key} onClick={() => regen(c.key)}>
                   <RefreshCw className="size-3.5" /> {busy === c.key ? "Writing…" : "Regenerate"}

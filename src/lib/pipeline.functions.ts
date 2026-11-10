@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { completeNextStepRules, nurtureNext, phaseForStatus } from "./pipeline";
+import { scopeInput, type Scope } from "./rover-scope";
+
+// Agency A1: optional `scope` on every function; rows are reached only through rover-scope.server.
 
 const uuid = z.string().uuid();
 
@@ -12,18 +15,22 @@ const uuid = z.string().uuid();
  */
 export const listPipeline = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ workspace: uuid.optional() }).parse(i ?? {}))
+  .inputValidator((i: unknown) => z.object({ workspace: uuid.optional(), scope: scopeInput }).parse(i ?? {}))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    let pq = supabase.from("prospects").select("*").eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false });
-    if (data.workspace) pq = pq.eq("workspace_id", data.workspace);
-    const [p, d, c, a, o] = await Promise.all([
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "read");
+    const { userId } = context;
+    const db = r.read;
+    type T = import("@/integrations/supabase/types").Database["public"]["Tables"];
+    let pq = applyScope(db.from("prospects").select("*"), r.scope, userId).order("created_at", { ascending: false });
+    if (data.workspace && r.scope.kind === "personal") pq = pq.eq("workspace_id", data.workspace);
+    const [p, d, c, a, o] = (await Promise.all([
       pq,
-      supabase.from("deals").select("*").eq("user_id", userId).is("org_id", null),
-      supabase.from("contacts").select("*").eq("user_id", userId).is("org_id", null).order("is_primary", { ascending: false }),
-      supabase.from("prospect_activities").select("*").eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }),
-      supabase.from("outreach_messages").select("prospect_id").eq("user_id", userId).is("org_id", null),
-    ]);
+      applyScope(db.from("deals").select("*"), r.scope, userId),
+      applyScope(db.from("contacts").select("*"), r.scope, userId).order("is_primary", { ascending: false }),
+      applyScope(db.from("prospect_activities").select("*"), r.scope, userId).order("created_at", { ascending: false }),
+      applyScope(db.from("outreach_messages").select("prospect_id"), r.scope, userId),
+    ])) as unknown as [{ data: T["prospects"]["Row"][] | null; error: unknown }, { data: T["deals"]["Row"][] | null }, { data: T["contacts"]["Row"][] | null }, { data: T["prospect_activities"]["Row"][] | null }, { data: { prospect_id: string }[] | null }];
     if (p.error) throw new Error("Could not load your pipeline.");
 
     const ids = new Set((p.data ?? []).map((r) => r.id));
@@ -67,42 +74,46 @@ export const listPipeline = createServerFn({ method: "GET" })
  */
 export const completeNextStep = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { prospectId: string }) => z.object({ prospectId: uuid }).parse(i))
+  .inputValidator((i: { prospectId: string; scope?: { orgId: string; spaceId: string } | null }) => z.object({ prospectId: uuid, scope: scopeInput }).parse(i))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    const { supabase, userId } = context;
-    const { data: prospect, error } = await supabase
-      .from("prospects")
-      .select("id,status,next_action,follow_up_step")
-      .eq("id", data.prospectId)
-      .eq("user_id", userId).is("org_id", null)
-      .maybeSingle();
-    if (error || !prospect) throw new Error("Prospect not found.");
+    const { resolveScope, prospectInScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "edit");
+    const { userId } = context;
+    const supabase = r.write;
+    const prospect = (await prospectInScope(r, data.prospectId, "id,status,next_action,follow_up_step")) as { id: string; status: string; next_action: string | null; follow_up_step: number };
 
     const result = completeNextStepRules(prospect);
     if (result.kind === "prompt_lost") return { kind: "prompt_lost" as const };
     if (!result.patch || !result.activity) throw new Error('Next step unavailable.');
+    if ((result.activity.kind === 'sent' || ['Contacted','Qualified'].includes(prospect.status)) && r.scope.kind === "client") {
+      // The Verifier send gate is personal-only until A1b; never skip it, so client accounts can't tick sends yet.
+      throw new Error("Marking sends on a client account arrives with the client Verifier. Update the stage instead.");
+    }
     if (result.activity.kind === 'sent' || ['Contacted','Qualified'].includes(prospect.status)) {
       const {data:draft}=await supabase.from('outreach_messages').select('id,content,channel').eq('user_id',userId).is("org_id", null).eq('prospect_id',data.prospectId).order('created_at',{ascending:false}).limit(1).maybeSingle();
       if(!draft)throw new Error('No draft to review. Open Outreach drafts first.');
       const c=await import('./verify/verify.server');
       await c.assertSendable(userId,'outreach_message',draft.id,draft.content,()=>c.verifyOutreach(userId,data.prospectId,draft.channel,true));
     }
-    await applyStep(supabase, userId, data.prospectId, prospect.status, result.patch, result.activity);
+    await applyStep(supabase, userId, data.prospectId, prospect.status, result.patch, result.activity, r.scope);
     return { kind: "update" as const, toast: result.toast ?? "Done", patch: result.patch };
   });
 
 /** Nurture choice from the mark-lost prompt: schedules a check-in in 30 days. */
 export const nurtureProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { prospectId: string }) => z.object({ prospectId: uuid }).parse(i))
+  .inputValidator((i: { prospectId: string; scope?: { orgId: string; spaceId: string } | null }) => z.object({ prospectId: uuid, scope: scopeInput }).parse(i))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    const { supabase, userId } = context;
+    const { resolveScope, prospectInScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "edit");
+    await prospectInScope(r, data.prospectId, "id");
+    const { userId } = context;
     const result = nurtureNext();
-    await applyStep(supabase, userId, data.prospectId, null, result.patch!, result.activity!);
+    await applyStep(r.write, userId, data.prospectId, null, result.patch!, result.activity!, r.scope);
     return { kind: "update" as const, toast: result.toast ?? "Check-in scheduled", patch: result.patch };
   });
 
@@ -115,17 +126,20 @@ async function applyStep(
   previousStatus: string | null,
   patch: { status?: string; next_action: string; next_action_due: string | null; follow_up_step: number },
   activity: { kind: string; detail: string },
+  scope: Scope,
 ) {
+  const { applyScope, scopedInsertValues } = await import("./rover-scope.server");
+  const owner = scopedInsertValues(scope, userId);
   const update: Record<string, unknown> = { ...patch };
   const stageChanged = patch.status != null && patch.status !== previousStatus;
   if (stageChanged) update["stage_changed_at"] = new Date().toISOString();
-  const { error } = await supabase.from("prospects").update(update as never).eq("id", prospectId).eq("user_id", userId).is("org_id", null);
+  const { error } = await applyScope(supabase.from("prospects").update(update as never).eq("id", prospectId), scope, userId);
   if (error) throw new Error("Could not update this prospect.");
-  await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: prospectId, kind: activity.kind, detail: activity.detail });
+  await supabase.from("prospect_activities").insert({ ...owner, prospect_id: prospectId, kind: activity.kind, detail: activity.detail });
   if (stageChanged) {
     await supabase
       .from("prospect_activities")
-      .insert({ user_id: userId, prospect_id: prospectId, kind: "stage", detail: `Moved to ${patch.status}` });
+      .insert({ ...owner, prospect_id: prospectId, kind: "stage", detail: `Moved to ${patch.status}` });
   }
 }
 
@@ -136,29 +150,27 @@ async function applyStep(
 export const closeProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
-    z.object({ prospectId: uuid, outcome: z.enum(["won", "lost"]), reason: z.string().trim().max(500).optional() }).parse(i),
+    z.object({ prospectId: uuid, outcome: z.enum(["won", "lost"]), reason: z.string().trim().max(500).optional(), scope: scopeInput }).parse(i),
   )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    const { supabase, userId } = context;
-    const { data: prospect } = await supabase
-      .from("prospects")
-      .select("id,status,recommended_service")
-      .eq("id", data.prospectId)
-      .eq("user_id", userId).is("org_id", null)
-      .maybeSingle();
-    if (!prospect) throw new Error("Prospect not found.");
+    const { resolveScope, prospectInScope, applyScope, scopedInsertValues } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "edit");
+    const { userId } = context;
+    const supabase = r.write;
+    const owner = scopedInsertValues(r.scope, userId);
+    const prospect = (await prospectInScope(r, data.prospectId, "id,status,recommended_service")) as { id: string; status: string };
     if (phaseForStatus(prospect.status)) {
       await supabase.from("prospect_activities").insert({
-        user_id: userId,
+        ...owner,
         prospect_id: data.prospectId,
         kind: "note",
         detail: `Last open stage: ${prospect.status}`,
       });
     }
     const status = data.outcome === "won" ? "Won" : "Lost";
-    const { error } = await supabase
+    const { error } = await applyScope(supabase
       .from("prospects")
       .update({
         status,
@@ -167,28 +179,18 @@ export const closeProspect = createServerFn({ method: "POST" })
         stage_changed_at: new Date().toISOString(),
         follow_up_step: 0,
       } as never)
-      .eq("id", data.prospectId)
-      .eq("user_id", userId).is("org_id", null);
+      .eq("id", data.prospectId), r.scope, userId);
     if (error) throw new Error("Could not update this prospect.");
     await supabase.from("prospect_activities").insert({
-      user_id: userId,
+      ...owner,
       prospect_id: data.prospectId,
       kind: "stage",
       detail: `Moved to ${status}`,
     });
-    const { data: deal } = await supabase
-      .from("deals")
-      .select("prospect_id")
-      .eq("prospect_id", data.prospectId)
-      .eq("user_id", userId).is("org_id", null)
-      .maybeSingle();
+    const { data: deal } = await applyScope(r.read.from("deals").select("prospect_id").eq("prospect_id", data.prospectId), r.scope, userId).maybeSingle();
     if (deal) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin
-        .from("deals")
-        .update({ outcome: data.outcome, outcome_reason: data.reason || null })
-        .eq("prospect_id", data.prospectId)
-        .eq("user_id", userId).is("org_id", null);
+      await applyScope(supabaseAdmin.from("deals").update({ outcome: data.outcome, outcome_reason: data.reason || null }).eq("prospect_id", data.prospectId), r.scope, userId);
     }
     return { ok: true };
   });
@@ -196,23 +198,19 @@ export const closeProspect = createServerFn({ method: "POST" })
 /** Reopens a closed prospect back into its last open stage (from the log). */
 export const reopenProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { prospectId: string }) => z.object({ prospectId: uuid }).parse(i))
+  .inputValidator((i: { prospectId: string; scope?: { orgId: string; spaceId: string } | null }) => z.object({ prospectId: uuid, scope: scopeInput }).parse(i))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    const { supabase, userId } = context;
-    const { data: prospect } = await supabase
-      .from("prospects")
-      .select("id,status")
-      .eq("id", data.prospectId)
-      .eq("user_id", userId).is("org_id", null)
-      .maybeSingle();
-    if (!prospect) throw new Error("Prospect not found.");
-    const { data: marker } = await supabase
+    const { resolveScope, prospectInScope, applyScope, scopedInsertValues } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "edit");
+    const { userId } = context;
+    const supabase = r.write;
+    await prospectInScope(r, data.prospectId, "id,status");
+    const { data: marker } = await applyScope(r.read
       .from("prospect_activities")
       .select("detail")
-      .eq("prospect_id", data.prospectId)
-      .eq("user_id", userId).is("org_id", null)
+      .eq("prospect_id", data.prospectId), r.scope, userId)
       .eq("kind", "note")
       .like("detail", "Last open stage:%")
       .order("created_at", { ascending: false })
@@ -221,7 +219,7 @@ export const reopenProspect = createServerFn({ method: "POST" })
     const last = marker?.detail?.replace("Last open stage: ", "").trim();
     const status = last && phaseForStatus(last) ? last : "New";
     const phase = phaseForStatus(status)!;
-    const { error } = await supabase
+    const { error } = await applyScope(supabase
       .from("prospects")
       .update({
         status,
@@ -232,11 +230,10 @@ export const reopenProspect = createServerFn({ method: "POST" })
         next_action: phase.defaultNext,
         next_action_due: new Date(Date.now() + phase.defaultDueDays * 86_400_000).toISOString(),
       } as never)
-      .eq("id", data.prospectId)
-      .eq("user_id", userId).is("org_id", null);
+      .eq("id", data.prospectId), r.scope, userId);
     if (error) throw new Error("Could not reopen this prospect.");
     await supabase.from("prospect_activities").insert({
-      user_id: userId,
+      ...scopedInsertValues(r.scope, userId),
       prospect_id: data.prospectId,
       kind: "stage",
       detail: `Reopened to ${status}`,

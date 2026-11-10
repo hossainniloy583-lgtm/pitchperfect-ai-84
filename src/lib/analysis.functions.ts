@@ -1,18 +1,26 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { scopeInput } from "./rover-scope";
 
 const uuid = z.string().uuid();
 const channel = z.string().trim().min(1).max(40);
 const requestId = z.string().max(1000).optional();
 
+// Agency A1: optional `scope`. Client scope = that client's prospect, offers, proof and org knowledge only;
+// never the acting user's personal AI context. Credits: the acting user's own plan (chargeUsage seam).
+
 export const analyzeProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; request_id?: string }) =>
-    z.object({ prospect_id: uuid, request_id: requestId }).parse(input),
+  .inputValidator((input: { prospect_id: string; request_id?: string; scope?: { orgId: string; spaceId: string } | null }) =>
+    z.object({ prospect_id: uuid, request_id: requestId, scope: scopeInput }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    const { userId } = context;
+    const { resolveScope, applyScope, scopedInsertValues, chargeUsage } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "edit");
+    const supabase = r.write;
+    const client = r.scope.kind === "client";
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "analyze", "You're running analyses very quickly. Please wait a moment and try again.");
 
@@ -20,27 +28,22 @@ export const analyzeProspect = createServerFn({ method: "POST" })
       await import("./ai.server");
     const { fetchSiteSnapshot } = await import("./scrape.server");
     const { buildAnalysisPrompt } = await import("./analysis.server");
-    const { chargeOnce, UsageError } = await import("./usage.server");
+    const { UsageError } = await import("./usage.server");
 
-    const { data: prospect } = await supabase
-      .from("prospects")
-      .select("*")
-      .eq("id", data.prospect_id)
-      .eq("user_id", userId).is("org_id", null)
-      .maybeSingle();
+    const { data: prospect } = await applyScope(r.read.from("prospects").select("*").eq("id", data.prospect_id), r.scope, userId).maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
 
     const requestId = typeof data.request_id === "string" && data.request_id.length <= 100 ? data.request_id : crypto.randomUUID();
     try {
-      return await chargeOnce(userId, "analysis", `analysis:${requestId}`, prospect.id, async () => {
+      return await chargeUsage(r.scope, userId, "analysis", `analysis:${requestId}`, prospect.id, async () => {
 
     const [profileRes, servicesRes] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-       import("./offers.server").then((m) => m.loadOffersForProspect(supabase, userId, prospect.workspace_id ?? null)).then((data) => ({ data })),
+      context.supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+       import("./offers.server").then((m) => m.loadOffersForProspect(r.read, userId, prospect.workspace_id ?? null, r.scope)).then((data) => ({ data })),
     ]);
-    const profile = profileRes.data;
+    const profile = client && profileRes.data ? { ...profileRes.data, ai_context: {}, scoring_weights: null } : profileRes.data;
     const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
-    const knowledge = await getKnowledgeContext({ db: supabase, userId, workspaceId: prospect.workspace_id ?? null, task: "analysis", query: [prospect.business_name, prospect.industry, prospect.city, prospect.country, prospect.notes].filter(Boolean).join(" ") });
+    const knowledge = await getKnowledgeContext({ db: r.read as never, scope: r.scope, userId, workspaceId: prospect.workspace_id ?? null, task: "analysis", query: [prospect.business_name, prospect.industry, prospect.city, prospect.country, prospect.notes].filter(Boolean).join(" ") });
 
     const snapshot = prospect.website ? await fetchSiteSnapshot(prospect.website) : null;
 
@@ -91,7 +94,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
     const sourceText = snapshot?.ok ? [snapshot.title, snapshot.description, ...(snapshot.headings ?? []), ...(snapshot.navigation ?? []), ...(snapshot.ctas ?? []), ...(snapshot.contact ?? []), snapshot.textSample].join(" \n ") : "";
     const evidenceItems = normalizeEvidence(report.observations, { fetchedUrls: snapshot?.ok ? snapshot.fetchedUrls ?? [] : [], sourceText, fetchedAt: snapshot?.ok ? snapshot.fetchedAt ?? null : null });
     let weightsRaw: unknown = (profile as any)?.scoring_weights ?? null;
-    if (prospect.workspace_id) {
+    if (prospect.workspace_id && !client) {
       const { data: ws } = await supabase.from("client_workspaces").select("score_weights").eq("id", prospect.workspace_id).eq("user_id", userId).maybeSingle();
       if (ws?.score_weights) weightsRaw = ws.score_weights;
     }
@@ -102,8 +105,8 @@ export const analyzeProspect = createServerFn({ method: "POST" })
     const { data: analysis, error: insertErr } = await supabase
       .from("analyses")
       .insert({
+        ...scopedInsertValues(r.scope, userId),
         prospect_id: prospect.id,
-        user_id: userId,
         business_summary: report.business_summary,
         executive_summary: report.executive_summary,
         analysis_json: report as unknown as never,
@@ -116,7 +119,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
     if (insertErr) throw new Error("ANALYSIS_FAILED");
     await recordKnowledgeUse(userId, "analysis", analysis.id, knowledge.ids);
 
-    await supabase
+    await applyScope(supabase
       .from("prospects")
       .update({
         opportunity_score: report.opportunity_score,
@@ -126,21 +129,20 @@ export const analyzeProspect = createServerFn({ method: "POST" })
         recommended_service: report.recommended_services[0]?.service ?? null,
         status: prospect.status === "New" ? "Reviewed" : prospect.status,
       })
-      .eq("id", prospect.id)
-      .eq("user_id", userId).is("org_id", null);
+      .eq("id", prospect.id), r.scope, userId);
 
     const { getEntitlement } = await import("./entitlements.server");
     const { channelAllowed } = await import("./plans");
-    const ent = await getEntitlement(supabase, userId);
+    const ent = await getEntitlement(context.supabase, userId);
     const { checkClaims } = await import("./claim-check");
     const { loadClaimContext } = await import("./claim-check.server");
-    const claimCtx = await loadClaimContext(supabase, userId, prospect.id, report as never);
+    const claimCtx = await loadClaimContext(r.read as never, userId, prospect.id, report as never, r.scope);
     for (const [channel, content] of Object.entries(report.outreach)) {
       if (!content || !channelAllowed(ent.plan, channel)) continue;
       const verification = checkClaims(content, claimCtx);
       const { data: saved } = await supabase.from("outreach_messages").upsert(
         {
-          user_id: userId,
+          ...scopedInsertValues(r.scope, userId),
           prospect_id: prospect.id,
           channel,
           content,
@@ -151,6 +153,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
         { onConflict: "prospect_id,channel" },
       ).select("id").maybeSingle();
       if (saved) await recordKnowledgeUse(userId, "outreach", saved.id, knowledge.ids);
+      if (client) continue; // the Court docket is personal until A1b; client drafts keep their claim check
       const { verifyOutreach } = await import("./verify/verify.server");
       await verifyOutreach(userId, prospect.id, channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown"));
     }
@@ -165,11 +168,15 @@ export const analyzeProspect = createServerFn({ method: "POST" })
 
 export const regenerateOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string; request_id?: string }) =>
-    z.object({ prospect_id: uuid, channel, adjustment: z.string().max(2000).optional(), request_id: requestId }).parse(input),
+  .inputValidator((input: { prospect_id: string; channel: string; adjustment?: string; request_id?: string; scope?: { orgId: string; spaceId: string } | null }) =>
+    z.object({ prospect_id: uuid, channel, adjustment: z.string().max(2000).optional(), request_id: requestId, scope: scopeInput }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    const { userId } = context;
+    const { resolveScope, applyScope, scopedInsertValues, chargeUsage } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "edit");
+    const supabase = r.write;
+    const client = r.scope.kind === "client";
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "outreach", "You're generating messages very quickly. Please wait a moment and try again.");
 
@@ -178,47 +185,34 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       "./analysis.server"
     );
 
-    const { data: prospect } = await supabase
-      .from("prospects")
-      .select("*")
-      .eq("id", data.prospect_id)
-      .eq("user_id", userId).is("org_id", null)
-      .maybeSingle();
+    const { data: prospect } = await applyScope(r.read.from("prospects").select("*").eq("id", data.prospect_id), r.scope, userId).maybeSingle();
     if (!prospect) throw new Error("Prospect not found.");
 
     const { getEntitlement } = await import("./entitlements.server");
     const { channelAllowed } = await import("./plans");
-    const { chargeOnce, UsageError } = await import("./usage.server");
-    const ent = await getEntitlement(supabase, userId);
+    const { UsageError } = await import("./usage.server");
+    const ent = await getEntitlement(context.supabase, userId);
     if (!channelAllowed(ent.plan, data.channel)) throw new Error("UPGRADE_REQUIRED:all_channels");
     const requestId = typeof data.request_id === "string" && data.request_id.length <= 100 ? data.request_id : crypto.randomUUID();
     try {
-      return await chargeOnce(userId, "outreach", `outreach:${requestId}`, prospect.id, async () => {
+      return await chargeUsage(r.scope, userId, "outreach", `outreach:${requestId}`, prospect.id, async () => {
 
     const [analysisRes, profileRes, servicesRes, currentRes] = await Promise.all([
-      supabase
-        .from("analyses")
-        .select("analysis_json")
-        .eq("prospect_id", prospect.id)
-        .eq("user_id", userId).is("org_id", null)
+      applyScope(r.read.from("analyses").select("analysis_json").eq("prospect_id", prospect.id), r.scope, userId)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-       import("./offers.server").then((m) => m.loadOffersForProspect(supabase, userId, prospect.workspace_id ?? null)).then((data) => ({ data })),
-      supabase
-        .from("outreach_messages")
-        .select("content")
-        .eq("prospect_id", prospect.id)
-        .eq("user_id", userId).is("org_id", null)
+      context.supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+       import("./offers.server").then((m) => m.loadOffersForProspect(r.read, userId, prospect.workspace_id ?? null, r.scope)).then((data) => ({ data })),
+      applyScope(r.read.from("outreach_messages").select("content").eq("prospect_id", prospect.id), r.scope, userId)
         .eq("channel", data.channel)
         .maybeSingle(),
     ]);
 
     if (!analysisRes.data) throw new Error("Run an analysis for this prospect first.");
-    const profile = profileRes.data;
+    const profile = client && profileRes.data ? { ...profileRes.data, ai_context: {} } : profileRes.data;
     const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
-    const knowledge = await getKnowledgeContext({ db: supabase, userId, workspaceId: prospect.workspace_id ?? null, task: "outreach", query: [prospect.business_name, prospect.industry, data.channel, data.adjustment, prospect.recommended_service].filter(Boolean).join(" ") });
+    const knowledge = await getKnowledgeContext({ db: r.read as never, scope: r.scope, userId, workspaceId: prospect.workspace_id ?? null, task: "outreach", query: [prospect.business_name, prospect.industry, data.channel, data.adjustment, prospect.recommended_service].filter(Boolean).join(" ") });
     const { outreachKnowledgeNote } = await import("./knowledge-context");
 
     const prompt = buildOutreachPrompt({
@@ -226,7 +220,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       businessName: prospect.business_name,
       industry: prospect.industry,
       location: [prospect.city, prospect.country].filter(Boolean).join(", "),
-      reportSummary: summarizeReport(analysisRes.data.analysis_json as Record<string, unknown>),
+      reportSummary: summarizeReport((analysisRes.data as { analysis_json: unknown }).analysis_json as Record<string, unknown>),
       services: (servicesRes.data ?? []).map((s) => s.service_name),
       agencyName: profile?.agency_name ?? null,
       tone: profile?.outreach_tone ?? "Professional",
@@ -242,7 +236,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
     try {
       const { checkClaims, revisionNote } = await import("./claim-check");
       const { loadClaimContext } = await import("./claim-check.server");
-      const claimCtx = await loadClaimContext(supabase, userId, prospect.id, analysisRes.data?.analysis_json as never);
+      const claimCtx = await loadClaimContext(r.read as never, userId, prospect.id, (analysisRes.data as { analysis_json: unknown } | null)?.analysis_json as never, r.scope);
       const clean = (raw: string) => raw.trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/, "").trim();
       content = clean(await callAi({ system: OUTREACH_SYSTEM, user: prompt }));
       verification = { ...checkClaims(content, claimCtx), rounds: 1 };
@@ -258,7 +252,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
 
     const { error } = await supabase.from("outreach_messages").upsert(
       {
-        user_id: userId,
+        ...scopedInsertValues(r.scope, userId),
         prospect_id: prospect.id,
         channel: data.channel,
         content,
@@ -269,8 +263,8 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    { const { data: row } = await supabase.from("outreach_messages").select("id").eq("prospect_id", prospect.id).eq("user_id", userId).is("org_id", null).eq("channel", data.channel).maybeSingle(); await recordKnowledgeUse(userId, "outreach", row?.id ?? null, knowledge.ids); }
-    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
+    { const { data: row } = await applyScope(r.read.from("outreach_messages").select("id").eq("prospect_id", prospect.id), r.scope, userId).eq("channel", data.channel).maybeSingle(); await recordKnowledgeUse(userId, "outreach", (row as { id: string } | null)?.id ?? null, knowledge.ids); }
+    if (!client) { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { charge: true, value: { content, verification, used_knowledge: knowledge.ids } };
       });
     } catch (e) {
@@ -281,12 +275,16 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
 
 export const saveOutreach = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { prospect_id: string; channel: string; content: string }) =>
-    z.object({ prospect_id: uuid, channel, content: z.string().max(50000) }).parse(input),
+  .inputValidator((input: { prospect_id: string; channel: string; content: string; scope?: { orgId: string; spaceId: string } | null }) =>
+    z.object({ prospect_id: uuid, channel, content: z.string().max(50000), scope: scopeInput }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
+    const { resolveScope, applyScope, scopedInsertValues, prospectInScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "edit");
+    await prospectInScope(r, data.prospect_id, "id");
+    const client = r.scope.kind === "client";
     const { getEntitlement } = await import("./entitlements.server");
 
     const { channelAllowed } = await import("./plans");
@@ -294,11 +292,12 @@ export const saveOutreach = createServerFn({ method: "POST" })
     if (!channelAllowed(ent.plan, data.channel)) throw new Error("UPGRADE_REQUIRED:all_channels");
     const { checkClaims } = await import("./claim-check");
     const { loadClaimContext } = await import("./claim-check.server");
-    const verification = checkClaims(data.content.slice(0, 8000), await loadClaimContext(context.supabase, context.userId, data.prospect_id));
-    const { data: before } = await context.supabase.from("outreach_messages").select("content").eq("prospect_id", data.prospect_id).eq("user_id", context.userId).is("org_id", null).eq("channel", data.channel).maybeSingle();
-    const { error } = await context.supabase.from("outreach_messages").upsert(
+    const verification = checkClaims(data.content.slice(0, 8000), await loadClaimContext(r.read as never, context.userId, data.prospect_id, null, r.scope));
+    const { data: beforeRow } = await applyScope(r.read.from("outreach_messages").select("content,user_id").eq("prospect_id", data.prospect_id), r.scope, context.userId).eq("channel", data.channel).maybeSingle();
+    const before = beforeRow as { content: string; user_id: string } | null;
+    const { error } = await r.write.from("outreach_messages").upsert(
       {
-        user_id: context.userId,
+        ...scopedInsertValues(r.scope, before?.user_id ?? context.userId),
         prospect_id: data.prospect_id,
         channel: data.channel,
         content: data.content.slice(0, 8000),
@@ -307,10 +306,10 @@ export const saveOutreach = createServerFn({ method: "POST" })
       { onConflict: "prospect_id,channel" },
     );
     if (error) throw new Error("Could not save the message.");
-    if (before?.content && before.content !== data.content) {
+    if (!client && before?.content && before.content !== data.content) {
       const { learnFromDraftEdit } = await import("./knowledge-learning.server");
       await learnFromDraftEdit(context.userId, "writer", null, before.content, data.content.slice(0, 8000), { prospectId: data.prospect_id }).catch(() => {});
     }
-    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(context.userId, data.prospect_id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
+    if (!client) { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(context.userId, data.prospect_id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { ok: true, verification };
   });

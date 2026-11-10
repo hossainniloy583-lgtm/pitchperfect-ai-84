@@ -19,9 +19,9 @@ export const getLeadChat = createServerFn({ method: "GET" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [chat, msgs, leads] = await Promise.all([
-      context.supabase.from("lead_chats").select("*").eq("id", data.id).maybeSingle(),
+      context.supabase.from("lead_chats").select("*").eq("id", data.id).is("org_id", null).maybeSingle(),
       context.supabase.from("lead_chat_messages").select("*").eq("chat_id", data.id).order("created_at"),
-      context.supabase.from("leads").select("*").eq("chat_id", data.id).order("created_at"),
+      context.supabase.from("leads").select("*").eq("chat_id", data.id).is("org_id", null).order("created_at"),
     ]);
     if (!chat.data) throw new Error("Chat not found");
     // Never send contact details for leads that have not been revealed.
@@ -77,7 +77,7 @@ export const startLeadSearch = createServerFn({ method: "POST" })
     }
     let chatId = data.chatId ?? null;
     if (chatId) {
-      const { data: c } = await supabase.from("lead_chats").select("id").eq("id", chatId).maybeSingle();
+      const { data: c } = await supabase.from("lead_chats").select("id").eq("id", chatId).is("org_id", null).maybeSingle();
       if (!c) throw new Error("Chat not found");
       // One active search per chat: return it instead of starting a parallel duplicate.
       const { data: active } = await supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("chat_id", chatId).in("status", ["queued", "running"]).limit(1).maybeSingle();
@@ -117,7 +117,7 @@ export const getLeadSearchJob = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { jobId: string }) => z.object({ jobId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: job } = await context.supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("id", data.jobId).maybeSingle();
+    const { data: job } = await context.supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("id", data.jobId).is("org_id", null).maybeSingle();
     return job ?? null;
   });
 
@@ -134,7 +134,7 @@ export const cancelLeadSearch = createServerFn({ method: "POST" })
   .inputValidator((d: { jobId: string }) => z.object({ jobId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: job } = await context.supabase.from("lead_search_jobs").select("id").eq("id", data.jobId).maybeSingle();
+    const { data: job } = await context.supabase.from("lead_search_jobs").select("id").eq("id", data.jobId).is("org_id", null).maybeSingle();
     if (!job) throw new Error("Search not found");
     await supabaseAdmin
       .from("lead_search_jobs")
@@ -153,7 +153,7 @@ export const revealLead = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "lead_reveal", "You're revealing contacts very quickly. Please wait a moment and try again.");
 
-    const { data: lead } = await supabase.from("leads").select("*").eq("id", data.leadId).maybeSingle();
+    const { data: lead } = await supabase.from("leads").select("*").eq("id", data.leadId).is("org_id", null).maybeSingle();
     if (!lead) throw new Error("Lead not found");
     if (lead.revealed) return { ok: true as const, lead };
 
@@ -233,7 +233,7 @@ export const setEnrichLater = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
     // Ownership is checked through the user's own client before the privileged write.
-    const { data: own } = await context.supabase.from("leads").select("id").in("id", data.leadIds);
+    const { data: own } = await context.supabase.from("leads").select("id").in("id", data.leadIds).is("org_id", null);
     const ids = (own ?? []).map((l) => l.id);
     if (!ids.length) return { ok: true, count: 0 };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -254,7 +254,7 @@ export const leadsToProspects = createServerFn({ method: "POST" })
     await enforceRateLimit(userId, "lead_import");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: leads } = await supabase.from("leads").select("*").in("id", data.leadIds);
+    const { data: leads } = await supabase.from("leads").select("*").in("id", data.leadIds).is("org_id", null);
     const ids: string[] = [];
     for (const l of leads ?? []) {
       if (l.prospect_id) {

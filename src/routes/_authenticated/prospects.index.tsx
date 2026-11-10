@@ -21,6 +21,8 @@ import { EmptyState, ScoreBadge, StatusBadge } from "@/components/data-bits";
 import { listProspects, updateProspect } from "@/lib/prospects.functions";
 import { analyzeProspect } from "@/lib/analysis.functions";
 import { useMyContext } from "@/components/app-shell";
+import { AccountDenied, useAccountScope } from "@/lib/account-scope";
+import { moveToClient, moveToPersonal } from "@/lib/agency-scope.functions";
 import { nextAction } from "@/lib/next-action";
 import { INDUSTRIES, STATUSES } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
@@ -52,7 +54,9 @@ export const Route = createFileRoute("/_authenticated/prospects/")({
 type SortKey = "created" | "score" | "name";
 
 function ProspectsPage() {
-  const { data, isLoading } = useQuery({ queryKey: ["prospects"], queryFn: () => listProspects() });
+  const acct = useAccountScope();
+  const scope = acct.scope;
+  const { data, isLoading, error: loadError } = useQuery({ queryKey: ["prospects", acct.key], queryFn: () => listProspects({ data: { scope } }), enabled: acct.ready, retry: false });
   const [q, setQ] = useState("");
   const [industry, setIndustry] = useState("all");
   const [status, setStatus] = useState("all");
@@ -85,7 +89,7 @@ function ProspectsPage() {
     setBusy(true);
     let success = 0;
     for (const id of ids) {
-      try { await analyzeProspect({ data: { prospect_id: id } }); success++; }
+      try { await analyzeProspect({ data: { prospect_id: id, scope } }); success++; }
       catch (error) {
         if (error instanceof Error && error.message.includes("NO_CREDITS")) break;
       }
@@ -99,12 +103,39 @@ function ProspectsPage() {
     setBusy(true);
     let success = 0;
     for (const id of selected) {
-      try { await updateProspect({ data: { id, patch: { status } } }); success++; } catch { /* report partial success */ }
+      try { await updateProspect({ data: { id, patch: { status }, scope } }); success++; } catch { /* report partial success */ }
     }
     await queryClient.invalidateQueries({ queryKey: ["prospects"] });
     toast(success === selected.size ? `${success} prospects moved to ${status}` : `Moved ${success} of ${selected.size} prospects`);
     setBusy(false); setSelected(new Set());
   }
+
+  // Agency A1 move tool: personal → a client account (manager+), or back to its creator (owner/admin).
+  async function moveAccount(target: string) {
+    if (selected.size > 500) { toast.error("Move up to 500 prospects at a time."); return; }
+    setBusy(true);
+    try {
+      const ids = [...selected];
+      if (target === "personal") {
+        const r = await moveToPersonal({ data: { prospectIds: ids } });
+        toast(`${r.moved} moved back to personal`);
+      } else {
+        const a = acct.accounts.find((x) => x.spaceId === target);
+        if (!a) return;
+        const r = await moveToClient({ data: { prospectIds: ids, orgId: a.orgId, spaceId: a.spaceId } });
+        toast(`${r.moved} moved to ${a.name}${r.already ? ` · ${r.already} already there` : ""}${r.skipped ? ` · ${r.skipped} skipped` : ""}`);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["prospects"] });
+      setSelected(new Set());
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not move these prospects.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const moveTargets = scope
+    ? (["owner", "admin"].includes(acct.account?.role ?? "") ? [{ value: "personal", label: "Back to creator (personal)" }] : [])
+    : acct.accounts.filter((a) => ["owner", "admin", "manager"].includes(a.role)).map((a) => ({ value: a.spaceId, label: `${a.orgName} · ${a.name}` }));
 
   const rows = useMemo(() => {
     let list = data ?? [];
@@ -214,9 +245,11 @@ function ProspectsPage() {
         </div>
       </div>
 
-      {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button><Select onValueChange={moveSelected} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select><Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
+      {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button><Select onValueChange={moveSelected} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>{moveTargets.length > 0 && <Select onValueChange={moveAccount} disabled={busy}><SelectTrigger className="h-9 w-56" aria-label="Move selected to account"><SelectValue placeholder="Move to account" /></SelectTrigger><SelectContent>{moveTargets.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select>}<Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
 
-      {isLoading ? (
+      {acct.denied || loadError ? (
+        <AccountDenied />
+      ) : isLoading || !acct.ready ? (
         <div className="surface space-y-3 p-5">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-10 w-full" />

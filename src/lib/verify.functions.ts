@@ -30,7 +30,7 @@ export const listDocket = createServerFn({ method: "POST" })
       .eq("user_id", userId).is("org_id", null).neq("status", "superseded").order("checked_at", { ascending: false }).limit(200);
     if (error) { console.error("docket", error.message); throw new Error("Could not load the docket."); }
     const pids = [...new Set((data ?? []).map((v) => v.prospect_id).filter(Boolean))] as string[];
-    const names = new Map((pids.length ? (await supabase.from("prospects").select("id,business_name").in("id", pids)).data ?? [] : []).map((p) => [p.id, p.business_name]));
+    const names = new Map((pids.length ? (await supabase.from("prospects").select("id,business_name").in("id", pids).is("org_id", null)).data ?? [] : []).map((p) => [p.id, p.business_name]));
     const today = new Date(); today.setUTCHours(0, 0, 0, 0);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows = (data ?? []).map((v: any) => {

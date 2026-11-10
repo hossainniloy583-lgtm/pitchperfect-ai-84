@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAccountScope } from "@/lib/account-scope";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -21,8 +22,9 @@ function download(name: string, text: string, type: string) {
 
 export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () => void }) {
   const qc = useQueryClient();
-  const key = ["crm", prospect.id];
-  const { data } = useQuery({ queryKey: key, queryFn: () => getProspectCrm({ data: { prospectId: prospect.id } }) });
+  const { scope, key: acctKey, ready } = useAccountScope();
+  const key = ["crm", prospect.id, acctKey];
+  const { data } = useQuery({ queryKey: key, queryFn: () => getProspectCrm({ data: { prospectId: prospect.id, scope } }), enabled: ready });
   const [f, setF] = useState({ owner_label: "", next_action: "", next_action_due: "" });
   const [deal, setDeal] = useState({ title: "", value: "", currency: "USD", outcome: "open" });
   const [c, setC] = useState({ full_name: "", title: "", email: "", linkedin_url: "" });
@@ -35,7 +37,7 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
     if (data?.deal) setDeal({ title: data.deal.title, value: data.deal.value?.toString() ?? "", currency: data.deal.currency, outcome: data.deal.outcome });
   }, [data?.deal]);
   useEffect(() => {
-    if (data && data.contacts.length === 0) syncLeadContact({ data: { prospectId: prospect.id } }).then((r) => { if (r.created) qc.invalidateQueries({ queryKey: key }); }).catch(() => {});
+    if (data && data.contacts.length === 0) syncLeadContact({ data: { prospectId: prospect.id, scope } }).then((r) => { if (r.created) qc.invalidateQueries({ queryKey: key }); }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.contacts.length, prospect.id]);
 
@@ -51,7 +53,7 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
         <div><Label htmlFor="owner">Owner</Label><Input id="owner" value={f.owner_label} maxLength={80} onChange={(e) => setF({ ...f, owner_label: e.target.value })} placeholder="Who handles this" /></div>
         <div><Label htmlFor="na">Next action</Label><Input id="na" value={f.next_action} maxLength={300} onChange={(e) => setF({ ...f, next_action: e.target.value })} placeholder="e.g. Call to confirm budget" /></div>
         <div><Label htmlFor="due">Due</Label><Input id="due" type="date" value={f.next_action_due} onChange={(e) => setF({ ...f, next_action_due: e.target.value })} /></div>
-        <Button size="sm" onClick={() => run(() => updateProspect({ data: { id: prospect.id, patch: { owner_label: f.owner_label || null, next_action: f.next_action || null, next_action_due: f.next_action_due ? new Date(f.next_action_due).toISOString() : null } } }), "Next step saved")}>Save next step</Button>
+        <Button size="sm" onClick={() => run(() => updateProspect({ data: { id: prospect.id, scope, patch: { owner_label: f.owner_label || null, next_action: f.next_action || null, next_action_due: f.next_action_due ? new Date(f.next_action_due).toISOString() : null } } }), "Next step saved")}>Save next step</Button>
       </div>
 
       <div className="space-y-3">
@@ -63,7 +65,7 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
               <p className="truncate text-xs text-muted-foreground">{[ct.title, ct.email, ct.linkedin_url].filter(Boolean).join(" · ") || "No contact details"}</p>
               <p className="text-xs text-muted-foreground">Source: {ct.source} · {ct.verification.replace(/_/g, " ")}</p>
             </div>
-            <Button size="icon" variant="ghost" aria-label="Remove contact" onClick={() => run(() => deleteContact({ data: { id: ct.id } }), "Contact removed")}><Trash2 className="size-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label="Remove contact" onClick={() => run(() => deleteContact({ data: { id: ct.id, scope } }), "Contact removed")}><Trash2 className="size-4" /></Button>
           </div>
         ))}
         <div className="grid gap-2">
@@ -71,7 +73,7 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
           <Input placeholder="Job title" value={c.title} onChange={(e) => setC({ ...c, title: e.target.value })} />
           <Input placeholder="Email" type="email" value={c.email} onChange={(e) => setC({ ...c, email: e.target.value })} />
           <Input placeholder="LinkedIn profile link" value={c.linkedin_url} onChange={(e) => setC({ ...c, linkedin_url: e.target.value })} />
-          <Button size="sm" variant="outline" disabled={!c.full_name.trim()} onClick={() => run(async () => { await saveContact({ data: { prospectId: prospect.id, ...c, is_primary: !data?.contacts.length } }); setC({ full_name: "", title: "", email: "", linkedin_url: "" }); }, "Contact added")}><UserPlus className="size-4" /> Add contact</Button>
+          <Button size="sm" variant="outline" disabled={!c.full_name.trim()} onClick={() => run(async () => { await saveContact({ data: { prospectId: prospect.id, scope, ...c, is_primary: !data?.contacts.length } }); setC({ full_name: "", title: "", email: "", linkedin_url: "" }); }, "Contact added")}><UserPlus className="size-4" /> Add contact</Button>
         </div>
       </div>
 
@@ -89,7 +91,7 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
             <SelectItem value="lost">Lost</SelectItem><SelectItem value="no_decision">No decision</SelectItem>
           </SelectContent>
         </Select>
-        <Button size="sm" disabled={!deal.title.trim()} onClick={() => run(() => saveDeal({ data: { prospectId: prospect.id, title: deal.title, value: deal.value ? Number(deal.value.replace(/[,\s]/g, "")) : null, currency: deal.currency.length === 3 ? deal.currency : "USD", outcome: deal.outcome as "open" } }), "Deal saved")}>Save deal</Button>
+        <Button size="sm" disabled={!deal.title.trim()} onClick={() => run(() => saveDeal({ data: { prospectId: prospect.id, scope, title: deal.title, value: deal.value ? Number(deal.value.replace(/[,\s]/g, "")) : null, currency: deal.currency.length === 3 ? deal.currency : "USD", outcome: deal.outcome as "open" } }), "Deal saved")}>Save deal</Button>
         <p className="text-xs text-muted-foreground">Setting an outcome doesn't move the stage — you stay in control of that.</p>
 
         {prospect.status === "Meeting Booked" && (

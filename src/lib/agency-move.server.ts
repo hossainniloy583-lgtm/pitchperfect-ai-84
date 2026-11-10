@@ -15,7 +15,7 @@ export async function assertWorkspaceEditable(admin: Admin, userId: string, work
  * User-initiated and idempotent: reuses the space it created before (or a same-named client space),
  * copies only the caller's own agency_tasks once each (legacy_agency_task_id is unique), never invites anyone.
  */
-export async function moveClientWorkspace(userDb: UserDb, userId: string, workspaceId: string, orgId: string, admin: Admin) {
+export async function moveClientWorkspace(userDb: UserDb, userId: string, workspaceId: string, orgId: string, admin: Admin, targetSpaceId?: string | null) {
   const { data: ws } = await userDb.from("client_workspaces").select("id,user_id,name,moved_org_id,moved_space_id").eq("id", workspaceId).eq("user_id", userId).maybeSingle();
   if (!ws) throw new Error("Client workspace not found.");
   const { data: member } = await userDb.from("members").select("role").eq("org_id", orgId).eq("user_id", userId).maybeSingle();
@@ -27,7 +27,12 @@ export async function moveClientWorkspace(userDb: UserDb, userId: string, worksp
 
   const name = String(ws.name).trim().slice(0, 80) || "Client";
   let spaceId: string | null = null;
-  if (ws.moved_space_id && ws.moved_org_id === orgId) spaceId = (await admin.from("spaces").select("id").eq("id", ws.moved_space_id).eq("org_id", orgId).maybeSingle()).data?.id ?? null;
+  if (targetSpaceId) {
+    // Agency A1: an explicitly chosen client space must already be visible to the caller (RLS) and be a client account.
+    spaceId = (await userDb.from("spaces").select("id").eq("id", targetSpaceId).eq("org_id", orgId).eq("kind", "client").maybeSingle()).data?.id ?? null;
+    if (!spaceId) throw new Error("Choose a client account you can access.");
+  }
+  if (!spaceId && ws.moved_space_id && ws.moved_org_id === orgId) spaceId = (await admin.from("spaces").select("id").eq("id", ws.moved_space_id).eq("org_id", orgId).maybeSingle()).data?.id ?? null;
   // Reuse only a client space the caller can already see (RLS), so a move never grants access to a space they lacked.
   if (!spaceId) spaceId = (await userDb.from("spaces").select("id").eq("org_id", orgId).eq("kind", "client").ilike("name", name.replace(/[\\%_]/g, "\\$&")).limit(1).maybeSingle()).data?.id ?? null;
   if (!spaceId) {

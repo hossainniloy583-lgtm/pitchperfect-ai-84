@@ -2,14 +2,14 @@
 // Personal = always the caller. Client = rover_scope_role for the caller (staff with access to that client space)
 // plus the role the action needs. Client rows have no client-side write policies, so client writes use the service
 // client only AFTER this check; reads keep the caller's RLS client (client_read policies) as defence in depth.
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyScope, roleAllows, scopedInsertValues, scopeKey, type Scope, type ScopeAction, type ScopeInput } from "./rover-scope";
 import type { UsageKind } from "./plans";
 
 export { applyScope, scopedInsertValues, scopeKey, type Scope };
 
+// Loosely typed on purpose: scoped queries cross tables and the generated builder types are too deep to instantiate.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = SupabaseClient<any>;
+type Db = { from: (table: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any };
 type Ctx = { supabase: unknown; userId: string };
 
 export class ScopeError extends Error {}

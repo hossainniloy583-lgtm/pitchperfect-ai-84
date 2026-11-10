@@ -10,6 +10,7 @@ import {
   usedKnowledgeIds, voiceExamples, type KnowledgeItem, type KnowledgeTask,
 } from "./knowledge-context";
 import { keywords } from "./knowledge";
+import type { Scope } from "./rover-scope";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any>;
@@ -33,14 +34,17 @@ export async function getKnowledgeContext(opts: {
   userId: string; workspaceId: string | null; task: KnowledgeTask; query: string; limit?: number; db?: Db; budget?: number;
   /** K3: "org" = workspace features (org + one space, never personal). Default personal (+ org when the user opted in). */
   mode?: "personal" | "org"; org?: { orgId: string; spaceId: string | null } | null;
+  /** Agency A1: a client-account record gets org-wide + that client's knowledge, offers and proof — never personal, never another client's. */
+  scope?: Scope;
 }): Promise<KnowledgeContext> {
   const { userId, query } = opts;
   const caller = opts.db;
   const db = caller ?? (await adminDb());
-  const orgOnly = opts.mode === "org";
+  const client = opts.scope?.kind === "client" ? opts.scope : null;
+  const orgOnly = opts.mode === "org" || Boolean(client);
   const workspaceId = orgOnly ? null : opts.workspaceId;
   // Which org (if any): explicit for workspace features; for personal features only with the opt-in + exactly one org.
-  let org = opts.org ?? null;
+  let org = client ? { orgId: client.orgId, spaceId: client.spaceId } : opts.org ?? null;
   if (!orgOnly && !org) {
     const svc = await adminDb();
     const [{ data: prof }, { data: mem }] = await Promise.all([
@@ -57,8 +61,9 @@ export async function getKnowledgeContext(opts: {
   const { loadOffersForProspect } = await import("./offers.server");
   const [factsRes, offers, proofRes, orgFactsRes] = await Promise.all([
     orgOnly ? none : scope(db.from("business_facts").select("id,section,label,value,workspace_id").eq("user_id", userId).eq("status", "confirmed").is("forgotten_at", null).limit(300)),
-    orgOnly ? Promise.resolve([]) : loadOffersForProspect(db, userId, workspaceId),
-    orgOnly ? none : scope(db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("user_id", userId).is("org_id", null).limit(100)),
+    client ? loadOffersForProspect(db, userId, null, client) : orgOnly ? Promise.resolve([]) : loadOffersForProspect(db, userId, workspaceId),
+    client ? db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("org_id", client.orgId).eq("space_id", client.spaceId).limit(100)
+      : orgOnly ? none : scope(db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("user_id", userId).is("org_id", null).limit(100)),
     org ? orgFactsQuery(db, org.orgId, org.spaceId) : none,
   ]);
   const personalFacts = ((factsRes.data ?? []) as KnowledgeContext["facts"]).filter((f) => !f.workspace_id || f.workspace_id === workspaceId);

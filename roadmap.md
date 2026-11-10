@@ -182,3 +182,12 @@
 - [x] K3: team knowledge — one-owner rows, role/space access, share copies, suggestions, workspace-only Rover knowledge, opt-in, Workspace Knowledge tab
 - [x] K2 leftovers: receipts on daily brief and lead finder results
 - [x] Polish: deterministic live tests (serial, per-run fixtures), direct team sources + member source suggestions, task-agent receipts, lead results table sizing
+
+## Rover Agency A1a (foundation)
+- [x] Schema: org/space owner columns, one-owner CHECK, child-scope guard, client read policies, house account, branding columns
+- [x] rover-scope.server helper; personal-only filter on every existing personal query
+- [x] Scoped server functions: prospects, notes, analysis, outreach, pipeline, deals/contacts; client knowledge/offers/proof context; chargeUsage seam
+- [x] Move tool (to client, back to personal, old client workspaces) and explicit copy of offers/proof/knowledge
+- [x] Account switcher + scoped Prospects list, prospect page, Pipeline
+- [x] Tests (constraints, role matrix, isolation, knowledge context, move), full suite, browser fixture check
+- [ ] A1b: scope lead finder, signals/desk, Verifier court, Team missions, CSV import/export, offers/proof editors

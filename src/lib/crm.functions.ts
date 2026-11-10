@@ -2,26 +2,31 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { IMPORT_FIELDS, dedupeImport, importKey, toCsv, type ImportRow } from "./crm";
+import { scopeInput, type ScopeAction, type ScopeInput } from "./rover-scope";
 
 const uuid = z.string().uuid();
 const opt = (n: number) => z.string().trim().max(n).optional().nullable();
 
-async function ownProspect(ctx: { supabase: any; userId: string }, id: string) {
-  const { data } = await ctx.supabase.from("prospects").select("id,business_name").eq("id", id).eq("user_id", ctx.userId).is("org_id", null).maybeSingle();
-  if (!data) throw new Error("Prospect not found.");
-  return data as { id: string; business_name: string };
+/** Agency A1: the prospect in the requested scope (personal or one client account) with the role the action needs. */
+async function ownProspect(ctx: { supabase: any; userId: string }, id: string, input?: ScopeInput, action: ScopeAction = "read") {
+  const { resolveScope, prospectInScope } = await import("./rover-scope.server");
+  const r = await resolveScope(ctx, input, action);
+  const p = (await prospectInScope(r, id, "id,business_name")) as { id: string; business_name: string };
+  return { ...p, r };
 }
 
 export const getProspectCrm = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { prospectId: string }) => z.object({ prospectId: uuid }).parse(i))
+  .inputValidator((i: { prospectId: string; scope?: { orgId: string; spaceId: string } | null }) => z.object({ prospectId: uuid, scope: scopeInput }).parse(i))
   .handler(async ({ data, context }) => {
-    await ownProspect(context, data.prospectId);
+    const { r } = await ownProspect(context, data.prospectId, data.scope);
+    const { applyScope } = await import("./rover-scope.server");
+    type T = import("@/integrations/supabase/types").Database["public"]["Tables"];
     const [contacts, deal] = await Promise.all([
-      context.supabase.from("contacts").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).order("is_primary", { ascending: false }),
-      context.supabase.from("deals").select("*").eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).maybeSingle(),
+      applyScope(r.read.from("contacts").select("*").eq("prospect_id", data.prospectId), r.scope, context.userId).order("is_primary", { ascending: false }),
+      applyScope(r.read.from("deals").select("*").eq("prospect_id", data.prospectId), r.scope, context.userId).maybeSingle(),
     ]);
-    return { contacts: contacts.data ?? [], deal: deal.data ?? null };
+    return { contacts: (contacts.data ?? []) as T["contacts"]["Row"][], deal: (deal.data ?? null) as T["deals"]["Row"] | null };
   });
 
 export const saveContact = createServerFn({ method: "POST" })
@@ -30,22 +35,24 @@ export const saveContact = createServerFn({ method: "POST" })
     id: uuid.optional(), prospectId: uuid, full_name: z.string().trim().min(1).max(200),
     title: opt(200), email: z.string().trim().email().max(320).optional().nullable().or(z.literal("")),
     phone: opt(40), linkedin_url: z.string().trim().url().max(500).optional().nullable().or(z.literal("")),
-    is_primary: z.boolean().optional(),
+    is_primary: z.boolean().optional(), scope: scopeInput,
   }).parse(i))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    await ownProspect(context, data.prospectId);
+    const { r } = await ownProspect(context, data.prospectId, data.scope, data.id ? "edit" : "create");
+    const { applyScope, scopedInsertValues } = await import("./rover-scope.server");
     if (data.linkedin_url && !/linkedin\.com\//i.test(data.linkedin_url)) throw new Error("That is not a LinkedIn profile link.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const row = {
-      user_id: context.userId, prospect_id: data.prospectId, full_name: data.full_name,
+      ...scopedInsertValues(r.scope, context.userId), prospect_id: data.prospectId, full_name: data.full_name,
       title: data.title || null, email: data.email || null, phone: data.phone || null,
       linkedin_url: data.linkedin_url || null, is_primary: data.is_primary ?? false,
     };
-    if (row.is_primary) await supabaseAdmin.from("contacts").update({ is_primary: false }).eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null);
+    if (row.is_primary) await applyScope(supabaseAdmin.from("contacts").update({ is_primary: false }).eq("prospect_id", data.prospectId), r.scope, context.userId);
+    const { user_id: _creator, ...edit } = row; void _creator;
     const q = data.id
-      ? supabaseAdmin.from("contacts").update(row).eq("id", data.id).eq("user_id", context.userId).is("org_id", null)
+      ? applyScope(supabaseAdmin.from("contacts").update(r.scope.kind === "client" ? edit : row).eq("id", data.id).eq("prospect_id", data.prospectId), r.scope, context.userId)
       : supabaseAdmin.from("contacts").insert({ ...row, source: "manual", verification: "unverified" });
     const { error } = await q;
     if (error) throw new Error("Could not save this contact.");
@@ -54,19 +61,23 @@ export const saveContact = createServerFn({ method: "POST" })
 
 export const deleteContact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { id: string }) => z.object({ id: uuid }).parse(i))
+  .inputValidator((i: { id: string; scope?: { orgId: string; spaceId: string } | null }) => z.object({ id: uuid, scope: scopeInput }).parse(i))
   .handler(async ({ data, context }) => {
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "delete");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("contacts").delete().eq("id", data.id).eq("user_id", context.userId).is("org_id", null);
+    await applyScope(supabaseAdmin.from("contacts").delete().eq("id", data.id), r.scope, context.userId);
     return { ok: true };
   });
 
 /** Copies the discovery lead's person onto the prospect so nothing is lost. Unrevealed contact details stay hidden. */
 export const syncLeadContact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: { prospectId: string }) => z.object({ prospectId: uuid }).parse(i))
+  .inputValidator((i: { prospectId: string; scope?: { orgId: string; spaceId: string } | null }) => z.object({ prospectId: uuid, scope: scopeInput }).parse(i))
   .handler(async ({ data, context }) => {
-    await ownProspect(context, data.prospectId);
+    const { r } = await ownProspect(context, data.prospectId, data.scope, "create");
+    const { scopedInsertValues } = await import("./rover-scope.server");
+    // The caller's own personal lead (leads stay personal in A1) is the only source copied from.
     const { data: lead } = await context.supabase.from("leads")
       .select("id,first_name,last_name,title,email,phone,linkedin_url,revealed,source,candidate_status")
       .eq("prospect_id", data.prospectId).eq("user_id", context.userId).is("org_id", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -75,7 +86,7 @@ export const syncLeadContact = createServerFn({ method: "POST" })
     if (!name) return { created: false };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("contacts").upsert({
-      user_id: context.userId, prospect_id: data.prospectId, lead_id: lead.id, full_name: name, title: lead.title,
+      ...scopedInsertValues(r.scope, context.userId), prospect_id: data.prospectId, lead_id: lead.id, full_name: name, title: lead.title,
       email: lead.revealed ? lead.email : null, phone: lead.revealed ? lead.phone : null, linkedin_url: lead.linkedin_url,
       source: lead.source ?? "lead", verification: lead.revealed ? (lead.candidate_status ?? "unverified") : "not_revealed",
     }, { onConflict: "user_id,lead_id", ignoreDuplicates: true });
@@ -88,21 +99,23 @@ export const saveDeal = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({
     prospectId: uuid, title: z.string().trim().min(1).max(200), value: z.number().nonnegative().max(1e10).nullable().optional(),
     currency: z.string().trim().length(3).optional(), expected_close: z.string().date().nullable().optional(),
-    outcome: z.enum(["open", "won", "lost", "no_decision"]).optional(), outcome_reason: opt(500),
+    outcome: z.enum(["open", "won", "lost", "no_decision"]).optional(), outcome_reason: opt(500), scope: scopeInput,
   }).parse(i))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    await ownProspect(context, data.prospectId);
+    const { r } = await ownProspect(context, data.prospectId, data.scope, "edit");
+    const { applyScope, scopedInsertValues } = await import("./rover-scope.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const existing = (await applyScope(r.read.from("deals").select("user_id").eq("prospect_id", data.prospectId), r.scope, context.userId).maybeSingle()).data as { user_id: string } | null;
     const { error } = await supabaseAdmin.from("deals").upsert({
-      user_id: context.userId, prospect_id: data.prospectId, title: data.title, value: data.value ?? null,
+      ...scopedInsertValues(r.scope, existing?.user_id ?? context.userId), prospect_id: data.prospectId, title: data.title, value: data.value ?? null,
       currency: (data.currency ?? "USD").toUpperCase(), expected_close: data.expected_close ?? null,
       outcome: data.outcome ?? "open", outcome_reason: data.outcome_reason || null,
     }, { onConflict: "prospect_id" });
     if (error) throw new Error("Could not save the deal.");
     if (data.outcome && data.outcome !== "open") {
-      await context.supabase.from("prospects").update({ outcome: data.outcome, outcome_reason: data.outcome_reason || null }).eq("id", data.prospectId).eq("user_id", context.userId).is("org_id", null);
+      await applyScope(r.write.from("prospects").update({ outcome: data.outcome, outcome_reason: data.outcome_reason || null }).eq("id", data.prospectId), r.scope, context.userId);
     }
     return { ok: true };
   });

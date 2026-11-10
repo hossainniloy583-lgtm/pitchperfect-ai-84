@@ -26,6 +26,8 @@ const AUTHENTICATED_RPCS = [
   "create_workspace_invite", "create_workspace_org", "create_workspace_space", "doc_command", "inbox_command",
   "profile_command", "revoke_workspace_invite", "search_rate_check", "set_channel_notify", "work_command",
   "work_file_command",
+  // Agency A1a: caller-checked move tool and house account (role checks run inside, as auth.uid())
+  "rover_house_space", "rover_move_to_client", "rover_move_to_personal",
 ];
 const POLICY_HELPERS = [
   "channel_access", "channel_role", "doc_access", "inbox_visible", "task_access", "workspace_access",
@@ -34,6 +36,8 @@ const POLICY_HELPERS = [
   "work_storage_upload",
   // Knowledge K3: org knowledge policies (caller's own role/space access only)
   "org_knowledge_readable", "org_knowledge_admin", "org_knowledge_file_readable",
+  // Agency A1a: client-row read policies and the server scope check
+  "rover_scope_readable", "rover_scope_role",
 ];
 
 describe("legacy privilege lockdown migration", () => {
@@ -114,7 +118,7 @@ describe.skipIf(!live)("live function privileges", () => {
   });
 
   it("chat_moderator and internal helpers stay service-only", () => {
-    const rows = query(`select p.proname ${FUNCS} and p.proname in ('has_role','chat_moderator','consume_rate_limit','reserve_usage','settle_usage','inbox_notify','agent_task_command')
+    const rows = query(`select p.proname ${FUNCS} and p.proname in ('has_role','chat_moderator','consume_rate_limit','reserve_usage','settle_usage','inbox_notify','agent_task_command','rover_move_set_scope','rover_scope_guard')
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')`);
     expect(rows).toEqual([]);
   });
@@ -142,5 +146,33 @@ describe.skipIf(!live)("knowledge K3 catalog", { timeout: 60_000 }, () => {
   it("org files: one SELECT-only storage policy, no client writes under org/", () => {
     expect(query(`select cmd from pg_policies where schemaname='storage' and tablename='objects' and policyname='knowledge_files_org_read'`)).toEqual([["SELECT"]]);
     expect(query(`select count(*) from pg_policies where schemaname='storage' and tablename='objects' and cmd <> 'SELECT' and coalesce(qual,'') || coalesce(with_check,'') ~ 'knowledge-files'`)).toEqual([["0"]]);
+  });
+});
+
+describe.skipIf(!live)("agency A1a catalog", { timeout: 60_000 }, () => {
+  const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats",
+    "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs"];
+  const list = CORE.map((t) => `'${t}'`).join(",");
+  const flat = (col: string) => `replace(coalesce(${col}, ''), E'\\n', ' ')`;
+  it("every core table has the one-owner CHECK, the scope guard trigger and a staff-only client read policy", () => {
+    const chk = query(`select conrelid::regclass::text, pg_get_constraintdef(oid) from pg_constraint where conname = conrelid::regclass::text || '_scope_chk' and conrelid::regclass::text in (${list}) order by 1`);
+    expect(chk.map(([t]) => t).sort()).toEqual([...CORE].sort());
+    for (const [t, def] of chk) expect({ t, ok: /\(org_id IS NULL\) AND \(space_id IS NULL\)\) OR \(\(org_id IS NOT NULL\) AND \(space_id IS NOT NULL\)/.test(def!) }).toEqual({ t, ok: true });
+    const trg = query(`select tgrelid::regclass::text from pg_trigger where tgname = tgrelid::regclass::text || '_rover_scope' and not tgisinternal order by 1`).map(([t]) => t);
+    expect(trg.filter((t) => CORE.includes(t!)).sort()).toEqual([...CORE].sort());
+    const pol = query(`select tablename, cmd, ${flat("qual")} from pg_policies where schemaname='public' and policyname = tablename || '_client_read' and tablename in (${list}) order by 1`);
+    expect(pol.map(([t]) => t).sort()).toEqual([...CORE].sort());
+    for (const [t, cmd, qual] of pol) expect({ t, cmd, qual }).toEqual({ t, cmd: "SELECT", qual: "((org_id IS NOT NULL) AND rover_scope_readable(org_id, space_id))" });
+  });
+  it("personal policies exclude client rows; no write policy can touch a client row", () => {
+    const rows = query(`select tablename, policyname, ${flat("qual")}, ${flat("with_check")} from pg_policies where schemaname='public'
+      and tablename in (${list}) and policyname <> tablename || '_client_read'`);
+    expect(rows.length).toBeGreaterThan(20);
+    for (const [t, p, qual, check] of rows) expect({ t, p, ok: /org_id IS NULL/.test(qual!) && (check === "" || /org_id IS NULL/.test(check!)) }).toEqual({ t, p, ok: true });
+  });
+  it("the staff check excludes guests and anon", () => {
+    const [[def]] = query(`select ${flat("pg_get_functiondef(p.oid)")} ${FUNCS} and p.proname = 'rover_scope_readable'`) as [[string]];
+    expect(def).toContain("'owner','admin','manager','member'");
+    expect(query(`select has_function_privilege('anon', p.oid, 'EXECUTE')::text ${FUNCS} and p.proname in ('rover_scope_readable','rover_scope_role','rover_move_to_client','rover_move_to_personal','rover_house_space')`).flat()).toEqual(["false", "false", "false", "false", "false"]);
   });
 });

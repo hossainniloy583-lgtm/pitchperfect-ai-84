@@ -5,6 +5,7 @@ import { Check, Plus, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/app-shell";
+import { AccountDenied, useAccountScope } from "@/lib/account-scope";
 import { CourtBadge } from "@/components/court-shared";
 import { LockedPage, usePlan } from "@/components/plan-gate";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -182,11 +183,16 @@ function PipelinePage() {
 
 function Pipeline({ view, workspace, prospect }: { view: View; workspace?: string | undefined; prospect?: string | undefined }) {
   const qc = useQueryClient();
-  const key = ["pipeline", workspace ?? "all"];
-  const { data, isLoading } = useQuery({
+  const acct = useAccountScope();
+  const scope = acct.scope;
+  const key = ["pipeline", workspace ?? "all", acct.key];
+  const { data, isLoading: loadingRows, error: loadError } = useQuery({
     queryKey: key,
-    queryFn: () => listPipeline({ data: workspace ? { workspace } : {} }),
+    queryFn: () => listPipeline({ data: workspace && !scope ? { workspace } : { scope } }),
+    enabled: acct.ready,
+    retry: false,
   });
+  const isLoading = loadingRows || !acct.ready;
   const rows = useMemo(() => data ?? [], [data]);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -220,7 +226,7 @@ function Pipeline({ view, workspace, prospect }: { view: View; workspace?: strin
     };
     patchLocal(id, { ...patch, follow_up_step: 0, stage_changed_at: new Date().toISOString() });
     try {
-      await updateProspect({ data: { id, patch } });
+      await updateProspect({ data: { id, patch, scope } });
       toast.success(`Moved to ${phase.label}. Next: ${phase.defaultNext}`);
     } catch {
       toast.error("We couldn't move that prospect");
@@ -229,7 +235,7 @@ function Pipeline({ view, workspace, prospect }: { view: View; workspace?: strin
   }
   async function complete(id: string) {
     try {
-      const res = await completeNextStep({ data: { prospectId: id } });
+      const res = await completeNextStep({ data: { prospectId: id, scope } });
       if (res.kind === "prompt_lost") {
         setLost({ id, nurture: true });
         return;
@@ -246,7 +252,7 @@ function Pipeline({ view, workspace, prospect }: { view: View; workspace?: strin
     patchLocal(id, { status: outcome === "won" ? "Won" : "Lost" });
     setSelId(null);
     try {
-      await closeProspect({ data: { prospectId: id, outcome, reason } });
+      await closeProspect({ data: { prospectId: id, outcome, reason, scope } });
       toast.success(
         `${row?.business_name ?? "Prospect"} marked ${outcome}${reason ? ` · ${reason}` : ""}`,
       );
@@ -257,7 +263,7 @@ function Pipeline({ view, workspace, prospect }: { view: View; workspace?: strin
   }
   async function reopen(id: string) {
     try {
-      const res = await reopenProspect({ data: { prospectId: id } });
+      const res = await reopenProspect({ data: { prospectId: id, scope } });
       toast.success(`Reopened in ${phaseForStatus(res.status)?.label ?? res.status}`);
     } catch {
       toast.error("We couldn't reopen that prospect");
@@ -266,7 +272,7 @@ function Pipeline({ view, workspace, prospect }: { view: View; workspace?: strin
   }
   async function nurture(id: string) {
     try {
-      const res = await nurtureProspect({ data: { prospectId: id } });
+      const res = await nurtureProspect({ data: { prospectId: id, scope } });
       toast.success(res.toast);
     } catch {
       toast.error("We couldn't schedule the check-in");
@@ -286,6 +292,7 @@ function Pipeline({ view, workspace, prospect }: { view: View; workspace?: strin
   const visible = open
     .filter((r) => (!needle || r.business_name.toLowerCase().includes(needle)) && tests[filter](r))
     .sort((a, b) => compareByDue(a, b));
+  if (acct.denied || loadError) return <AccountDenied />;
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   const s = pipelineSummary(rows);
   const sel = rows.find((r) => r.id === selId) ?? null;
@@ -910,6 +917,7 @@ function DetailSheet({
   patchLocal: (id: string, patch: Partial<Row>) => void;
   refresh: () => void;
 }) {
+  const { scope } = useAccountScope();
   const [next, setNext] = useState("");
   const [value, setValue] = useState("");
   const rowId = row?.id;
@@ -925,7 +933,7 @@ function DetailSheet({
     if (!row) return;
     patchLocal(row.id, patch as Partial<Row>);
     try {
-      await updateProspect({ data: { id: row.id, patch } });
+      await updateProspect({ data: { id: row.id, patch, scope } });
     } catch {
       toast.error("Could not save the next step");
     }
@@ -941,6 +949,7 @@ function DetailSheet({
       await saveDeal({
         data: {
           prospectId: row.id,
+          scope,
           title: row.recommended_service ?? `${row.business_name} deal`,
           value: num,
           currency: "USD",

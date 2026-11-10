@@ -32,12 +32,14 @@ export function scopedInsertValues(scope: Scope, userId: string) {
     : { user_id: userId, org_id: null, space_id: null };
 }
 
-type Filterable<Q> = { eq: (c: string, v: string) => Q; is: (c: string, v: null) => Q };
+type Filterable = { eq: (c: string, v: string) => Filterable; is: (c: string, v: null) => Filterable };
 /** Personal → own rows that belong to no org; client → that org + client space (whoever created them). */
-export function applyScope<Q extends Filterable<Q>>(query: Q, scope: Scope, userId: string): Q {
-  return scope.kind === "client"
-    ? query.eq("org_id", scope.orgId).eq("space_id", scope.spaceId)
-    : query.eq("user_id", userId).is("org_id", null);
+export function applyScope<Q>(query: Q, scope: Scope, userId: string): Q {
+  // Typed loosely on purpose: PostgREST builder generics are too deep to constrain here.
+  const q = query as unknown as Filterable;
+  return (scope.kind === "client"
+    ? q.eq("org_id", scope.orgId).eq("space_id", scope.spaceId)
+    : q.eq("user_id", userId).is("org_id", null)) as unknown as Q;
 }
 
 /** Stable text for idempotency keys and cache keys. */
