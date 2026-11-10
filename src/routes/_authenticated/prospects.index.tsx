@@ -166,7 +166,7 @@ function ProspectsPage() {
       subtitle={`${data?.length ?? 0} businesses in your database`}
       actions={
         <>
-        <CsvImport enabled={can("sheet_export")} onLocked={() => upsell("CSV import", "Pro")} />
+        {!acct.scope && <CsvImport enabled={can("sheet_export")} onLocked={() => upsell("CSV import", "Pro")} />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" disabled={!rows.length}>
@@ -184,7 +184,7 @@ function ProspectsPage() {
             >
               <FileSpreadsheet className="size-4" /> Google Sheets (.csv)
             </DropdownMenuItem>
-            <DropdownMenuItem
+            {!acct.scope && <DropdownMenuItem
               onSelect={async () => {
                 if (!can("sheet_export")) { upsell("Full pipeline export", "Pro"); return; }
                 try {
@@ -196,7 +196,7 @@ function ProspectsPage() {
               }}
             >
               <FileSpreadsheet className="size-4" /> Full pipeline with contacts & deals (.csv)
-            </DropdownMenuItem>
+            </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button asChild size="sm">

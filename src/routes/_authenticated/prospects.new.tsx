@@ -18,6 +18,7 @@ import {
 import { COUNTRIES, INDUSTRIES, isValidUrl, normalizeUrl } from "@/lib/prospectiq";
 import { createProspect } from "@/lib/prospects.functions";
 import { analyzeProspect } from "@/lib/analysis.functions";
+import { useAccountScope } from "@/lib/account-scope";
 import { AnalyzingOverlay, describeAnalysisError } from "@/components/analyze";
 
 export const Route = createFileRoute("/_authenticated/prospects/new")({
@@ -42,6 +43,7 @@ function NewProspect() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: me } = useMyContext();
+  const { scope } = useAccountScope();
   const [form, setForm] = useState({
     business_name: "",
     industry: "",
@@ -100,6 +102,7 @@ function NewProspect() {
           facebook: form.facebook ? normalizeUrl(form.facebook) : "",
           linkedin: form.linkedin ? normalizeUrl(form.linkedin) : "",
           notes: form.notes,
+          scope,
         },
       });
       prospectId = row.id;
@@ -119,7 +122,7 @@ function NewProspect() {
 
     setAnalyzing(true);
     try {
-      await analyzeProspect({ data: { prospect_id: prospectId } });
+      await analyzeProspect({ data: { prospect_id: prospectId, scope } });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["prospects"] }),
         queryClient.invalidateQueries({ queryKey: ["me"] }),
