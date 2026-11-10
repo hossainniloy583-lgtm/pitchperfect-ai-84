@@ -78,7 +78,7 @@ export const completeNextStep = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    const { resolveScope, prospectInScope } = await import("./rover-scope.server");
+    const { resolveScope, prospectInScope, applyScope } = await import("./rover-scope.server");
     const r = await resolveScope(context, data.scope, "edit");
     const { userId } = context;
     const supabase = r.write;
@@ -87,15 +87,11 @@ export const completeNextStep = createServerFn({ method: "POST" })
     const result = completeNextStepRules(prospect);
     if (result.kind === "prompt_lost") return { kind: "prompt_lost" as const };
     if (!result.patch || !result.activity) throw new Error('Next step unavailable.');
-    if ((result.activity.kind === 'sent' || ['Contacted','Qualified'].includes(prospect.status)) && r.scope.kind === "client") {
-      // The Verifier send gate is personal-only until A1b; never skip it, so client accounts can't tick sends yet.
-      throw new Error("Marking sends on a client account arrives with the client Verifier. Update the stage instead.");
-    }
     if (result.activity.kind === 'sent' || ['Contacted','Qualified'].includes(prospect.status)) {
-      const {data:draft}=await supabase.from('outreach_messages').select('id,content,channel').eq('user_id',userId).is("org_id", null).eq('prospect_id',data.prospectId).order('created_at',{ascending:false}).limit(1).maybeSingle();
+      const {data:draft}=await applyScope(supabase.from('outreach_messages').select('id,content,channel').eq('prospect_id',data.prospectId),r.scope,userId).order('created_at',{ascending:false}).limit(1).maybeSingle();
       if(!draft)throw new Error('No draft to review. Open Outreach drafts first.');
       const c=await import('./verify/verify.server');
-      await c.assertSendable(userId,'outreach_message',draft.id,draft.content,()=>c.verifyOutreach(userId,data.prospectId,draft.channel,true));
+      await c.assertSendable(userId,'outreach_message',draft.id,draft.content,()=>c.verifyOutreach(userId,data.prospectId,draft.channel,true,false,r.scope),r.scope);
     }
     await applyStep(supabase, userId, data.prospectId, prospect.status, result.patch, result.activity, r.scope);
     return { kind: "update" as const, toast: result.toast ?? "Done", patch: result.patch };

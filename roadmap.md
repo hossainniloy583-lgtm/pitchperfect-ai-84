@@ -191,3 +191,17 @@
 - [x] Account switcher + scoped Prospects list, prospect page, Pipeline
 - [x] Tests (constraints, role matrix, isolation, knowledge context, move), full suite, browser fixture check
 - [ ] A1b: scope lead finder, signals/desk, Verifier court, Team missions, CSV import/export, offers/proof editors
+
+## Rover Agency A1b (every surface in client scope)
+- [ ] Verifier Court scoped (verifications, findings, mark sent, proof, org rulebook copy-on-first-use)
+- [ ] Rover Team missions scoped (missions/tasks/messages/artifacts; runner keeps scope); re-enable Watch/star/activity/Team on client prospects
+- [ ] Lint test: core-table access must use applyScope/scopedInsertValues or allowlist comment
+- [ ] Lead finder/jobs/chats scoped
+- [ ] Signals/Watch/Work Desk scoped (desk-runner keeps scope)
+- [ ] Routines/playbooks run in creation scope
+- [ ] CSV import/full export scoped
+- [ ] Offers/Proof editors scoped + copy-to-client button
+- [ ] Dashboard/Usage scoped (+A2 credits note)
+- [ ] Daily brief "Clients needing you" counts only
+- [ ] Query keys include scope; switching clears cache; account chip on every screen; friendly no-access page
+- [ ] Tests (isolation per surface, crons, import/export, org rulebook, lint, cache keys), full suite, browser 1280/390, cleanup

@@ -1,7 +1,7 @@
 // Agency A1: which account (Personal or one client account) the screens show. Stored in the URL
 // (?account=<spaceId>&account_org=<orgId>) and in localStorage. The server always re-checks access; the UI
 // only decides what to ask for. Users with no org never see the switcher and always get Personal.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, User } from "lucide-react";
@@ -11,7 +11,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const STORE = "rover.account";
+import { ACCOUNT_STORE as STORE } from "@/lib/account-current";
 type Stored = { orgId: string; spaceId: string } | null;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,6 +52,8 @@ export function useAccountScope() {
   const scope: { orgId: string; spaceId: string } | null = requested ? { orgId: requested.orgId, spaceId: requested.spaceId } : null;
   // An accessible account opened by link is remembered, so following links inside the app (which don't
   // carry ?account=) stays in that account instead of falling back to Personal.
+  // A remembered account you no longer have is forgotten, so requests stop asking for it.
+  useEffect(() => { if (stored && isSuccess && !storedOk) { writeStored(null); setStored(null); } }, [stored, isSuccess, storedOk]);
   const remember = fromUrl && account && (stored?.spaceId !== fromUrl.spaceId || stored?.orgId !== fromUrl.orgId) ? fromUrl : null;
   useEffect(() => { if (remember) { writeStored(remember); setStored(remember); } }, [remember?.spaceId, remember?.orgId]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = hydrated && (isSuccess || (!fromUrl && !stored));
@@ -72,9 +74,9 @@ export function AccountSwitcher() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   if (!hasOrgs) return null;
-  const choose = (a: AgencyAccount | null) => {
+  const choose = async (a: AgencyAccount | null) => {
     writeStored(a ? { orgId: a.orgId, spaceId: a.spaceId } : null);
-    void navigate({
+    await navigate({
       to: ".",
       search: ((prev: Record<string, unknown>) => {
         const next = { ...prev };
@@ -83,10 +85,12 @@ export function AccountSwitcher() {
       }) as never,
       replace: true,
     });
-    void qc.invalidateQueries();
+    // Drop the previous account's cache entirely, then refetch what's on screen in the new account.
+    qc.removeQueries({ type: "inactive" });
+    await qc.resetQueries();
   };
   const orgNames = [...new Set(accounts.map((a) => a.orgName))];
-  const label = denied ? "No access" : account ? account.name : "Personal";
+  const label = denied ? "No access" : account ? `Client: ${account.name}` : "Personal";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -97,7 +101,7 @@ export function AccountSwitcher() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuItem onSelect={() => choose(null)}>
+        <DropdownMenuItem onSelect={() => void choose(null)}>
           <User className="size-3.5" /> <span className="flex-1">Personal</span> {!scope && <Check className="size-3.5" />}
         </DropdownMenuItem>
         {orgNames.map((org) => (
@@ -105,7 +109,7 @@ export function AccountSwitcher() {
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs text-muted-foreground">{org}</DropdownMenuLabel>
             {accounts.filter((a) => a.orgName === org).map((a) => (
-              <DropdownMenuItem key={a.spaceId} onSelect={() => choose(a)}>
+              <DropdownMenuItem key={a.spaceId} onSelect={() => void choose(a)}>
                 <AccountDot color={a.color} /> <span className="flex-1 truncate">{a.name}</span>
                 {account?.spaceId === a.spaceId && <Check className="size-3.5" />}
               </DropdownMenuItem>
@@ -123,6 +127,22 @@ export function AccountDenied() {
     <div role="alert" className="rounded-xl border border-border bg-card p-6 text-sm">
       <p className="font-medium">You don't have access to this account.</p>
       <p className="mt-1 text-muted-foreground">Choose Personal or one of your client accounts from the account menu.</p>
+    </div>
+  );
+}
+
+/** Every AppShell page: a link to an account you can't access shows the no-access page instead of any data. */
+export function AccountGate({ children }: { children: ReactNode }) {
+  const { denied } = useAccountScope();
+  return denied ? <AccountDenied /> : <>{children}</>;
+}
+
+/** For record pages: the record exists but isn't in the account you're viewing (or you can't open it). */
+export function NotInAccount({ what = "record" }: { what?: string }) {
+  return (
+    <div role="alert" className="rounded-xl border border-border bg-card p-6 text-sm">
+      <p className="font-medium">This {what} isn't in the current account.</p>
+      <p className="mt-1 text-muted-foreground">It may belong to another account, or you may not have access. Switch accounts from the account menu at the top.</p>
     </div>
   );
 }

@@ -28,7 +28,7 @@ import { listAgentIdentities } from "@/lib/brain.functions";
 import { setIdentityOverrides } from "@/lib/agents/identity";
 import { listCompletionNotices } from "@/lib/agents.functions";
 import { getAgencyData } from "@/lib/agency.functions";
-import { AccountSwitcher } from "@/lib/account-scope";
+import { AccountGate, AccountSwitcher } from "@/lib/account-scope";
 import { listWorkspaceOrgs } from "@/lib/workspaces.functions";
 import { hasFeature, type Feature } from "@/lib/plans";
 import { supabase } from "@/integrations/supabase/client";
@@ -377,7 +377,7 @@ export function AppShell({
         </header>
         <main className="app-main min-w-0 px-4 py-6 sm:px-8 sm:py-8">
           <div key={pathname} className="page-enter mx-auto w-full min-w-0 max-w-[1440px]">
-            {children}
+            <AccountGate>{children}</AccountGate>
           </div>
         </main>
       </div>

@@ -16,11 +16,12 @@ export const toggleStar = createServerFn({ method: "POST" })
     const { requireFeature } = await import("./entitlements.server");
 
     await requireFeature(context.supabase, context.userId, "star_prospects");
-    const { error } = await context.supabase
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "edit");
+    const { error } = await applyScope(r.write
       .from("prospects")
       .update({ starred: Boolean(data.starred) })
-      .eq("id", data.id)
-      .eq("user_id", context.userId).is("org_id", null);
+      .eq("id", data.id), r.scope, context.userId);
     if (error) throw new Error("Could not update this prospect.");
     return { ok: true };
   });

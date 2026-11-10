@@ -3,18 +3,25 @@ import type { Database } from "@/integrations/supabase/types";
 import { isApprovalCurrent } from "../agents/claim";
 import { ACTIONS, LEVELS, capsFor, effectiveLevel, type Action, type Level } from "../agents/guardrails";
 type ActionContext = {supabase: SupabaseClient<Database>; userId: string};
-async function ownMission(supabase: SupabaseClient<Database>, userId: string, id: string) {
- const {data,error}=await supabase.from("agent_missions").select("*").eq("id",id).eq("user_id",userId).is("org_id", null).maybeSingle();
- if(error||!data)throw new Error("Mission not found."); return data;
+/** Web calls carry the current account; Telegram has none, so it always resolves to Personal. */
+async function account(context: ActionContext, action: "read" | "create" | "edit" = "read") {
+ const { resolveScope } = await import("../rover-scope.server");
+ return resolveScope(context, undefined, action);
+}
+async function ownMission(context: ActionContext, id: string, action: "read" | "create" | "edit" = "read") {
+ const r=await account(context, action);
+ const { applyScope }=await import("../rover-scope.server");
+ const {data,error}=await applyScope(r.read.from("agent_missions").select("*").eq("id",id),r.scope,context.userId).maybeSingle();
+ if(error||!data)throw new Error("Mission not found."); return {m:data as Database["public"]["Tables"]["agent_missions"]["Row"],r};
 }
 export async function createMissionForUser(context: ActionContext, data: any) {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("../rate-limit.server");
     await enforceRateLimit(userId, data.kind === "chat" ? "agent_chat" : "agent_mission");
-    if (data.prospectId) {
-      const { data: p } = await supabase.from("prospects").select("id").eq("id", data.prospectId).eq("user_id", userId).is("org_id", null).maybeSingle();
-      if (!p) throw new Error("Prospect not found.");
-    }
+    const r = await account(context, "create");
+    const { prospectInScope, scopedInsertValues } = await import("../rover-scope.server");
+    const cols = scopedInsertValues(r.scope, userId);
+    if (data.prospectId) await prospectInScope(r, data.prospectId, "id");
     if (data.kind === "mission") {
       const { getEntitlement } = await import("../entitlements.server");
       const { hasFeature } = await import("../plans");
@@ -28,21 +35,21 @@ export async function createMissionForUser(context: ActionContext, data: any) {
     }
     const { data: m, error } = await supabaseAdmin
       .from("agent_missions")
-      .insert({ user_id: userId, prospect_id: data.prospectId, kind: data.kind, goal: data.goal, title: data.goal.slice(0, 80), status: data.kind === "chat" ? "chat" : "planning", playbook_id: data.playbookId ?? null })
+      .insert({ ...cols, prospect_id: data.prospectId, kind: data.kind, goal: data.goal, title: data.goal.slice(0, 80), status: data.kind === "chat" ? "chat" : "planning", playbook_id: data.playbookId ?? null })
       .select("id")
       .single();
     if (error || !m) throw new Error("Could not start this mission.");
     const agents = await import("../agents/agents.server");
     try {
-      if (data.kind === "chat") await agents.handleUserMessage(userId, m.id, data.goal);
+      if (data.kind === "chat") await agents.handleUserMessage(userId, m.id, data.goal, r.scope);
       else {
-        await supabaseAdmin.from("agent_messages").insert({ user_id: userId, mission_id: m.id, agent: "user", content: data.goal });
-        await agents.planMission(userId, m.id, data.prospectId, data.goal);
+        await supabaseAdmin.from("agent_messages").insert({ ...cols, mission_id: m.id, agent: "user", content: data.goal });
+        await agents.planMission(userId, m.id, data.prospectId, data.goal, r.scope);
       }
     } catch (err) {
       const {recordAIBlock}=await import("../agents/ai-block.server");await recordAIBlock(userId,err);
       const msg = err instanceof Error ? err.message : "Planning failed.";
-      await supabaseAdmin.from("agent_messages").insert({ user_id: userId, mission_id: m.id, agent: "lead", content: `I couldn't plan this yet: ${msg}`, meta: { kind: "error" } });
+      await supabaseAdmin.from("agent_messages").insert({ ...cols, mission_id: m.id, agent: "lead", content: `I couldn't plan this yet: ${msg}`, meta: { kind: "error" } });
       const state=(err as {state?:string})?.state;
       if (data.kind === "mission") await supabaseAdmin.from("agent_missions").update({ status: state === "over_budget" ? "budget_reached" : state === "paused" ? "paused" : "failed" }).eq("id", m.id);
     }
@@ -50,16 +57,17 @@ export async function createMissionForUser(context: ActionContext, data: any) {
   }
 
 export async function sendMissionMessageForUser(context: ActionContext, data: any) {
-    await ownMission(context.supabase, context.userId, data.id);
+    const { r } = await ownMission(context, data.id, "edit");
     const { enforceRateLimit } = await import("../rate-limit.server");
     await enforceRateLimit(context.userId, "agent_chat");
     const { handleUserMessage } = await import("../agents/agents.server");
+    const { scopedInsertValues } = await import("../rover-scope.server");
     try {
-      await handleUserMessage(context.userId, data.id, data.text);
+      await handleUserMessage(context.userId, data.id, data.text, r.scope);
     } catch (err) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const {recordAIBlock}=await import("../agents/ai-block.server");await recordAIBlock(context.userId,err);
-      await supabaseAdmin.from("agent_messages").insert({ user_id: context.userId, mission_id: data.id, agent: "lead", content: `I couldn't respond: ${err instanceof Error ? err.message : "the AI service is unavailable."}`, meta: { kind: "error" } });
+      await supabaseAdmin.from("agent_messages").insert({ ...scopedInsertValues(r.scope, context.userId), mission_id: data.id, agent: "lead", content: `I couldn't respond: ${err instanceof Error ? err.message : "the AI service is unavailable."}`, meta: { kind: "error" } });
     }
     return { ok: true };
   }
@@ -68,12 +76,16 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("../rate-limit.server");
     await enforceRateLimit(userId, data.action === "reveal" ? "lead_reveal" : "write");
-    const { data: art } = await supabase.from("agent_artifacts").select("*").eq("id", data.id).eq("user_id", userId).is("org_id", null).maybeSingle();
+    const r = await account(context, "edit");
+    const { applyScope, scopedInsertValues, chargeUsage } = await import("../rover-scope.server");
+    const cols = scopedInsertValues(r.scope, userId);
+    const { data: art } = await applyScope(r.read.from("agent_artifacts").select("*").eq("id", data.id), r.scope, userId).maybeSingle();
     if (!art) throw new Error("Output not found.");
-    const m = await ownMission(supabase, userId, art.mission_id);
+    const { m } = await ownMission(context, art.mission_id, "edit");
+    const w = r.write;
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const d = (art.data ?? {}) as { channel?: string | null; contact?: Record<string, string | null> | null };
-    const lead = (content: string) => db.from("agent_messages").insert({ user_id: userId, mission_id: m.id, agent: "lead", content });
+    const lead = (content: string) => db.from("agent_messages").insert({ ...cols, mission_id: m.id, agent: "lead", content });
 
     if (data.action === "edit") {
       if (!data.body?.trim()) throw new Error("Draft cannot be empty.");
@@ -85,7 +97,7 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
       if (art.verdict === "REVISION REQUIRED") {
         // A blocked draft stays blocked until the Verifier re-checks the edited text.
         const { data: last } = await db.from("agent_tasks").select("position").eq("mission_id", m.id).order("position", { ascending: false }).limit(1);
-        await db.from("agent_tasks").insert({ user_id: userId, mission_id: m.id, agent: "verifier", instruction: `User edited "${art.title}". Re-check it.`, position: (last?.[0]?.position ?? 0) + 1 });
+        await db.from("agent_tasks").insert({ ...cols, mission_id: m.id, agent: "verifier", instruction: `User edited "${art.title}". Re-check it.`, position: (last?.[0]?.position ?? 0) + 1 });
         await db.from("agent_missions").update({ status: "running" }).eq("id", m.id);
         await lead(`You edited "${art.title}". Asking the Verifier to re-check it before it can be approved.`);
       }
@@ -104,8 +116,8 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
       const { data: last } = await db.from("agent_tasks").select("position").eq("mission_id", m.id).order("position", { ascending: false }).limit(1);
       const pos = (last?.[0]?.position ?? 0) + 1;
       await db.from("agent_tasks").insert([
-        { user_id: userId, mission_id: m.id, agent: art.agent, instruction: `User asked to revise "${art.title}". ${data.note ?? ""}`.trim(), position: pos },
-        { user_id: userId, mission_id: m.id, agent: "verifier", instruction: "Re-check the revised output.", position: pos + 1 },
+        { ...cols, mission_id: m.id, agent: art.agent, instruction: `User asked to revise "${art.title}". ${data.note ?? ""}`.trim(), position: pos },
+        { ...cols, mission_id: m.id, agent: "verifier", instruction: "Re-check the revised output.", position: pos + 1 },
       ]);
       await db.from("agent_missions").update({ status: "running" }).eq("id", m.id);
       await lead(`Sending "${art.title}" back to the team for a revision.`);
@@ -115,29 +127,29 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
     if (["approve","mark_sent","reveal"].includes(data.action)) {
       if (!isApprovalCurrent(art.approval_version,data.version)) throw new Error("Review the latest output version first.");
       const { prospectOptedOut }=await import("../agents/guardrails.server");
-      if (["outreach","follow_up"].includes(art.kind) && await prospectOptedOut(userId,m.prospect_id)) throw new Error("This prospect is opted out or do-not-contact.");
+      if (["outreach","follow_up"].includes(art.kind) && await prospectOptedOut(userId,m.prospect_id,r.scope)) throw new Error("This prospect is opted out or do-not-contact.");
     }
     if (["approve","mark_sent"].includes(data.action) && art.status === "pending" || data.action === "mark_sent") {
       const vs = await import("../verify/verify.server");
-      await vs.assertSendable(userId, null, art.id, art.body, () => vs.verifyArtifact(userId, art.id));
+      await vs.assertSendable(userId, null, art.id, art.body, () => vs.verifyArtifact(userId, art.id, false, false, r.scope), r.scope);
     }
     if (data.action === "mark_sent") {
       const { canApprove: gateSend } = await import("../agents/policy");
       if (!gateSend(art.verdict).allowed) throw new Error(gateSend(art.verdict).rule);
       if (!m.prospect_id) throw new Error("Prospect required.");
-      await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: m.prospect_id, kind: "sent", channel: d.channel ?? "email", detail: `Sent: ${art.title}` });
-      const { data: p } = await supabase.from("prospects").select("status").eq("id", m.prospect_id).maybeSingle();
-      if (p && ["New", "Reviewed", "Ready to Contact"].includes(p.status)) await supabase.from("prospects").update({ status: "Contacted" }).eq("id", m.prospect_id);
+      await w.from("prospect_activities").insert({ ...cols, prospect_id: m.prospect_id, kind: "sent", channel: d.channel ?? "email", detail: `Sent: ${art.title}` });
+      const { data: p } = await applyScope(r.read.from("prospects").select("status").eq("id", m.prospect_id), r.scope, userId).maybeSingle();
+      if (p && ["New", "Reviewed", "Ready to Contact"].includes(p.status)) await applyScope(w.from("prospects").update({ status: "Contacted" }).eq("id", m.prospect_id), r.scope, userId);
       await db.from("agent_artifacts").update({ status: "sent" }).eq("id", art.id);
       return { ok: true };
     }
     if (data.action === "reveal") {
       if (art.kind !== "contact" || !m.prospect_id) throw new Error("Only prospect contacts can be revealed.");
       const prospectId=m.prospect_id;
-      const { chargeOnce, UsageError } = await import("../usage.server");
+      const { UsageError } = await import("../usage.server");
       try {
-      return await chargeOnce(userId, "lead_reveal", `agent_reveal:${art.id}`, art.id, async () => {
-      const { data: p } = await supabase.from("prospects").select("business_name,website").eq("id", prospectId).maybeSingle();
+      return await chargeUsage(r.scope, userId, "lead_reveal", `agent_reveal:${art.id}`, art.id, async () => {
+      const { data: p } = await applyScope(r.read.from("prospects").select("business_name,website").eq("id", prospectId), r.scope, userId).maybeSingle();
       const name = (d.contact?.["name"] ?? "").split(" ");
       const { webRevealLead } = await import("../leads.server");
       const found = await webRevealLead({ company_name: p?.business_name ?? null, company_website: p?.website ?? null, company_domain: null, first_name: name[0] ?? null, last_name: name.slice(1).join(" ") || null }).catch(() => null);
@@ -148,7 +160,7 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
       }
       const generic = /^(info|hello|contact|admin|office|enquiries|support|sales|team)@/i.test(email);
       await db.from("agent_artifacts").update({ data: { ...d, contact: { ...(d.contact ?? {}), email, email_type: generic ? "generic" : "probable" } } as never }).eq("id", art.id);
-      await db.from("agent_usage_events").insert({ user_id: userId, mission_id: m.id, agent: "scout", kind: "contact_credit" });
+      await db.from("agent_usage_events").insert({ user_id: userId, mission_id: m.id, agent: "scout", kind: "contact_credit" }); // usage is the acting user's
       await lead(`Found a publicly listed ${generic ? "generic company" : "business"} email. 1 contact credit used.${generic ? " This is a shared inbox, not a verified direct contact." : " It's listed publicly but not independently verified."}`);
       return { charge: true, value: { ok: true, found: true } };
       });
@@ -173,19 +185,19 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
       const ent = await getEntitlement(supabase, userId);
       const channel = art.kind === "follow_up" ? "follow_up" : d.channel || "email";
       if (!channelAllowed(ent.plan, channel)) throw new Error("This channel needs the Starter plan. The draft stays in Mission Outputs.");
-      await supabase.from("outreach_messages").upsert({ user_id: userId, prospect_id: m.prospect_id, channel, content: art.body, tone: null }, { onConflict: "prospect_id,channel" });
+      await w.from("outreach_messages").upsert({ ...cols, prospect_id: m.prospect_id, channel, content: art.body, tone: null }, { onConflict: "prospect_id,channel" });
     } else {
       const label = art.kind === "contact" ? "Contact" : art.kind === "opportunity" ? "Opportunity analysis" : "Research";
       const contact = d.contact ? `\n${Object.entries(d.contact).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}` : "";
-      await supabase.from("prospect_notes").insert({ user_id: userId, prospect_id: m.prospect_id, content: `[Rover Team · ${label}] ${art.title}${contact}\n\n${body}`.slice(0, 4000) });
+      await w.from("prospect_notes").insert({ ...cols, prospect_id: m.prospect_id, content: `[Rover Team · ${label}] ${art.title}${contact}\n\n${body}`.slice(0, 4000) });
       if (art.kind === "opportunity") {
         const score = Number(/Score:\s*(\d{1,3})/i.exec(art.body)?.[1]);
         if (Number.isFinite(score) && score >= 0 && score <= 100) {
-          await supabase.from("prospects").update({ opportunity_score: score, priority: score >= 80 ? "High" : score >= 60 ? "Medium" : "Low" }).eq("id", m.prospect_id);
+          await applyScope(w.from("prospects").update({ opportunity_score: score, priority: score >= 80 ? "High" : score >= 60 ? "Medium" : "Low" }).eq("id", m.prospect_id), r.scope, userId);
         }
       }
     }
-    await supabase.from("prospect_activities").insert({ user_id: userId, prospect_id: m.prospect_id, kind: "note", detail: `Approved Rover Team output: ${art.title}` });
+    await w.from("prospect_activities").insert({ ...cols, prospect_id: m.prospect_id, kind: "note", detail: `Approved Rover Team output: ${art.title}` });
     return { ok: true };
   }
 
@@ -208,24 +220,26 @@ export async function saveTeamRulesForUser(context: ActionContext, data: any) {
 
 export async function decideAgentActionForUser(context: ActionContext, data: any) {
   const {enforceRateLimit}=await import("../rate-limit.server");await enforceRateLimit(context.userId,"write");
-  const {data:a}=await context.supabase.from("agent_action_approvals").select("*").eq("id",data.id).eq("user_id",context.userId).maybeSingle();if(!a||a.status!=="pending"||a.version!==data.version)throw new Error("Approval changed. Refresh and review the current version.");
-  const {data:missionRow}=await context.supabase.from("agent_missions").select("prospect_id").eq("id",a.mission_id).eq("user_id",context.userId).is("org_id", null).maybeSingle();
+  // Approvals belong to the mission's creator; client-account staff may decide them once the mission is in their scope.
+  const {data:a}=await context.supabase.from("agent_action_approvals").select("*").eq("id",data.id).maybeSingle();if(!a||a.status!=="pending"||a.version!==data.version)throw new Error("Approval changed. Refresh and review the current version.");
+  const {m:missionRow,r}=await ownMission(context,a.mission_id,"edit").catch(()=>{throw new Error("Approval changed. Refresh and review the current version.");});
+  if(r.scope.kind==="personal"&&a.user_id!==context.userId)throw new Error("Approval changed. Refresh and review the current version.");
   const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");
   if(data.action==="edit"){
     if(!data.body?.trim())throw new Error("Instruction cannot be empty.");
     const {error}=await db.from("agent_action_approvals").update({body:data.body,version:a.version+1,status:"pending"}).eq("id",a.id).eq("version",a.version);if(error)throw new Error("Could not edit approval.");
     if(a.task_id) {
-      const {data:task}=await db.from("agent_tasks").select("pending_output").eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null).maybeSingle();
+      const {data:task}=await db.from("agent_tasks").select("pending_output").eq("id",a.task_id).eq("mission_id",a.mission_id).maybeSingle();
       const output=task?.pending_output as {artifact?:{body:string};note?:string;records?:unknown[]}|null;
-      if(output && a.action_type==="draft_create" && output.artifact) {const before=output.artifact.body;output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);const {recordDraftEdit}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await recordDraftEdit(context.userId,a.mission_id,taskRow?.agent??"writer",null,before,data.body,missionRow?.prospect_id??null);}
-      else if(output && a.action_type==="record_create") {let records:unknown;try{records=JSON.parse(data.body);}catch{throw new Error("Record approval must contain valid company data.");}if(!Array.isArray(records)||records.length>25)throw new Error("Review at most 25 records.");output.records=records;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);}
-      else if(output && a.action_type==="note_write") {output.note=data.body.slice(0,500);await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);}
-      else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);
+      if(output && a.action_type==="draft_create" && output.artifact) {const before=output.artifact.body;output.artifact.body=data.body;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("mission_id",a.mission_id);const {recordDraftEdit}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await recordDraftEdit(context.userId,a.mission_id,taskRow?.agent??"writer",null,before,data.body,missionRow?.prospect_id??null);}
+      else if(output && a.action_type==="record_create") {let records:unknown;try{records=JSON.parse(data.body);}catch{throw new Error("Record approval must contain valid company data.");}if(!Array.isArray(records)||records.length>25)throw new Error("Review at most 25 records.");output.records=records;await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("mission_id",a.mission_id);}
+      else if(output && a.action_type==="note_write") {output.note=data.body.slice(0,500);await db.from("agent_tasks").update({pending_output:output as never}).eq("id",a.task_id).eq("mission_id",a.mission_id);}
+      else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("mission_id",a.mission_id);
     }
   }else{
     const {data:changed,error}=await db.from("agent_action_approvals").update({status:data.action==="approve"?"approved":"rejected"}).eq("id",a.id).eq("version",a.version).eq("status","pending").select("id");if(error||!changed?.length)throw new Error("Approval changed.");
-    if(data.action==="reject"&&a.task_id){await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("user_id",context.userId).is("org_id", null);if(data.reason?.trim()){const {learnFromRejection}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await learnFromRejection(context.userId,a.mission_id,taskRow?.agent??"writer",data.reason,null,missionRow?.prospect_id??null);}}
-    await db.from("agent_missions").update({status:"running"}).eq("id",a.mission_id).eq("user_id",context.userId).is("org_id", null).eq("status","waiting_approval");
+    if(data.action==="reject"&&a.task_id){await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("mission_id",a.mission_id);if(data.reason?.trim()){const {learnFromRejection}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await learnFromRejection(context.userId,a.mission_id,taskRow?.agent??"writer",data.reason,null,missionRow?.prospect_id??null);}}
+    await db.from("agent_missions").update({status:"running"}).eq("id",a.mission_id).eq("status","waiting_approval");
   }
   const {auditAction}=await import("../agents/guardrails.server");await auditAction(context.userId,a.mission_id,"user",a.action_type as Action,data.action,`human_${data.action}:version_${a.version}`,a.task_id??undefined);
   return {ok:true};

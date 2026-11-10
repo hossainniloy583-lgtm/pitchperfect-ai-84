@@ -442,6 +442,13 @@
       "when": 1794298256763,
       "tag": "0062_rover_agency_a1a_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1794301685790,
+      "tag": "0063_rover_agency_a1b_scope",
+      "breakpoints": true
     }
   ]
 }

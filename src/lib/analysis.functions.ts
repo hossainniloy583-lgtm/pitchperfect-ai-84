@@ -153,9 +153,8 @@ export const analyzeProspect = createServerFn({ method: "POST" })
         { onConflict: "prospect_id,channel" },
       ).select("id").maybeSingle();
       if (saved) await recordKnowledgeUse(userId, "outreach", saved.id, knowledge.ids);
-      if (client) continue; // the Court docket is personal until A1b; client drafts keep their claim check
       const { verifyOutreach } = await import("./verify/verify.server");
-      await verifyOutreach(userId, prospect.id, channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown"));
+      await verifyOutreach(userId, prospect.id, channel, true, false, r.scope).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown"));
     }
 
     return { charge: true, value: { analysis_id: analysis.id, website_fetched: Boolean(snapshot?.ok) } };
@@ -264,7 +263,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
     );
     if (error) throw new Error("Could not save the message.");
     { const { data: row } = await applyScope(r.read.from("outreach_messages").select("id").eq("prospect_id", prospect.id), r.scope, userId).eq("channel", data.channel).maybeSingle(); await recordKnowledgeUse(userId, "outreach", (row as { id: string } | null)?.id ?? null, knowledge.ids); }
-    if (!client) { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
+    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(userId, prospect.id, data.channel, true, false, r.scope).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { charge: true, value: { content, verification, used_knowledge: knowledge.ids } };
       });
     } catch (e) {
@@ -310,6 +309,6 @@ export const saveOutreach = createServerFn({ method: "POST" })
       const { learnFromDraftEdit } = await import("./knowledge-learning.server");
       await learnFromDraftEdit(context.userId, "writer", null, before.content, data.content.slice(0, 8000), { prospectId: data.prospect_id }).catch(() => {});
     }
-    if (!client) { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(context.userId, data.prospect_id, data.channel, true).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
+    { const { verifyOutreach } = await import("./verify/verify.server"); await verifyOutreach(context.userId, data.prospect_id, data.channel, true, false, r.scope).catch((e) => console.error("verify outreach failed", e instanceof Error ? e.message : "unknown")); }
     return { ok: true, verification };
   });

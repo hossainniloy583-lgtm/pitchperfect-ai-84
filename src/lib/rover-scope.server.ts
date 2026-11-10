@@ -16,8 +16,24 @@ export class ScopeError extends Error {}
 
 export type Resolved = { scope: Scope; role: string | null; userId: string; read: Db; write: Db };
 
-export async function resolveScope(context: Ctx, input: ScopeInput | undefined, action: ScopeAction = "read"): Promise<Resolved> {
+/** The browser's current account (x-rover-account), only inside a browser-initiated server-function request. */
+export async function requestedAccount(): Promise<ScopeInput> {
+  try {
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const { ACCOUNT_HEADER, decodeAccountHeader } = await import("./account-current");
+    return decodeAccountHeader(getRequestHeader(ACCOUNT_HEADER)) ?? null;
+  } catch {
+    return null; // no request (cron, tests): Personal
+  }
+}
+
+/**
+ * input: explicit scope; null = Personal; undefined = the account the browser is currently in (request header).
+ * Either way the caller's role on that client is re-checked here, so the header grants nothing by itself.
+ */
+export async function resolveScope(context: Ctx, inputArg: ScopeInput | undefined, action: ScopeAction = "read"): Promise<Resolved> {
   const user = context.supabase as Db;
+  const input = inputArg === undefined ? await requestedAccount() : inputArg;
   if (!input) return { scope: { kind: "personal" }, role: null, userId: context.userId, read: user, write: user };
   const { data: role, error } = await user.rpc("rover_scope_role", { _org: input.orgId, _space: input.spaceId });
   if (error || !role) throw new ScopeError("You don't have access to that client account.");
@@ -25,6 +41,9 @@ export async function resolveScope(context: Ctx, input: ScopeInput | undefined, 
   const write = action === "read" ? user : ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as Db);
   return { scope: { kind: "client", orgId: input.orgId, spaceId: input.spaceId }, role: role as string, userId: context.userId, read: user, write };
 }
+
+/** Scope of an existing row (its org/space columns). */
+export { scopeOfRow } from "./rover-scope";
 
 /** Load one prospect inside the resolved scope or fail. Children of it can then be read/written in the same scope. */
 export async function prospectInScope(r: Resolved, prospectId: string, columns = "*") {

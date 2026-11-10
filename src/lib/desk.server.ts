@@ -2,6 +2,7 @@
 // One run per monitor per local day (unique key), bounded by per-account daily/monthly check budgets,
 // pause switch and cancellation. Page checks are plain fetches — no AI calls, no credits charged.
 import { budgetDecision, detectSignals, localDate, safeTimeZone } from "./desk";
+import { applyScope, scopedInsertValues, scopeOfRow } from "./rover-scope";
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -40,7 +41,9 @@ export async function runMonitor(monitorId: string, nowIso = new Date().toISOStr
     return { monitor_id: m.id, outcome: decision, signals: 0 };
   }
 
-  const { data: p } = await db.from("prospects").select("id,website").eq("id", m.prospect_id).eq("user_id", m.user_id).is("org_id", null).maybeSingle();
+  // A monitor runs in the account it was approved in (client monitors keep their client scope).
+  const sc = scopeOfRow(m);
+  const { data: p } = await applyScope(db.from("prospects").select("id,website").eq("id", m.prospect_id), sc, m.user_id).maybeSingle();
   if (!p) {
     await db.from("signal_monitors").update({ status: "cancelled" }).eq("id", m.id);
     return { monitor_id: m.id, outcome: "no_prospect", signals: 0 };
@@ -85,7 +88,7 @@ export async function runMonitor(monitorId: string, nowIso = new Date().toISOStr
   let written = 0;
   if (det.signals.length) {
     const { data } = await db.from("signals").upsert(
-      det.signals.map((sig) => ({ user_id: m.user_id, prospect_id: p.id, kind: sig.kind, summary: sig.summary, excerpt: sig.excerpt, source_url: sourceUrl, checked_at: checkedAt, confidence: sig.confidence, dedupe_key: sig.dedupe_key })),
+      det.signals.map((sig) => ({ ...scopedInsertValues(sc, m.user_id), prospect_id: p.id, kind: sig.kind, summary: sig.summary, excerpt: sig.excerpt, source_url: sourceUrl, checked_at: checkedAt, confidence: sig.confidence, dedupe_key: sig.dedupe_key })),
       { onConflict: "user_id,dedupe_key", ignoreDuplicates: true },
     ).select("id");
     written = data?.length ?? 0;
@@ -98,7 +101,7 @@ export async function runMonitor(monitorId: string, nowIso = new Date().toISOStr
 /** Scheduler entry: due monitors, small bounded batch. */
 export async function runDueMonitors(limit = 25, budgetMs = 40_000) {
   const db = await admin();
-  const { data } = await db.from("signal_monitors").select("id").eq("status", "active").is("org_id", null).lte("next_run_at", new Date().toISOString()).order("next_run_at").limit(limit);
+  const { data } = await db.from("signal_monitors").select("id").eq("status", "active").lte("next_run_at", new Date().toISOString()).order("next_run_at").limit(limit);
   const started = Date.now();
   const results: MonitorResult[] = [];
   for (const r of data ?? []) {

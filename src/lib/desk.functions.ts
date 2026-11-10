@@ -16,6 +16,11 @@ export const getDesk = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase: sb, userId } = context;
     const { loadSettings } = await import("./desk.server");
+    const { resolveScope, applyScope, scopedInsertValues } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "read");
+    const sc = r.scope;
+    const client = sc.kind === "client";
+    const dnc = sb.from("business_facts").select("value,label").eq("section", "do_not_contact").eq("status", "confirmed").is("forgotten_at", null);
     const db = await admin();
     let settings = await loadSettings(userId);
     // First visit: adopt the browser's time zone if valid (unknown zones fall back to UTC).
@@ -24,15 +29,17 @@ export const getDesk = createServerFn({ method: "POST" })
       settings = await loadSettings(userId);
     }
     const [p, a, m, d, an, s, f, al, mon] = await Promise.all([
-      sb.from("prospects").select("id,business_name,status,opportunity_score,updated_at,outcome,website").eq("user_id", userId).is("org_id", null).limit(1000),
-      sb.from("prospect_activities").select("prospect_id,kind,due_at,created_at").eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }).limit(2000),
-      sb.from("agent_missions").select("id,prospect_id,title,status,updated_at").eq("user_id", userId).is("org_id", null).in("status", ["needs_input", "paused", "failed"]).limit(100),
-      sb.from("deals").select("prospect_id,title,value,currency,outcome,updated_at").eq("user_id", userId).is("org_id", null).limit(500),
-      sb.from("analyses").select("prospect_id,created_at").eq("user_id", userId).is("org_id", null).order("created_at", { ascending: false }).limit(2000),
-      sb.from("signals").select("id,prospect_id,kind,summary,source_url,checked_at,confidence,status").eq("user_id", userId).is("org_id", null).in("status", ["new", "seen"]).order("checked_at", { ascending: false }).limit(100),
-      sb.from("business_facts").select("value,label").eq("user_id", userId).eq("section", "do_not_contact").eq("status", "confirmed").is("forgotten_at", null).limit(200),
-      sb.from("desk_alerts").select("alert_key,last_shown_at,snoozed_until,dismissed").eq("user_id", userId).is("org_id", null).limit(2000),
-      sb.from("signal_monitors").select("prospect_id,status,last_run_at,next_run_at").eq("user_id", userId).is("org_id", null).limit(1000),
+      applyScope(sb.from("prospects").select("id,business_name,status,opportunity_score,updated_at,outcome,website"), sc, userId).limit(1000),
+      applyScope(sb.from("prospect_activities").select("prospect_id,kind,due_at,created_at"), sc, userId).order("created_at", { ascending: false }).limit(2000),
+      applyScope(sb.from("agent_missions").select("id,prospect_id,title,status,updated_at"), sc, userId).in("status", ["needs_input", "paused", "failed"]).limit(100),
+      applyScope(sb.from("deals").select("prospect_id,title,value,currency,outcome,updated_at"), sc, userId).limit(500),
+      applyScope(sb.from("analyses").select("prospect_id,created_at"), sc, userId).order("created_at", { ascending: false }).limit(2000),
+      // Client alerts are visible to every staff member with access to that client.
+      applyScope(sb.from("signals").select("id,prospect_id,kind,summary,source_url,checked_at,confidence,status"), sc, userId).in("status", ["new", "seen"]).order("checked_at", { ascending: false }).limit(100),
+      (client ? dnc.eq("org_id", sc.orgId).or(`space_id.is.null,space_id.eq.${sc.spaceId}`) : dnc.eq("user_id", userId).is("org_id", null)).limit(200),
+      // Snooze/dismiss state stays per person, inside the current account.
+      applyScope(sb.from("desk_alerts").select("alert_key,last_shown_at,snoozed_until,dismissed"), sc, userId).eq("user_id", userId).limit(2000),
+      applyScope(sb.from("signal_monitors").select("prospect_id,status,last_run_at,next_run_at"), sc, userId).limit(1000),
     ]);
     const prospects = p.data ?? [];
     const optedOut = new Set(prospects.filter(x=>isOptedOut(x,f.data??[])).map(x=>x.id));
@@ -50,15 +57,16 @@ export const getDesk = createServerFn({ method: "POST" })
       visible.push(item);
     }
     if (fresh.length) {
-      await db.from("desk_alerts").upsert(fresh.map((i) => ({ user_id: userId, alert_key: i.key, kind: i.kind, prospect_id: i.prospect_id, last_shown_at: now })), { onConflict: "user_id,alert_key" });
+      await db.from("desk_alerts").upsert(fresh.map((i) => ({ ...scopedInsertValues(sc, userId), alert_key: i.key, kind: i.kind, prospect_id: i.prospect_id, last_shown_at: now })), { onConflict: "user_id,alert_key" });
     }
 
     // Morning brief: written once per local day, then read back unchanged.
     const today = localDate(now, settings.timezone);
     const counts: Record<string, number> = {};
     for (const i of visible) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
-    await db.from("daily_briefs").upsert({ user_id: userId, brief_date: today, timezone: settings.timezone, items: { counts, top: visible.slice(0, 3).map((i) => ({ title: i.title, prospect: i.prospect, why_now: i.why_now, observed_at: i.observed_at, source: i.source.label })), generated_at: now } as never }, { onConflict: "user_id,brief_date", ignoreDuplicates: true });
-    const { data: brief } = await sb.from("daily_briefs").select("brief_date,timezone,items,created_at").eq("user_id", userId).eq("brief_date", today).maybeSingle();
+    // The morning brief is personal (Telegram + Work Desk); client accounts never write into it.
+    if (!client) await db.from("daily_briefs").upsert({ user_id: userId, brief_date: today, timezone: settings.timezone, items: { counts, top: visible.slice(0, 3).map((i) => ({ title: i.title, prospect: i.prospect, why_now: i.why_now, observed_at: i.observed_at, source: i.source.label })), generated_at: now } as never }, { onConflict: "user_id,brief_date", ignoreDuplicates: true });
+    const { data: brief } = client ? { data: null } : await sb.from("daily_briefs").select("brief_date,timezone,items,created_at").eq("user_id", userId).eq("brief_date", today).maybeSingle();
 
     const monitors = mon.data ?? [];
     return {
@@ -87,9 +95,12 @@ export const snoozeDeskItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ key: z.string().min(3).max(300), kind: z.string().max(40), prospect_id: z.string().uuid(), days: z.number().int().min(0).max(90) }).parse(d))
   .handler(async ({ data, context }) => {
+    const { resolveScope, prospectInScope, scopedInsertValues } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "read");
+    await prospectInScope(r, data.prospect_id, "id");
     const db = await admin();
     const until = data.days ? new Date(Date.now() + data.days * 86_400_000).toISOString() : null;
-    await db.from("desk_alerts").upsert({ user_id: context.userId, alert_key: data.key, kind: data.kind, prospect_id: data.prospect_id, snoozed_until: until, dismissed: data.days === 0 }, { onConflict: "user_id,alert_key" });
+    await db.from("desk_alerts").upsert({ ...scopedInsertValues(r.scope, context.userId), alert_key: data.key, kind: data.kind, prospect_id: data.prospect_id, snoozed_until: until, dismissed: data.days === 0 }, { onConflict: "user_id,alert_key" });
     return { ok: true };
   });
 
@@ -98,13 +109,19 @@ export const setSignalMonitor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ prospect_id: z.string().uuid(), on: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: own } = await context.supabase.from("prospects").select("id").eq("id", data.prospect_id).eq("user_id", context.userId).is("org_id", null).maybeSingle();
-    if (!own) throw new Error("Prospect not found.");
+    const { resolveScope, prospectInScope, applyScope, scopedInsertValues } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "edit");
+    await prospectInScope(r, data.prospect_id, "id");
     const db = await admin();
     if (data.on) {
-      await db.from("signal_monitors").upsert({ user_id: context.userId, prospect_id: data.prospect_id, status: "active", approved_at: new Date().toISOString(), next_run_at: new Date().toISOString() }, { onConflict: "user_id,prospect_id" });
+      // One watch per client prospect: if a colleague already watches it, reuse theirs (their check budget).
+      if (r.scope.kind === "client") {
+        const { data: existing } = await applyScope(db.from("signal_monitors").select("id").eq("prospect_id", data.prospect_id).eq("status", "active"), r.scope, context.userId).limit(1);
+        if (existing?.length) return { ok: true };
+      }
+      await db.from("signal_monitors").upsert({ ...scopedInsertValues(r.scope, context.userId), prospect_id: data.prospect_id, status: "active", approved_at: new Date().toISOString(), next_run_at: new Date().toISOString() }, { onConflict: "user_id,prospect_id" });
     } else {
-      await db.from("signal_monitors").update({ status: "cancelled" }).eq("user_id", context.userId).is("org_id", null).eq("prospect_id", data.prospect_id);
+      await applyScope(db.from("signal_monitors").update({ status: "cancelled" }).eq("prospect_id", data.prospect_id), r.scope, context.userId);
     }
     return { ok: true };
   });
@@ -114,8 +131,10 @@ export const markSignal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid(), status: z.enum(["seen", "dismissed", "false_positive"]) }).parse(d))
   .handler(async ({ data, context }) => {
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "edit");
     const db = await admin();
-    await db.from("signals").update({ status: data.status }).eq("id", data.id).eq("user_id", context.userId).is("org_id", null);
+    await applyScope(db.from("signals").update({ status: data.status }).eq("id", data.id), r.scope, context.userId);
     return { ok: true };
   });
 
@@ -124,7 +143,9 @@ export const checkSignalsNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ prospect_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: m } = await context.supabase.from("signal_monitors").select("id,status").eq("user_id", context.userId).is("org_id", null).eq("prospect_id", data.prospect_id).maybeSingle();
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "edit");
+    const { data: m } = await applyScope(r.read.from("signal_monitors").select("id,status").eq("prospect_id", data.prospect_id).eq("status", "active"), r.scope, context.userId).limit(1).maybeSingle();
     if (!m || m.status !== "active") throw new Error("Turn on watching for this prospect first.");
     const { runMonitor } = await import("./desk.server");
     return runMonitor(m.id);

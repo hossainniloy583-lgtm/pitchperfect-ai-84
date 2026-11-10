@@ -51,3 +51,8 @@ export function scopeKey(scope: Scope): string {
 export function toScopeInput(account: { orgId: string; spaceId: string } | null | undefined): ScopeInput {
   return account ? { orgId: account.orgId, spaceId: account.spaceId } : undefined;
 }
+
+/** The scope a stored row belongs to (org_id + space_id = client, otherwise personal). */
+export function scopeOfRow(row: { org_id?: string | null; space_id?: string | null } | null | undefined): Scope {
+  return row?.org_id && row.space_id ? { kind: "client" as const, orgId: row.org_id, spaceId: row.space_id } : PERSONAL;
+}

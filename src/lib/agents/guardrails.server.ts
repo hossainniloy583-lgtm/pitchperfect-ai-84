@@ -58,12 +58,15 @@ export async function notebookContext(userId: string, agent: string) {
   const { orderNotesForPrompt } = await import("./learning");
   return fenceUntrusted({notebook:orderNotesForPrompt(data??[])});
 }
-export async function prospectOptedOut(userId: string, prospectId: string | null) {
+export async function prospectOptedOut(userId: string, prospectId: string | null, scope: import("../rover-scope").Scope = { kind: "personal" }) {
   if(!prospectId) return false;
   const sb=await db();
+  const { applyScope } = await import("../rover-scope");
+  // Client accounts check the org's do-not-contact facts (org-wide + that client); personal checks the owner's own.
+  const facts=sb.from("business_facts").select("label,value").eq("section","do_not_contact").eq("status","confirmed").is("forgotten_at",null);
   const [{data:p,error},{data:f,error:fe}]=await Promise.all([
-    sb.from("prospects").select("business_name,website,outcome").eq("id",prospectId).eq("user_id",userId).is("org_id", null).maybeSingle(),
-    sb.from("business_facts").select("label,value").eq("user_id",userId).eq("section","do_not_contact").eq("status","confirmed").is("forgotten_at",null)
+    applyScope(sb.from("prospects").select("business_name,website,outcome").eq("id",prospectId),scope,userId).maybeSingle(),
+    scope.kind==="client"?facts.eq("org_id",scope.orgId).or(`space_id.is.null,space_id.eq.${scope.spaceId}`):facts.eq("user_id",userId).is("org_id",null)
   ]);
   if(error||fe||!p) return true;
   const { optedOut }=await import("../desk");

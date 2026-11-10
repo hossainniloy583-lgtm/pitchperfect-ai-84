@@ -579,9 +579,11 @@ export type Database = {
           max_runs_per_day: number
           name: string
           next_run_at: string | null
+          org_id: string | null
           playbook_id: string | null
           schedule: Json
           scope: Json
+          space_id: string | null
           status: string
           trigger_kind: string
           updated_at: string
@@ -599,9 +601,11 @@ export type Database = {
           max_runs_per_day?: number
           name: string
           next_run_at?: string | null
+          org_id?: string | null
           playbook_id?: string | null
           schedule?: Json
           scope?: Json
+          space_id?: string | null
           status?: string
           trigger_kind: string
           updated_at?: string
@@ -619,15 +623,32 @@ export type Database = {
           max_runs_per_day?: number
           name?: string
           next_run_at?: string | null
+          org_id?: string | null
           playbook_id?: string | null
           schedule?: Json
           scope?: Json
+          space_id?: string | null
           status?: string
           trigger_kind?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "agent_routines_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_routines_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
       }
       agent_runner_config: {
         Row: {
@@ -5438,6 +5459,82 @@ export type Database = {
         }
         Relationships: []
       }
+      verifier_org_rulebooks: {
+        Row: {
+          copied_from: string | null
+          created_at: string
+          created_by: string | null
+          org_id: string
+          snapshot: Json
+          version: number
+        }
+        Insert: {
+          copied_from?: string | null
+          created_at?: string
+          created_by?: string | null
+          org_id: string
+          snapshot?: Json
+          version: number
+        }
+        Update: {
+          copied_from?: string | null
+          created_at?: string
+          created_by?: string | null
+          org_id?: string
+          snapshot?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verifier_org_rulebooks_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      verifier_org_rules: {
+        Row: {
+          config: Json
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          id: string
+          kind: string
+          org_id: string
+          severity: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          kind: string
+          org_id: string
+          severity?: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          kind?: string
+          org_id?: string
+          severity?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verifier_org_rules_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       verifier_rulebooks: {
         Row: {
           created_at: string
@@ -5948,6 +6045,7 @@ export type Database = {
         Returns: Json
       }
       rover_move_to_personal: { Args: { _ids: string[] }; Returns: Json }
+      rover_org_staff: { Args: { _org: string }; Returns: boolean }
       rover_scope_readable: {
         Args: { _org: string; _space: string }
         Returns: boolean
