@@ -2,31 +2,38 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+// Agency A1b: every lead-finder function follows the current account (resolveScope reads the browser's account
+// header and re-checks the caller's role). Client rows are read through the caller's RLS client and written by the
+// service role only after that check; Personal behaves exactly as before.
+async function scoped(context: { supabase: unknown; userId: string }, action: "read" | "create" | "edit" | "delete" = "read") {
+  const m = await import("./rover-scope.server");
+  return { ...(await m.resolveScope(context, undefined, action)), applyScope: m.applyScope, scopedInsertValues: m.scopedInsertValues };
+}
+
 export const listLeadChats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase
-      .from("lead_chats")
-      .select("id, title, updated_at")
-      .is("org_id", null)
+    const r = await scoped(context);
+    const { data } = await r.applyScope(r.read.from("lead_chats").select("id, title, updated_at"), r.scope, r.userId)
       .order("updated_at", { ascending: false })
       .limit(50);
-    return data ?? [];
+    return (data ?? []) as { id: string; title: string; updated_at: string }[];
   });
 
 export const getLeadChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const r = await scoped(context);
     const [chat, msgs, leads] = await Promise.all([
-      context.supabase.from("lead_chats").select("*").eq("id", data.id).is("org_id", null).maybeSingle(),
+      r.applyScope(context.supabase.from("lead_chats").select("*"), r.scope, r.userId).eq("id", data.id).maybeSingle(),
       context.supabase.from("lead_chat_messages").select("*").eq("chat_id", data.id).order("created_at"),
-      context.supabase.from("leads").select("*").eq("chat_id", data.id).is("org_id", null).order("created_at"),
+      r.applyScope(context.supabase.from("leads").select("*"), r.scope, r.userId).eq("chat_id", data.id).order("created_at"),
     ]);
     if (!chat.data) throw new Error("Chat not found");
     // Never send contact details for leads that have not been revealed.
     const safe = (leads.data ?? []).map((l) => (l.revealed ? l : { ...l, email: null, phone: null, email_status: null }));
-    return { chat: chat.data, messages: msgs.data ?? [], leads: safe };
+    return { chat: chat.data, messages: chat.data ? msgs.data ?? [] : [], leads: safe };
   });
 
 export const deleteLeadChat = createServerFn({ method: "POST" })
@@ -35,7 +42,8 @@ export const deleteLeadChat = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    await context.supabase.from("lead_chats").delete().eq("id", data.id);
+    const r = await scoped(context, "delete");
+    await r.applyScope(r.write.from("lead_chats").delete(), r.scope, r.userId).eq("id", data.id);
     return { ok: true };
   });
 
@@ -48,6 +56,7 @@ export const getLeadUsage = createServerFn({ method: "GET" })
   });
 
 const JOB_COLUMNS = "id, chat_id, status, stage, found, source, error_code, attempts, next_attempt_at, timings, created_at, updated_at, finished_at";
+type JobRow = { id: string; chat_id: string; status: string; stage: string; found: number; source: string | null; error_code: string | null; attempts: number; next_attempt_at: string | null; timings: Record<string, number> | null; created_at: string; updated_at: string; finished_at: string | null };
 
 /** Creates (or returns the existing) search job for an idempotency key. Never runs providers itself. */
 export const startLeadSearch = createServerFn({ method: "POST" })
@@ -62,44 +71,48 @@ export const startLeadSearch = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }): Promise<JobRow> => {
     const { supabase, userId } = context;
+    const r = await scoped(context, "create");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: existing } = await supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("idempotency_key", data.idempotencyKey).maybeSingle();
-    if (existing) return existing;
+    const byKey = () => r.applyScope(supabase.from("lead_search_jobs").select(JOB_COLUMNS), r.scope, userId).eq("idempotency_key", data.idempotencyKey).maybeSingle();
+    const { data: existing } = await byKey();
+    if (existing) return existing as JobRow;
 
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "lead_search", "You're searching very quickly. Please wait a moment and try again.");
 
-    if (data.workspaceId) {
-      const { data: ws } = await supabase.from("client_workspaces").select("id").eq("id", data.workspaceId).maybeSingle();
+    // Legacy client workspaces are a Personal-only concept; client accounts never carry one.
+    const workspaceId = r.scope.kind === "personal" ? data.workspaceId ?? null : null;
+    if (workspaceId) {
+      const { data: ws } = await supabase.from("client_workspaces").select("id").eq("id", workspaceId).maybeSingle();
       if (!ws) throw new Error("Workspace not found");
     }
     let chatId = data.chatId ?? null;
     if (chatId) {
-      const { data: c } = await supabase.from("lead_chats").select("id").eq("id", chatId).is("org_id", null).maybeSingle();
+      const { data: c } = await r.applyScope(supabase.from("lead_chats").select("id"), r.scope, userId).eq("id", chatId).maybeSingle();
       if (!c) throw new Error("Chat not found");
       // One active search per chat: return it instead of starting a parallel duplicate.
       const { data: active } = await supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("chat_id", chatId).in("status", ["queued", "running"]).limit(1).maybeSingle();
-      if (active) return active;
+      if (active) return active as JobRow;
     } else {
-      const { data: c, error } = await supabase.from("lead_chats").insert({ user_id: userId, title: data.message.slice(0, 60) }).select("id").single();
+      const { data: c, error } = await r.write.from("lead_chats").insert({ ...r.scopedInsertValues(r.scope, userId), title: data.message.slice(0, 60) }).select("id").single();
       if (error || !c) throw new Error("Could not start chat");
-      chatId = c.id;
+      chatId = c.id as string;
     }
     const { data: job, error } = await supabaseAdmin
       .from("lead_search_jobs")
-      .insert({ user_id: userId, chat_id: chatId, workspace_id: data.workspaceId ?? null, idempotency_key: data.idempotencyKey, message: data.message })
+      .insert({ ...r.scopedInsertValues(r.scope, userId), chat_id: chatId!, workspace_id: workspaceId, idempotency_key: data.idempotencyKey, message: data.message })
       .select(JOB_COLUMNS)
       .single();
     if (error || !job) {
       // Lost a race with the same key: return the winner.
-      const { data: again } = await supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("idempotency_key", data.idempotencyKey).maybeSingle();
-      if (again) return again;
+      const { data: again } = await byKey();
+      if (again) return again as JobRow;
       throw new Error("Could not start search");
     }
-    await supabase.from("lead_chat_messages").insert({ chat_id: chatId, user_id: userId, role: "user", content: data.message });
-    return job;
+    await r.write.from("lead_chat_messages").insert({ chat_id: chatId, user_id: userId, role: "user", content: data.message });
+    return job as JobRow;
   });
 
 /** Runs (or resumes) a job. Safe to call repeatedly: claims prevent double work. */
@@ -109,38 +122,41 @@ export const runLeadSearch = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "lead_search_run");
+    const r = await scoped(context, "create");
     const { runLeadSearchJob } = await import("./lead-search.server");
-    return runLeadSearchJob(data.jobId, context.userId);
+    return runLeadSearchJob(data.jobId, context.userId, r.scope);
   });
 
 export const getLeadSearchJob = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { jobId: string }) => z.object({ jobId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: job } = await context.supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("id", data.jobId).is("org_id", null).maybeSingle();
-    return job ?? null;
+    const r = await scoped(context);
+    const { data: job } = await r.applyScope(context.supabase.from("lead_search_jobs").select(JOB_COLUMNS), r.scope, r.userId).eq("id", data.jobId).maybeSingle();
+    return (job as JobRow | null) ?? null;
   });
 
 export const getActiveLeadSearch = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { chatId: string }) => z.object({ chatId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: job } = await context.supabase.from("lead_search_jobs").select(JOB_COLUMNS).eq("chat_id", data.chatId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    return job ?? null;
+    const r = await scoped(context);
+    const { data: job } = await r.applyScope(context.supabase.from("lead_search_jobs").select(JOB_COLUMNS), r.scope, r.userId).eq("chat_id", data.chatId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    return (job as JobRow | null) ?? null;
   });
 
 export const cancelLeadSearch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { jobId: string }) => z.object({ jobId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const r = await scoped(context, "edit");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: job } = await context.supabase.from("lead_search_jobs").select("id").eq("id", data.jobId).is("org_id", null).maybeSingle();
+    const { data: job } = await r.applyScope(context.supabase.from("lead_search_jobs").select("id"), r.scope, r.userId).eq("id", data.jobId).maybeSingle();
     if (!job) throw new Error("Search not found");
-    await supabaseAdmin
+    await r.applyScope(supabaseAdmin
       .from("lead_search_jobs")
-      .update({ status: "cancelled", stage: "done", finished_at: new Date().toISOString(), claim_expires_at: null })
+      .update({ status: "cancelled", stage: "done", finished_at: new Date().toISOString(), claim_expires_at: null }), r.scope, r.userId)
       .eq("id", data.jobId)
-      .eq("user_id", context.userId).is("org_id", null)
       .in("status", ["queued", "running", "failed"]);
     return { ok: true };
   });
@@ -153,11 +169,13 @@ export const revealLead = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "lead_reveal", "You're revealing contacts very quickly. Please wait a moment and try again.");
 
-    const { data: lead } = await supabase.from("leads").select("*").eq("id", data.leadId).is("org_id", null).maybeSingle();
+    const sc = await scoped(context, "edit");
+    const { data: lead } = await sc.applyScope(supabase.from("leads").select("*"), sc.scope, userId).eq("id", data.leadId).maybeSingle();
     if (!lead) throw new Error("Lead not found");
     if (lead.revealed) return { ok: true as const, lead };
 
-    const { chargeOnce, UsageError } = await import("./usage.server");
+    const { UsageError } = await import("./usage.server");
+    const { chargeUsage } = await import("./rover-scope.server");
     const { enrichContact, hasBillableContact } = await import("./enrichment.server");
     const { deriveStatus } = await import("./lead-quality");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -167,7 +185,7 @@ export const revealLead = createServerFn({ method: "POST" })
     // Natural idempotency key: one charge per lead, ever. Failed attempts are released and may retry.
     const key = `reveal:${lead.id}`;
     try {
-      return await chargeOnce<RevealResult>(userId, "lead_reveal", key, lead.id, async () => {
+      return await chargeUsage<RevealResult>(sc.scope, userId, "lead_reveal", key, lead.id, async () => {
         const { result: r, trail } = await enrichContact(lead);
         if (!r || !hasBillableContact(r)) {
           // No usable contact: record the attempt, keep any sourced person, charge nothing.
@@ -232,12 +250,13 @@ export const setEnrichLater = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
-    // Ownership is checked through the user's own client before the privileged write.
-    const { data: own } = await context.supabase.from("leads").select("id").in("id", data.leadIds).is("org_id", null);
-    const ids = (own ?? []).map((l) => l.id);
+    // Ownership/scope is checked through the user's own client before the privileged write.
+    const r = await scoped(context, "edit");
+    const { data: own } = await r.applyScope(context.supabase.from("leads").select("id"), r.scope, r.userId).in("id", data.leadIds);
+    const ids = ((own ?? []) as { id: string }[]).map((l) => l.id);
     if (!ids.length) return { ok: true, count: 0 };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("leads").update({ enrich_later: data.value }).eq("user_id", context.userId).is("org_id", null).in("id", ids);
+    await r.applyScope(supabaseAdmin.from("leads").update({ enrich_later: data.value }), r.scope, r.userId).in("id", ids);
     return { ok: true, count: ids.length };
   });
 
@@ -254,7 +273,8 @@ export const leadsToProspects = createServerFn({ method: "POST" })
     await enforceRateLimit(userId, "lead_import");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: leads } = await supabase.from("leads").select("*").in("id", data.leadIds).is("org_id", null);
+    const r = await scoped(context, "create");
+    const { data: leads } = await r.applyScope(supabase.from("leads").select("*"), r.scope, userId).in("id", data.leadIds);
     const ids: string[] = [];
     for (const l of leads ?? []) {
       if (l.prospect_id) {
@@ -270,10 +290,10 @@ export const leadsToProspects = createServerFn({ method: "POST" })
       ]
         .filter(Boolean)
         .join("\n");
-      const { data: p } = await supabase
+      const { data: p } = await r.write
         .from("prospects")
         .insert({
-          user_id: userId,
+          ...r.scopedInsertValues(r.scope, userId),
           business_name: l.company_name || contact || "Unknown business",
           industry: l.industry || INDUSTRY_FALLBACK,
           website,
@@ -286,7 +306,7 @@ export const leadsToProspects = createServerFn({ method: "POST" })
         .single();
       if (p) {
         ids.push(p.id);
-        await supabaseAdmin.from("leads").update({ prospect_id: p.id }).eq("id", l.id);
+        await r.applyScope(supabaseAdmin.from("leads").update({ prospect_id: p.id }), r.scope, userId).eq("id", l.id);
       }
     }
     return { prospectIds: ids };

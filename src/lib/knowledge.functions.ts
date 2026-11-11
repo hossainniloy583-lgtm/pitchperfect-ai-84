@@ -376,8 +376,17 @@ export const proposeKnowledgeFact = createServerFn({ method: "POST" })
     await limit(context.userId, "write");
     await assertWorkspace(context.supabase, context.userId, data.workspace_id);
     if (data.origin === "verifier") {
-      const { data: v } = await context.supabase.from("verifications").select("id").eq("id", data.ref).eq("user_id", context.userId).is("org_id", null).maybeSingle();
+      // A1b: the case must be in the current account; a client case's fact becomes a team suggestion for that client.
+      const { resolveScope, applyScope } = await import("./rover-scope.server");
+      const r = await resolveScope(context, undefined, "read");
+      const { data: v } = await applyScope(context.supabase.from("verifications").select("id"), r.scope, context.userId).eq("id", data.ref).maybeSingle();
       if (!v) throw new Error("Case not found.");
+      if (r.scope.kind === "client") {
+        const { suggestOrgFact, OrgKnowledgeError } = await import("./org-knowledge.server");
+        try { await suggestOrgFact(context.supabase, context.userId, { orgId: r.scope.orgId, spaceId: r.scope.spaceId, section: data.section as never, label: data.label, value: data.value }); }
+        catch (e) { throw new Error(e instanceof OrgKnowledgeError ? e.message : "Could not add the suggestion."); }
+        return { ok: true };
+      }
     } else {
       const db = await adminDb();
       const { data: run } = await db.from("workspace_agent_runs").select("id,org_id,channel_id").eq("reply_message_id", data.ref).eq("summoner_id", context.userId).maybeSingle();
@@ -404,16 +413,18 @@ export const fixWithKnowledge = createServerFn({ method: "POST" })
   .inputValidator((d: { verificationId: string }) => z.object({ verificationId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: v } = await supabase.from("verifications").select("id,source_kind,source_id,prospect_id").eq("id", data.verificationId).eq("user_id", userId).is("org_id", null).maybeSingle();
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "read");
+    const { data: v } = await applyScope(supabase.from("verifications").select("id,source_kind,source_id,prospect_id"), r.scope, userId).eq("id", data.verificationId).maybeSingle();
     if (!v) throw new Error("Case not found.");
     await limit(userId, "knowledge_ask");
     const { loadSource } = await import("./verify/verify.server");
-    const src = await loadSource(await adminDb(), userId, v.source_kind as never, v.source_id);
+    const src = await loadSource(await adminDb(), userId, v.source_kind as never, v.source_id, r.scope);
     if (!src) throw new Error("Draft not found.");
     const { data: fs } = await supabase.from("verification_findings").select("sentence,reason,rule").eq("verification_id", v.id).eq("resolved", "open").limit(20);
-    const workspaceId = v.prospect_id ? (await supabase.from("prospects").select("workspace_id").eq("id", v.prospect_id).eq("user_id", userId).is("org_id", null).maybeSingle()).data?.workspace_id ?? null : null;
+    const workspaceId = r.scope.kind === "personal" && v.prospect_id ? (await applyScope(supabase.from("prospects").select("workspace_id"), r.scope, userId).eq("id", v.prospect_id).maybeSingle()).data?.workspace_id ?? null : null;
     const { getKnowledgeContext } = await import("./knowledge-context.server");
-    const k = await getKnowledgeContext({ db: supabase, userId, workspaceId, task: "verify", query: src.body.slice(0, 300), budget: 2500 });
+    const k = await getKnowledgeContext({ db: supabase, userId, workspaceId, task: "verify", query: src.body.slice(0, 300), budget: 2500, scope: r.scope });
     const { responsesObject } = await import("./ai-responses.server");
     const { AiError } = await import("./ai.server");
     const { fenceUntrusted } = await import("./agents/guardrails");

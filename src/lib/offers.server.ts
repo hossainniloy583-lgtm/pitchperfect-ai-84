@@ -1,5 +1,5 @@
 import { offersInScope, type OfferFields } from "./offers";
-import type { Scope } from "./rover-scope";
+import { applyScope, type Scope } from "./rover-scope";
 
 export type ScopedService = {
   id?: string;
@@ -27,7 +27,7 @@ export type ScopedService = {
 export async function loadOffersForProspect(db: { from: (t: string) => any }, userId: string, workspaceId: string | null, scope: Scope = { kind: "personal" }): Promise<ScopedService[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
   // Agency A1: a client account uses ONLY that client's own offers (never the acting user's personal catalogue).
   const base = db.from("offers").select("id,title,status,workspace_id,fields").eq("is_current", true);
-  const { data } = scope.kind === "client" ? await base.eq("org_id", scope.orgId).eq("space_id", scope.spaceId) : await base.eq("user_id", userId).is("org_id", null);
+  const { data } = await applyScope(base, scope, userId);
   const rows = (data ?? []) as { id: string; title: string; status: string; workspace_id: string | null; fields: OfferFields }[];
   if (scope.kind === "client") workspaceId = null;
   if (rows.length === 0 && scope.kind === "client") return [];

@@ -10,7 +10,7 @@ import {
   usedKnowledgeIds, voiceExamples, type KnowledgeItem, type KnowledgeTask,
 } from "./knowledge-context";
 import { keywords } from "./knowledge";
-import type { Scope } from "./rover-scope";
+import { applyScope, PERSONAL, type Scope } from "./rover-scope";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any>;
@@ -62,8 +62,8 @@ export async function getKnowledgeContext(opts: {
   const [factsRes, offers, proofRes, orgFactsRes] = await Promise.all([
     orgOnly ? none : scope(db.from("business_facts").select("id,section,label,value,workspace_id").eq("user_id", userId).eq("status", "confirmed").is("forgotten_at", null).limit(300)),
     client ? loadOffersForProspect(db, userId, null, client) : orgOnly ? Promise.resolve([]) : loadOffersForProspect(db, userId, workspaceId),
-    client ? db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("org_id", client.orgId).eq("space_id", client.spaceId).limit(100)
-      : orgOnly ? none : scope(db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id").eq("user_id", userId).is("org_id", null).limit(100)),
+    client ? applyScope(db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id"), client, userId).limit(100)
+      : orgOnly ? none : scope(applyScope(db.from("proof_items").select("id,kind,title,detail,metric,source_url,file_path,workspace_id"), PERSONAL, userId).limit(100)),
     org ? orgFactsQuery(db, org.orgId, org.spaceId) : none,
   ]);
   const personalFacts = ((factsRes.data ?? []) as KnowledgeContext["facts"]).filter((f) => !f.workspace_id || f.workspace_id === workspaceId);
