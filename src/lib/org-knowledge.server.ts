@@ -254,6 +254,7 @@ export async function retrieveOrgKnowledge(caller: Db, orgId: string, spaceId: s
 
 /** Non-guest orgs the caller belongs to (for the scope switcher and Publish). */
 export async function myOrgs(caller: Db, userId: string) {
-  const { data } = await caller.from("members").select("org_id,role,orgs(name)").eq("user_id", userId).neq("role", "guest").limit(50);
+  const { data, error } = await caller.from("members").select("org_id,role,orgs!members_org_id_fkey(name)").eq("user_id", userId).neq("role", "guest").limit(50);
+  if (error) throw new Error("Workspace membership is unavailable. Please try again.");
   return ((data ?? []) as unknown as { org_id: string; role: OrgRole; orgs: { name: string } | null }[]).map((m) => ({ id: m.org_id, name: m.orgs?.name ?? "Workspace", role: m.role, canManage: canManageOrgKnowledge(m.role) }));
 }

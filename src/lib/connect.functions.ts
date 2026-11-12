@@ -97,7 +97,7 @@ export const sendBriefNow = createServerFn({ method: "POST" }).middleware([requi
 
 export const listMoveTargets = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const rows = checked(await context.supabase.from("members").select("org_id,role,orgs(name)").eq("user_id", context.userId)) ?? [];
+    const rows = checked(await context.supabase.from("members").select("org_id,role,orgs!members_org_id_fkey(name)").eq("user_id", context.userId)) ?? [];
     return rows.filter(r => ["owner", "admin", "manager"].includes(r.role)).map(r => ({ id: r.org_id, name: (r.orgs as { name?: string } | null)?.name ?? "Organization", role: r.role }));
   });
 

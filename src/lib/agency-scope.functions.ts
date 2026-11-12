@@ -15,7 +15,8 @@ export const listAgencyAccounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase;
-    const { data: mem } = await db.from("members").select("org_id,role,orgs(name)").eq("user_id", context.userId).neq("role", "guest").limit(20);
+    const { data: mem, error } = await db.from("members").select("org_id,role,orgs!members_org_id_fkey(name)").eq("user_id", context.userId).neq("role", "guest").limit(20);
+    if (error) throw new Error("Agency accounts are unavailable. Please try again.");
     const orgs = ((mem ?? []) as unknown as { org_id: string; role: string; orgs: { name: string } | null }[]);
     if (!orgs.length) return { orgs: [] as { orgId: string; name: string; role: string }[], accounts: [] as AgencyAccount[] };
     // "Our agency" is created on first use.

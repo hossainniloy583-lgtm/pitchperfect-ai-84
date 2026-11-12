@@ -218,3 +218,10 @@
 ## A1c follow-up: live-suite reliability
 - [x] Remove the two work-2a leftovers through the shared work-test cleanup and add run-scoped global fixture teardown
 - [x] Run all four live-test groups without intervening edits; confirm clean typecheck/build and zero fixture orgs
+
+## Agency A2 continuation
+- [x] Diagnose Clients against the requesting owner's read-only membership; fix all ambiguous org embeds
+- [ ] Add app-created-org/solo regression coverage and verify preview
+- [ ] Commit A2 and regression changes
+- [ ] Browser fixture flow at 1280/390: allowances, pool charge/block, health, CSV, manager privacy
+- [ ] Final unit suite and four live groups without intervening edits; cleanup and zero-fixture confirmation

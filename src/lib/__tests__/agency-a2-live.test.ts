@@ -1,12 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 
 // Every billable test charge belongs to a disposable fixture owner, never the signed-in account or a real prospect.
-const sessionPath = `${homedir()}/.cache/lovable-auth/session.json`;
-const configured = Boolean(process.env["LOVABLE_BROWSER_SUPABASE_SESSION_JSON"] || existsSync(sessionPath));
+const configured = Boolean(process.env["SUPABASE_URL"] && process.env["SUPABASE_SERVICE_ROLE_KEY"]);
 type Db = SupabaseClient<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 describe.skipIf(!configured)("agency A2: pool, allowances, command center and brief (fixtures only)", () => {
@@ -76,6 +73,28 @@ describe.skipIf(!configured)("agency A2: pool, allowances, command center and br
     expect(usage.analyses_used).toBe(2); expect(memberUsage.analyses_used).toBe(0);
     const row = (await admin.from("usage_ledger").select("user_id,acted_by,org_id,space_id").eq("idempotency_key", chargeKey("pool")).single()).data;
     expect(row).toMatchObject({ user_id: owner, acted_by: member, org_id: org, space_id: A });
+  });
+
+  it("app-created organization loads Clients, while no organization loads the solo view", async () => {
+    const { loadClients } = await import("../agency-clients.functions");
+    const password = crypto.randomUUID();
+    const email = `${tag}-regression@example.invalid`;
+    const user = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    if (user.error || !user.data.user) throw new Error("fixture user creation failed");
+    const userId = user.data.user.id;
+    const caller = createClient(url, key, { auth: { persistSession: false } }) as Db;
+    let made: string | undefined;
+    try {
+      ok(await caller.auth.signInWithPassword({ email, password }));
+      const ctx = { supabase: caller, userId };
+      expect((await loadClients(ctx)).orgs).toEqual([]);
+      const result = await caller.rpc("create_workspace_org", { _name: `${tag}-regression-fixture` });
+      ok(result); made = result.data;
+      expect((await loadClients(ctx)).orgs.map(o => ({ id: o.id, role: o.role }))).toEqual([{ id: made, role: "owner" }]);
+    } finally {
+      try { if (made) { const { cleanupWorkFixtureOrgs } = await import("./work-test-cleanup"); await cleanupWorkFixtureOrgs(admin, [made]); } }
+      finally { await admin.auth.admin.deleteUser(userId); }
+    }
   });
 
   it("allowance check and reservation are atomic under two concurrent staff requests, then block clearly", async () => {

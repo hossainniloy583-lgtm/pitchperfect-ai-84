@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { scopeInput } from "./rover-scope";
 import { canArchiveClient, canCreateClient, canEditAgencyBranding, cleanMoveSelection, detectImageType, resolveReportBranding, validLogoPath, validateLogoMeta } from "./agency-clients";
 
@@ -9,7 +11,7 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional();
 const logoMeta = z.object({ orgId: uuid, spaceId: uuid.optional(), name: z.string().max(200), type: z.string().max(80), size: z.number().int() });
 const clientFields = z.object({ id: uuid.optional(), orgId: uuid, spaceId: uuid.optional(), name: z.string().trim().min(1).max(120), color, target: z.number().int().min(0).max(10000).nullable().optional(), logoPath: z.string().max(300).nullable().optional() });
 
-type Ctx = { supabase: any; userId: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Ctx = { supabase: SupabaseClient<Database>; userId: string };
 async function feature(context: Ctx) {
   const { requireFeature } = await import("./entitlements.server");
   await requireFeature(context.supabase, context.userId, "agency_workflow");
@@ -94,12 +96,18 @@ export type ClientCard = {
 
 export const listClients = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await feature(context as Ctx);
+  return loadClients(context as Ctx);
+});
+
+/** Read the same caller-RLS data for the page and its membership regression test. */
+export async function loadClients(context: Ctx) {
   const db = context.supabase;
   const [memberships, personal, legacy] = await Promise.all([
-    db.from("members").select("org_id,role,orgs(name,brand_color,brand_logo_path)").eq("user_id", context.userId).neq("role", "guest").limit(20),
+    db.from("members").select("org_id,role,orgs!members_org_id_fkey(name,brand_color,brand_logo_path)").eq("user_id", context.userId).neq("role", "guest").limit(20),
     db.from("prospects").select("id,business_name,website,city,country,created_at").eq("user_id", context.userId).is("org_id", null).order("business_name").limit(1000),
     db.from("client_workspaces").select("id,name,color,moved_at,moved_org_id,moved_space_id").eq("user_id", context.userId).order("name").limit(200),
   ]);
+  if (memberships.error) throw new Error("Agency membership is unavailable. Please try again.");
   const orgs = (memberships.data ?? []) as unknown as { org_id: string; role: string; orgs: { name: string; brand_color: string | null; brand_logo_path: string | null } | null }[];
   if (!orgs.length) return { orgs: [], personalProspects: personal.data ?? [], legacyWorkspaces: legacy.data ?? [] };
   const orgIds = orgs.map(o => o.org_id);
@@ -129,7 +137,7 @@ export const listClients = createServerFn({ method: "GET" }).middleware([require
     result.push({ id: org.org_id, name: org.orgs?.name ?? "Agency", role: org.role, color: org.orgs?.brand_color ?? null, logoUrl: await sign(org.orgs?.brand_logo_path), staff: people.filter(p => !p.is_guest).map(p => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl, role: p.role })), clients });
   }
   return { orgs: result, personalProspects: personal.data ?? [], legacyWorkspaces: legacy.data ?? [] };
-});
+}
 
 export const getLogoUpload = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: z.input<typeof logoMeta>) => logoMeta.parse(input))

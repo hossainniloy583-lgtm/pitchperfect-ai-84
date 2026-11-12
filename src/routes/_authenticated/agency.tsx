@@ -57,7 +57,7 @@ async function uploadLogo(orgId: string, spaceId: string | undefined, file: File
 function ClientsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { data, isLoading } = useQuery({ queryKey: ["agency-clients"], queryFn: () => listClients() });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["agency-clients"], queryFn: () => listClients() });
   const [orgId, setOrgId] = useState<string>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"active" | "archived" | "all">("active");
@@ -74,6 +74,7 @@ function ClientsPage() {
     return c.name.toLowerCase().includes(query.trim().toLowerCase());
   }), [org, filter, query]);
 
+  if (error) return <div role="alert" className="space-y-3"><p>Client accounts could not be loaded.</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div>;
   if (isLoading || !data) return <Skeleton className="h-96 w-full" />;
   if (!data.orgs.length) return <SoloAgency data={data} onCreated={openAccount} />;
   if (!org) return null;
