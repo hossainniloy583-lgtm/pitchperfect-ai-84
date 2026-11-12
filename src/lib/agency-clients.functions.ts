@@ -94,6 +94,8 @@ export async function createClientRow(context: Ctx, input: { orgId: string; name
   const { error: initError } = await db.rpc("work_init_space", { _space: space.id });
   if (initError) { await db.from("spaces").delete().eq("id", space.id); throw new Error("Could not initialize the client's task board."); }
   await db.from("space_activity").insert({ org_id: input.orgId, space_id: space.id, actor_id: context.userId, detail: "Client account created" });
+  const { queueOrgWebhookEvent } = await import("./org-webhooks.server");
+  await queueOrgWebhookEvent(db, { orgId: input.orgId, spaceId: space.id, targetId: space.id, type: "client.created", counts: { clients: 1 } }).catch(() => undefined);
   return space.id as string;
 }
 

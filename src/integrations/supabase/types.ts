@@ -4328,6 +4328,89 @@ export type Database = {
           },
         ]
       }
+      org_api_key_usage: {
+        Row: {
+          key_id: string
+          request_count: number
+          window_start: string
+        }
+        Insert: {
+          key_id: string
+          request_count?: number
+          window_start: string
+        }
+        Update: {
+          key_id?: string
+          request_count?: number
+          window_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_api_key_usage_key_id_fkey"
+            columns: ["key_id"]
+            isOneToOne: false
+            referencedRelation: "org_api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_api_keys: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string | null
+          id: string
+          key_hash: string
+          last_used_at: string | null
+          name: string
+          org_id: string
+          revoked_at: string | null
+          scopes: string[]
+          space_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at?: string | null
+          id?: string
+          key_hash: string
+          last_used_at?: string | null
+          name: string
+          org_id: string
+          revoked_at?: string | null
+          scopes: string[]
+          space_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string | null
+          id?: string
+          key_hash?: string
+          last_used_at?: string | null
+          name?: string
+          org_id?: string
+          revoked_at?: string | null
+          scopes?: string[]
+          space_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_api_keys_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_api_keys_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       org_audit_events: {
         Row: {
           action: string
@@ -4422,6 +4505,227 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: true
             referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_webhook_delivery_logs: {
+        Row: {
+          attempt: number
+          created_at: string
+          dispatch_id: string
+          endpoint_id: string
+          error_code: string | null
+          event_id: string
+          id: string
+          org_id: string
+          status_code: number | null
+        }
+        Insert: {
+          attempt: number
+          created_at?: string
+          dispatch_id: string
+          endpoint_id: string
+          error_code?: string | null
+          event_id: string
+          id?: string
+          org_id: string
+          status_code?: number | null
+        }
+        Update: {
+          attempt?: number
+          created_at?: string
+          dispatch_id?: string
+          endpoint_id?: string
+          error_code?: string | null
+          event_id?: string
+          id?: string
+          org_id?: string
+          status_code?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_webhook_delivery_logs_dispatch_id_fkey"
+            columns: ["dispatch_id"]
+            isOneToOne: false
+            referencedRelation: "org_webhook_dispatches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_webhook_delivery_logs_endpoint_id_fkey"
+            columns: ["endpoint_id"]
+            isOneToOne: false
+            referencedRelation: "org_webhook_endpoints"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_webhook_delivery_logs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "org_webhook_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_webhook_delivery_logs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_webhook_dispatches: {
+        Row: {
+          attempts: number
+          created_at: string
+          delivered_at: string | null
+          endpoint_id: string
+          event_id: string
+          failed_at: string | null
+          id: string
+          last_status_code: number | null
+          lease_expires_at: string | null
+          next_attempt_at: string
+          org_id: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          delivered_at?: string | null
+          endpoint_id: string
+          event_id: string
+          failed_at?: string | null
+          id?: string
+          last_status_code?: number | null
+          lease_expires_at?: string | null
+          next_attempt_at?: string
+          org_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          delivered_at?: string | null
+          endpoint_id?: string
+          event_id?: string
+          failed_at?: string | null
+          id?: string
+          last_status_code?: number | null
+          lease_expires_at?: string | null
+          next_attempt_at?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_webhook_dispatches_endpoint_id_fkey"
+            columns: ["endpoint_id"]
+            isOneToOne: false
+            referencedRelation: "org_webhook_endpoints"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_webhook_dispatches_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "org_webhook_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_webhook_dispatches_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_webhook_endpoints: {
+        Row: {
+          consecutive_failures: number
+          created_at: string
+          created_by: string
+          disabled_at: string | null
+          disabled_reason: string | null
+          events: string[]
+          id: string
+          org_id: string
+          secret_ciphertext: string
+          url: string
+        }
+        Insert: {
+          consecutive_failures?: number
+          created_at?: string
+          created_by: string
+          disabled_at?: string | null
+          disabled_reason?: string | null
+          events: string[]
+          id?: string
+          org_id: string
+          secret_ciphertext: string
+          url: string
+        }
+        Update: {
+          consecutive_failures?: number
+          created_at?: string
+          created_by?: string
+          disabled_at?: string | null
+          disabled_reason?: string | null
+          events?: string[]
+          id?: string
+          org_id?: string
+          secret_ciphertext?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_webhook_endpoints_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_webhook_events: {
+        Row: {
+          counts: Json
+          created_at: string
+          event_type: string
+          id: string
+          org_id: string
+          space_id: string | null
+          target_id: string | null
+        }
+        Insert: {
+          counts?: Json
+          created_at?: string
+          event_type: string
+          id?: string
+          org_id: string
+          space_id?: string | null
+          target_id?: string | null
+        }
+        Update: {
+          counts?: Json
+          created_at?: string
+          event_type?: string
+          id?: string
+          org_id?: string
+          space_id?: string | null
+          target_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_webhook_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_webhook_events_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
             referencedColumns: ["id"]
           },
         ]
@@ -7441,6 +7745,7 @@ export type Database = {
           space_id: string
         }[]
       }
+      org_api_key_authenticate: { Args: { _hash: string }; Returns: Json }
       org_knowledge_admin: { Args: { _org: string }; Returns: boolean }
       org_knowledge_file_readable: { Args: { _name: string }; Returns: boolean }
       org_knowledge_readable: {

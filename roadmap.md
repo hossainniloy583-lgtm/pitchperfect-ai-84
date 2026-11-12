@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Agency A5b — API, SSO, security pack and Telegram
-- [ ] 1. Org API keys, scoped read-only v1 endpoints, signed outbound webhooks, delivery runner and API docs; tests and commit
+- [x] 1. Org API keys, scoped read-only v1 endpoints, signed outbound webhooks, delivery runner and API docs; 13 focused unit + 2 live API + 21 privilege tests passed; schedule active
 - [ ] 2. Per-org SAML SSO where supported, SSO-only staff enforcement and safe domain auto-join; tests and commit
 - [ ] 3. Settings-derived Security page and downloadable procurement PDF; tests and commit
 - [ ] 4. Personal/org Telegram opt-in, one-time linking and body-free agency alerts; mocked tests and commit

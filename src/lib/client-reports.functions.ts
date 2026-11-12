@@ -16,7 +16,14 @@ export const createClientReport = createServerFn({ method: "POST" }).middleware(
   const { data: result, error } = await context.supabase.rpc("client_report_command", { _action: "create", _data: data }); if (error) throw new Error(error.message); return result;
 });
 export const shareClientReport = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => z.object({ reportId: z.string().uuid() }).parse(i)).handler(async ({ data, context }) => {
-  const { data: result, error } = await context.supabase.rpc("client_report_command", { _action: "share", _data: data }); if (error) throw new Error(error.message); return result;
+  const { data: result, error } = await context.supabase.rpc("client_report_command", { _action: "share", _data: data }); if (error) throw new Error(error.message);
+  const { data: report } = await context.supabase.from("client_reports").select("org_id,space_id,shared_at").eq("id", data.reportId).maybeSingle();
+  if (report?.shared_at && report.org_id && report.space_id) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { queueOrgWebhookEvent } = await import("./org-webhooks.server");
+    await queueOrgWebhookEvent(supabaseAdmin, { orgId: report.org_id, spaceId: report.space_id, targetId: data.reportId, type: "report.shared", counts: { reports: 1 } }).catch(() => undefined);
+  }
+  return result;
 });
 export const saveReportSchedule = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => scope.extend({ cadence: z.enum(["off", "week", "month"]), timezone: z.string().max(100) }).parse(i)).handler(async ({ data, context }) => {
   const { error } = await context.supabase.rpc("client_report_command", { _action: "schedule", _data: data }); if (error) throw new Error(error.message); return { ok: true };

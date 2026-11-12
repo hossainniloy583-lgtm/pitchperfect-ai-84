@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 type OrgOwnedTable =
+  | "org_webhook_delivery_logs" | "org_webhook_dispatches" | "org_webhook_events" | "org_webhook_endpoints" | "org_api_key_usage" | "org_api_keys"
   | "agent_tasks" | "agent_messages" | "agent_artifacts" | "agent_missions" | "agent_routines"
   | "hubspot_sync_logs" | "hubspot_external_ids" | "hubspot_oauth_states" | "hubspot_sync_mappings" | "hubspot_credentials" | "hubspot_connections"
   | "sender_identities" | "agency_portal_domains" | "suppression_entries"
@@ -12,6 +13,7 @@ type OrgOwnedTable =
 // Several Rover and A4b rows deliberately RESTRICT organization deletion. Remove only rows belonging to the
 // explicitly supplied fixture organizations, in dependency order; all other organizations remain untouched.
 const ORG_CLEANUP_ORDER: OrgOwnedTable[] = [
+  "org_webhook_delivery_logs", "org_webhook_dispatches", "org_webhook_events", "org_webhook_endpoints", "org_api_keys",
   "agent_tasks", "agent_messages", "agent_artifacts", "agent_missions", "agent_routines",
   "hubspot_sync_logs", "hubspot_external_ids", "hubspot_oauth_states", "hubspot_sync_mappings", "hubspot_credentials", "hubspot_connections",
   "sender_identities", "agency_portal_domains", "suppression_entries",
@@ -43,6 +45,14 @@ export async function cleanupWorkFixtureOrgs(admin: SupabaseClient<Database>, or
   if (missionIds.length) {
     // Step reservations reference missions without ON DELETE CASCADE and have no organization column.
     const { error } = await admin.from("agent_step_reservations").delete().in("mission_id", missionIds);
+    if (error) errors.push(error.message);
+  }
+  const { data: apiKeys, error: apiKeyReadError } = await admin.from("org_api_keys").select("id").in("org_id", orgIds);
+  if (apiKeyReadError) errors.push(apiKeyReadError.message);
+  const apiKeyIds = (apiKeys ?? []).map(key => key.id);
+  if (apiKeyIds.length) {
+    // Per-minute usage references the key, not the organization directly.
+    const { error } = await admin.from("org_api_key_usage").delete().in("key_id", apiKeyIds);
     if (error) errors.push(error.message);
   }
   for (const table of ORG_CLEANUP_ORDER) {

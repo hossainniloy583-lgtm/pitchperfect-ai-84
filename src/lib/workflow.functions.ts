@@ -64,6 +64,11 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
       const { error: statusError } = await applyScope(r.write.from("prospects").update({ status }).eq("id", data.prospectId), r.scope, context.userId);
       if (statusError) throw new Error("Activity saved, but the stage could not be updated.");
     }
+    if (data.kind === "meeting" && r.scope.kind === "client") {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { queueOrgWebhookEvent } = await import("./org-webhooks.server");
+      await queueOrgWebhookEvent(supabaseAdmin, { orgId: r.scope.orgId, spaceId: r.scope.spaceId, targetId: data.prospectId, type: "meeting.booked", counts: { meetings: 1 } }).catch(() => undefined);
+    }
     return { ok: true };
   });
 

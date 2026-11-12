@@ -25,6 +25,9 @@ export const ALLOWLIST: Record<string, string> = {
   "src/lib/agency-domains.server.ts": "domain verification and host branding are pinned to one exact org and verified hostname",
   "src/lib/audit.functions.ts": "owner/admin role check precedes exact-org audit filters; exports record only row counts",
   "src/lib/suppression.server.ts": "service-only matcher pins Personal to caller and client lookups to org-wide plus exactly one space",
+  "src/lib/org-api.server.ts": "hashed API grant supplies the exact org and optional client filter before every read-only query",
+  "src/lib/approval-chain.functions.ts": "approval RPC authorizes the exact row before its org/space is read solely to queue an ID-only event",
+  "src/lib/developer.functions.ts": "owner/admin role checks precede exact-org audit writes; no prospect or client content is read",
 };
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -12,6 +12,8 @@ async function finish(admin: Admin, run: Run, counts: Counts, failed = false) {
   const status = failed ? "error" : counts.error_count ? "with_errors" : "success";
   await admin.from("hubspot_sync_logs").update({ ...counts, status, finished_at: new Date().toISOString() }).eq("id", run.id);
   await admin.from("hubspot_connections").update({ lease_expires_at: null, updated_at: new Date().toISOString() }).eq("space_id", run.spaceId);
+  const { queueOrgWebhookEvent } = await import("./org-webhooks.server");
+  await queueOrgWebhookEvent(admin, { orgId: run.orgId, spaceId: run.spaceId, targetId: run.id, type: "hubspot.sync.finished", counts: { companies: counts.company_count, contacts: counts.contact_count, deals: counts.deal_count, errors: counts.error_count } }).catch(() => undefined);
 }
 
 export async function syncClaimedHubSpot(admin: Admin, run: Run, config: HubSpotConfig = {}) {

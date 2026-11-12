@@ -21,8 +21,10 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
+import { Route as AuthenticatedApiDocsRouteImport } from './routes/_authenticated/api-docs'
 import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedDeveloperRouteImport } from './routes/_authenticated/developer'
 import { Route as AuthenticatedKnowledgeRouteImport } from './routes/_authenticated/knowledge'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
@@ -47,7 +49,10 @@ import { Route as ApiPublicRetentionRunnerRouteImport } from './routes/api/publi
 import { Route as ApiPublicRoutinesRunnerRouteImport } from './routes/api/public/routines-runner'
 import { Route as ApiPublicTeamBackgroundRouteImport } from './routes/api/public/team-background'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
+import { Route as ApiPublicWebhookRunnerRouteImport } from './routes/api/public/webhook-runner'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiPublicHubspotCallbackRouteImport } from './routes/api/public/hubspot/callback'
+import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1/$'
 import { Route as AuthenticatedProspectsIdAgentsMissionIdRouteImport } from './routes/_authenticated/prospects_.$id.agents.$missionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -109,6 +114,11 @@ const AuthenticatedAgencyRoute = AuthenticatedAgencyRouteImport.update({
   path: '/agency',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedApiDocsRoute = AuthenticatedApiDocsRouteImport.update({
+  id: '/api-docs',
+  path: '/api-docs',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -117,6 +127,11 @@ const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDeveloperRoute = AuthenticatedDeveloperRouteImport.update({
+  id: '/developer',
+  path: '/developer',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedKnowledgeRoute = AuthenticatedKnowledgeRouteImport.update({
@@ -243,12 +258,27 @@ const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
   path: '/api/public/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhookRunnerRoute = ApiPublicWebhookRunnerRouteImport.update({
+  id: '/api/public/webhook-runner',
+  path: '/api/public/webhook-runner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHubspotCallbackRoute =
   ApiPublicHubspotCallbackRouteImport.update({
     id: '/api/public/hubspot/callback',
     path: '/api/public/hubspot/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1SplatRoute = ApiPublicV1SplatRouteImport.update({
+  id: '/api/public/v1/$',
+  path: '/api/public/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProspectsIdAgentsMissionIdRoute =
   AuthenticatedProspectsIdAgentsMissionIdRouteImport.update({
     id: '/prospects_/$id/agents/$missionId',
@@ -268,8 +298,10 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/agency': typeof AuthenticatedAgencyRoute
+  '/api-docs': typeof AuthenticatedApiDocsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/developer': typeof AuthenticatedDeveloperRoute
   '/knowledge': typeof AuthenticatedKnowledgeRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
@@ -293,8 +325,11 @@ export interface FileRoutesByFullPath {
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
+  '/api/public/webhook-runner': typeof ApiPublicWebhookRunnerRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/api/public/hubspot/callback': typeof ApiPublicHubspotCallbackRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRoutesByTo {
@@ -309,8 +344,10 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/agency': typeof AuthenticatedAgencyRoute
+  '/api-docs': typeof AuthenticatedApiDocsRoute
   '/audit': typeof AuthenticatedAuditRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/developer': typeof AuthenticatedDeveloperRoute
   '/knowledge': typeof AuthenticatedKnowledgeRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
@@ -334,8 +371,11 @@ export interface FileRoutesByTo {
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
+  '/api/public/webhook-runner': typeof ApiPublicWebhookRunnerRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
   '/api/public/hubspot/callback': typeof ApiPublicHubspotCallbackRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRoutesById {
@@ -352,8 +392,10 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/terms': typeof TermsRoute
   '/_authenticated/agency': typeof AuthenticatedAgencyRoute
+  '/_authenticated/api-docs': typeof AuthenticatedApiDocsRoute
   '/_authenticated/audit': typeof AuthenticatedAuditRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/developer': typeof AuthenticatedDeveloperRoute
   '/_authenticated/knowledge': typeof AuthenticatedKnowledgeRoute
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
@@ -377,8 +419,11 @@ export interface FileRoutesById {
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
+  '/api/public/webhook-runner': typeof ApiPublicWebhookRunnerRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/api/public/hubspot/callback': typeof ApiPublicHubspotCallbackRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/_authenticated/prospects_/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRouteTypes {
@@ -395,8 +440,10 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/agency'
+    | '/api-docs'
     | '/audit'
     | '/dashboard'
+    | '/developer'
     | '/knowledge'
     | '/leads'
     | '/onboarding'
@@ -420,8 +467,11 @@ export interface FileRouteTypes {
     | '/api/public/routines-runner'
     | '/api/public/team-background'
     | '/api/public/telegram'
+    | '/api/public/webhook-runner'
+    | '/api/v1/$'
     | '/prospects/'
     | '/api/public/hubspot/callback'
+    | '/api/public/v1/$'
     | '/prospects/$id/agents/$missionId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -436,8 +486,10 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/agency'
+    | '/api-docs'
     | '/audit'
     | '/dashboard'
+    | '/developer'
     | '/knowledge'
     | '/leads'
     | '/onboarding'
@@ -461,8 +513,11 @@ export interface FileRouteTypes {
     | '/api/public/routines-runner'
     | '/api/public/team-background'
     | '/api/public/telegram'
+    | '/api/public/webhook-runner'
+    | '/api/v1/$'
     | '/prospects'
     | '/api/public/hubspot/callback'
+    | '/api/public/v1/$'
     | '/prospects/$id/agents/$missionId'
   id:
     | '__root__'
@@ -478,8 +533,10 @@ export interface FileRouteTypes {
     | '/signup'
     | '/terms'
     | '/_authenticated/agency'
+    | '/_authenticated/api-docs'
     | '/_authenticated/audit'
     | '/_authenticated/dashboard'
+    | '/_authenticated/developer'
     | '/_authenticated/knowledge'
     | '/_authenticated/leads'
     | '/_authenticated/onboarding'
@@ -503,8 +560,11 @@ export interface FileRouteTypes {
     | '/api/public/routines-runner'
     | '/api/public/team-background'
     | '/api/public/telegram'
+    | '/api/public/webhook-runner'
+    | '/api/v1/$'
     | '/_authenticated/prospects/'
     | '/api/public/hubspot/callback'
+    | '/api/public/v1/$'
     | '/_authenticated/prospects_/$id/agents/$missionId'
   fileRoutesById: FileRoutesById
 }
@@ -530,7 +590,10 @@ export interface RootRouteChildren {
   ApiPublicRoutinesRunnerRoute: typeof ApiPublicRoutinesRunnerRoute
   ApiPublicTeamBackgroundRoute: typeof ApiPublicTeamBackgroundRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
+  ApiPublicWebhookRunnerRoute: typeof ApiPublicWebhookRunnerRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiPublicHubspotCallbackRoute: typeof ApiPublicHubspotCallbackRoute
+  ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -619,6 +682,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgencyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/api-docs': {
+      id: '/_authenticated/api-docs'
+      path: '/api-docs'
+      fullPath: '/api-docs'
+      preLoaderRoute: typeof AuthenticatedApiDocsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/audit': {
       id: '/_authenticated/audit'
       path: '/audit'
@@ -631,6 +701,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/developer': {
+      id: '/_authenticated/developer'
+      path: '/developer'
+      fullPath: '/developer'
+      preLoaderRoute: typeof AuthenticatedDeveloperRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/knowledge': {
@@ -801,11 +878,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhook-runner': {
+      id: '/api/public/webhook-runner'
+      path: '/api/public/webhook-runner'
+      fullPath: '/api/public/webhook-runner'
+      preLoaderRoute: typeof ApiPublicWebhookRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hubspot/callback': {
       id: '/api/public/hubspot/callback'
       path: '/api/public/hubspot/callback'
       fullPath: '/api/public/hubspot/callback'
       preLoaderRoute: typeof ApiPublicHubspotCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/$': {
+      id: '/api/public/v1/$'
+      path: '/api/public/v1/$'
+      fullPath: '/api/public/v1/$'
+      preLoaderRoute: typeof ApiPublicV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/prospects_/$id/agents/$missionId': {
@@ -820,8 +918,10 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgencyRoute: typeof AuthenticatedAgencyRoute
+  AuthenticatedApiDocsRoute: typeof AuthenticatedApiDocsRoute
   AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDeveloperRoute: typeof AuthenticatedDeveloperRoute
   AuthenticatedKnowledgeRoute: typeof AuthenticatedKnowledgeRoute
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
@@ -841,8 +941,10 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgencyRoute: AuthenticatedAgencyRoute,
+  AuthenticatedApiDocsRoute: AuthenticatedApiDocsRoute,
   AuthenticatedAuditRoute: AuthenticatedAuditRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDeveloperRoute: AuthenticatedDeveloperRoute,
   AuthenticatedKnowledgeRoute: AuthenticatedKnowledgeRoute,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
@@ -886,7 +988,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRoutinesRunnerRoute: ApiPublicRoutinesRunnerRoute,
   ApiPublicTeamBackgroundRoute: ApiPublicTeamBackgroundRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,
+  ApiPublicWebhookRunnerRoute: ApiPublicWebhookRunnerRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
   ApiPublicHubspotCallbackRoute: ApiPublicHubspotCallbackRoute,
+  ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

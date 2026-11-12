@@ -18,5 +18,18 @@ export const saveClientApprovalSettings = createServerFn({ method: "POST" }).mid
 export const decideClientManagerApproval = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => z.object({ requestId: z.string().uuid().optional(), reportId: z.string().uuid().optional(), decision: z.enum(["approved", "rejected"]) }).refine(v => Boolean(v.requestId) !== Boolean(v.reportId)).parse(i)).handler(async ({ data, context }) => {
   const { data: result, error } = await context.supabase.rpc("client_approval_command", { _action: data.requestId ? "decide_request" : "decide_report", _data: data });
   if (error) throw new Error(error.message);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  let scope: { org_id: string; space_id: string } | null = null;
+  if (data.requestId) {
+    const { data: request } = await supabaseAdmin.from("client_share_requests").select("org_id,space_id").eq("id", data.requestId).maybeSingle();
+    scope = request;
+  } else {
+    const { data: report } = await supabaseAdmin.from("client_reports").select("org_id,space_id").eq("id", data.reportId!).maybeSingle();
+    scope = report;
+  }
+  if (scope) {
+    const { queueOrgWebhookEvent } = await import("./org-webhooks.server");
+    await queueOrgWebhookEvent(supabaseAdmin, { orgId: scope.org_id, spaceId: scope.space_id, targetId: data.requestId ?? data.reportId!, type: "approval.decided", counts: { approved: data.decision === "approved" ? 1 : 0, rejected: data.decision === "rejected" ? 1 : 0 } }).catch(() => undefined);
+  }
   return result;
 });

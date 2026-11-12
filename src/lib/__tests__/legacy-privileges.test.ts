@@ -93,6 +93,12 @@ describe.skipIf(!live)("live table privileges (every public table)", () => {
     expect(leaks).toEqual([]);
   });
 
+  it("A5b credentials, events, usage and delivery logs are service-only", () => {
+    const tables = "'org_api_keys','org_api_key_usage','org_webhook_endpoints','org_webhook_events','org_webhook_dispatches','org_webhook_delivery_logs'";
+    expect(query(`select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in (${tables}) and (has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') or has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))`)).toEqual([]);
+    expect(query(`select has_function_privilege('authenticated',p.oid,'EXECUTE')::text ${FUNCS} and p.proname='org_api_key_authenticate'`)).toEqual([["false"]]);
+  });
+
   it("no table can be truncated by anon or authenticated", () => {
     const rows = query(`select c.relname ${TABLES} and (has_table_privilege('anon', c.oid, 'TRUNCATE') or has_table_privilege('authenticated', c.oid, 'TRUNCATE'))`);
     expect(rows).toEqual([]);
