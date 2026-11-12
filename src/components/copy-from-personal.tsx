@@ -35,7 +35,7 @@ export function CopyFromPersonal({ what, invalidate }: { what: What; invalidate:
   };
   return (
     <div className="mb-4 flex flex-col gap-2 rounded-xl border border-border bg-card p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-muted-foreground">You're in <span className="font-medium text-foreground">{account.name}</span>. Your Personal {LABEL[what]} isn't shared here until you copy it.</p>
+      <p className="text-muted-foreground">You're in <span className="font-medium text-foreground">{account.name}</span>. Nothing from Personal is shared here until you copy it.</p>
       <Button size="sm" variant="outline" onClick={run} disabled={busy} className="shrink-0"><Copy className="size-4" />{busy ? "Copying…" : `Copy my Personal ${LABEL[what]}`}</Button>
     </div>
   );

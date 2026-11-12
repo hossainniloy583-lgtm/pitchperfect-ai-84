@@ -38,6 +38,8 @@ const POLICY_HELPERS = [
   "org_knowledge_readable", "org_knowledge_admin", "org_knowledge_file_readable",
   // Agency A1a: client-row read policies and the server scope check
   "rover_scope_readable", "rover_scope_role",
+  // Agency A1b: org Verifier rulebook read policies (caller's own non-guest org role only)
+  "rover_org_staff",
 ];
 
 describe("legacy privilege lockdown migration", () => {
