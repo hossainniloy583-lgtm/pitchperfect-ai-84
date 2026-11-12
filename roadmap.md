@@ -221,7 +221,7 @@
 
 ## Agency A2 continuation
 - [x] Diagnose Clients against the requesting owner's read-only membership; fix all ambiguous org embeds
-- [ ] Add app-created-org/solo regression coverage and verify preview
-- [ ] Commit A2 and regression changes
-- [ ] Browser fixture flow at 1280/390: allowances, pool charge/block, health, CSV, manager privacy
+- [x] Add app-created-org/solo regression coverage and verify preview
+- [x] Commit A2 and regression changes (A2 maintenance checkpoint plus Clients fix)
+- [x] Browser fixture flow at 1280/390: allowances, pool charge/block, health, CSV, manager privacy (AI outcome stubbed at real chargeUsage seam)
 - [ ] Final unit suite and four live groups without intervening edits; cleanup and zero-fixture confirmation
