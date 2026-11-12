@@ -1,5 +1,10 @@
 # Roadmap
 
+## Agency close-out — isolated live groups and final verification (current)
+- [ ] Split agency live checks into scope, A4 operations, and A5 enterprise groups; update run references
+- [ ] Commit the split, then run clean type/build, unit + seven live groups without intervening edits
+- [ ] Confirm zero fixture orgs/users and commit
+
 ## Agency A5b — API, SSO, security pack and Telegram
 - [x] 1. Org API keys, scoped read-only v1 endpoints, signed outbound webhooks, delivery runner and API docs; 13 focused unit + 2 live API + 21 privilege tests passed; schedule active
 - [x] 2. Managed Google/Microsoft SSO, SAML-on-request note, SSO-only staff enforcement and safe domain auto-join; 5 focused unit + 3 live SSO + 21 privilege tests passed
