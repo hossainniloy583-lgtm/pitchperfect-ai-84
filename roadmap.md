@@ -1,8 +1,10 @@
 # Roadmap
 
-## Agency close-out — isolated live groups and final verification (current)
-- [ ] Split agency live checks into scope, A4 operations, and A5 enterprise groups; update run references
-- [ ] Commit the split, then run clean type/build, unit + seven live groups without intervening edits
+## Agency close-out — live worker isolation and final verification (current)
+- [x] Timed all seven enterprise files independently: A5a/A5b files passed in 29–39s; legacy privileges alone reproduced the worker timeout after 21 passing assertions
+- [x] Root cause: serial execFileSync psql catalog calls blocked the worker event loop for ~60s; converted to async execFile with all 21 assertions unchanged, then passed without worker errors
+- [x] Split agency into scope, credits (A2), operations (A4), security (A5a), and API (A5b + privileges)
+- [ ] Commit fixes, then run clean type/build, unit + all nine live groups without intervening edits
 - [ ] Confirm zero fixture orgs/users and commit
 
 ## Agency A5b — API, SSO, security pack and Telegram
