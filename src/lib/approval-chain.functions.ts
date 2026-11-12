@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { loadClientApprovals } from "./approval-chain.server";
 
 const scope = z.object({ orgId: z.string().uuid(), spaceId: z.string().uuid() });
 
 export const getClientApprovals = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => scope.parse(i)).handler(async ({ data, context }) => {
+  const { loadClientApprovals } = await import("./approval-chain.server");
   return loadClientApprovals(context.supabase, context.userId, data.orgId, data.spaceId);
 });
 

@@ -2,7 +2,6 @@ import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ACTIONS, LEVELS } from "./agents/guardrails";
-import { clientGuard } from "./agency-clients.functions";
 
 const scope = z.object({ orgId: z.string().uuid(), spaceId: z.string().uuid() });
 const saveInput = scope.extend({
@@ -13,6 +12,7 @@ const saveInput = scope.extend({
 });
 
 export const getClientGuardrails = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((i: unknown) => scope.parse(i)).handler(async ({ data, context }) => {
+  const { clientGuard } = await import("./agency-clients.functions");
   await clientGuard(context, data.orgId, data.spaceId, "read");
   const [settings, audit] = await Promise.all([
     context.supabase.from("client_guardrails").select("autonomy,daily_send_cap,daily_credit_budget,kill_switch,updated_by,updated_at").eq("org_id", data.orgId).eq("space_id", data.spaceId).maybeSingle(),

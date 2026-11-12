@@ -2,6 +2,7 @@
 // Personal = always the caller. Client = rover_scope_role for the caller (staff with access to that client space)
 // plus the role the action needs. Client rows have no client-side write policies, so client writes use the service
 // client only AFTER this check; reads keep the caller's RLS client (client_read policies) as defence in depth.
+import { createServerOnlyFn } from "@tanstack/react-start";
 import { applyScope, roleAllows, scopedInsertValues, scopeKey, type Scope, type ScopeAction, type ScopeInput } from "./rover-scope";
 import type { UsageKind } from "./plans";
 
@@ -17,11 +18,15 @@ export class ScopeError extends Error {}
 export type Resolved = { scope: Scope; role: string | null; userId: string; read: Db; write: Db };
 
 /** The browser's current account (x-rover-account), only inside a browser-initiated server-function request. */
+const readRequestedAccount = createServerOnlyFn(async (): Promise<ScopeInput> => {
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const { ACCOUNT_HEADER, decodeAccountHeader } = await import("./account-current");
+  return decodeAccountHeader(getRequestHeader(ACCOUNT_HEADER)) ?? null;
+});
+
 export async function requestedAccount(): Promise<ScopeInput> {
   try {
-    const { getRequestHeader } = await import("@tanstack/react-start/server");
-    const { ACCOUNT_HEADER, decodeAccountHeader } = await import("./account-current");
-    return decodeAccountHeader(getRequestHeader(ACCOUNT_HEADER)) ?? null;
+    return await readRequestedAccount();
   } catch {
     return null; // no request (cron, tests): Personal
   }
