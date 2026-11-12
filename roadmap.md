@@ -4,11 +4,12 @@
 - [x] Fix minute-boundary live rate-limit test and rerun chat/work (4 passed, 1 skipped)
 - [x] Snapshot-only guest portal, branding fallback, shared docs/tasks/chat; guest shell redirect and server endpoint/core read restrictions
 - [x] Staff share lead/draft snapshots; hash-bound guest decisions, internal rejection notes and staff notices; fixture browser 1280/390
-- [ ] Report snapshots, draft-only scheduling, PDF and revocable public links
-- [ ] Harden explicit snapshot item RLS and test direct foreign/unshared guest reads
-- [ ] Final unit + four live groups with no edits between; report browser flow and fixture cleanup
+- [x] Report snapshots, draft-only scheduling, PDF and revocable public links
+- [x] Harden explicit snapshot item RLS and test direct foreign/unshared guest reads
+- [ ] Final unit + four live groups with no edits between; fixture cleanup
 - [x] Priority security tests and approval browser checks; fixture cleanup required after final suites
-- [ ] Reports-dependent browser steps: create/share monthly report, guest PDF, public link/revoke (blocked on report implementation)
+- [x] Reports browser 1280/390: three-client fixture agency, complete onboarding first, create/share, guest PDF, public link/no contacts/revoke; fixtures cleaned
+- [x] Typecheck clean; initial stall reproduced as fixture onboarding redirect, not a stuck Clients query
 
 ## Phase 4b — Connect Rover to the workspace
 - [x] Prospects table: min widths, ellipsis + tooltip, horizontal scroll; checked 1280/390
