@@ -44,6 +44,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CrmPanel } from "@/components/crm-panel";
 import { AccountDenied, useAccountScope } from "@/lib/account-scope";
+import { getReportBranding } from "@/lib/agency-clients.functions";
 import { WatchProspect } from "@/components/work-desk";
 import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-shared";
 import { KnowledgeReceipt } from "@/components/knowledge-receipt";
@@ -106,6 +107,12 @@ function ProspectDetail() {
   const analysis = data?.analyses?.[0];
   const report = analysis?.analysis_json as AnalysisReport | undefined;
   const { can, plan } = usePlan();
+  const { data: reportBranding } = useQuery({
+    queryKey: ["report-branding", acct.key],
+    queryFn: () => getReportBranding({ data: { scope } }),
+    enabled: acct.ready && can("agency_workflow"),
+    staleTime: 60_000,
+  });
   const remaining = Math.max((me?.usage?.analysis_limit ?? 10) - (me?.usage?.analyses_used ?? 0), 0);
 
   async function refresh() {
@@ -262,18 +269,18 @@ function ProspectDetail() {
     >
       {analyzing && <AnalyzingOverlay businessName={prospect.business_name} />}
 
-      {can("agency_workflow") && (me?.profile?.brand_logo_url || me?.profile?.agency_name) && (
+      {can("agency_workflow") && reportBranding && (reportBranding.logoUrl || reportBranding.name !== "Rover") && (
         <div
           className="mb-6 hidden items-center justify-between border-b-4 pb-4 print:flex"
-          style={{ borderColor: me?.profile?.brand_color ?? undefined }}
+          style={{ borderColor: reportBranding.color }}
         >
-          {me?.profile?.brand_logo_url ? (
-            <img src={me.profile.brand_logo_url} alt="" className="h-10 object-contain" />
+          {reportBranding.logoUrl ? (
+            <img src={reportBranding.logoUrl} alt={`${reportBranding.name} logo`} className="h-10 object-contain" />
           ) : (
             <span />
           )}
-          <span className="text-sm font-semibold" style={{ color: me?.profile?.brand_color ?? undefined }}>
-            {me?.profile?.agency_name}
+          <span className="text-sm font-semibold" style={{ color: reportBranding.color }}>
+            {reportBranding.name}
           </span>
         </div>
       )}
@@ -466,8 +473,8 @@ function ProspectDetail() {
       {analysis && (
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Report generated {format(new Date(analysis.created_at), "d MMM yyyy, HH:mm")}
-          {can("agency_workflow") && me?.profile?.agency_name
-            ? ` · Prepared by ${me.profile.agency_name}`
+          {can("agency_workflow") && reportBranding?.name && reportBranding.name !== "Rover"
+            ? ` · Prepared by ${reportBranding.name}`
             : " · Powered by Rover"}
         </p>
       )}

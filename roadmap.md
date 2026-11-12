@@ -193,15 +193,24 @@
 - [ ] A1b: scope lead finder, signals/desk, Verifier court, Team missions, CSV import/export, offers/proof editors
 
 ## Rover Agency A1b (every surface in client scope)
-- [ ] Verifier Court scoped (verifications, findings, mark sent, proof, org rulebook copy-on-first-use)
-- [ ] Rover Team missions scoped (missions/tasks/messages/artifacts; runner keeps scope); re-enable Watch/star/activity/Team on client prospects
-- [ ] Lint test: core-table access must use applyScope/scopedInsertValues or allowlist comment
-- [ ] Lead finder/jobs/chats scoped
-- [ ] Signals/Watch/Work Desk scoped (desk-runner keeps scope)
-- [ ] Routines/playbooks run in creation scope
-- [ ] CSV import/full export scoped
-- [ ] Offers/Proof editors scoped + copy-to-client button
-- [ ] Dashboard/Usage scoped (+A2 credits note)
-- [ ] Daily brief "Clients needing you" counts only
-- [ ] Query keys include scope; switching clears cache; account chip on every screen; friendly no-access page
-- [ ] Tests (isolation per surface, crons, import/export, org rulebook, lint, cache keys), full suite, browser 1280/390, cleanup
+- [x] Verifier Court scoped (verifications, findings, mark sent, proof, org rulebook copy-on-first-use)
+- [x] Rover Team missions scoped (missions/tasks/messages/artifacts; runner keeps scope); re-enable Watch/star/activity/Team on client prospects
+- [x] Lint test: core-table access must use applyScope/scopedInsertValues or allowlist comment
+- [x] Lead finder/jobs/chats scoped
+- [x] Signals/Watch/Work Desk scoped (desk-runner keeps scope)
+- [x] Routines/playbooks run in creation scope
+- [x] CSV import/full export scoped
+- [x] Offers/Proof editors scoped + copy-to-client button
+- [x] Dashboard/Usage scoped (+A2 credits note)
+- [x] Daily brief "Clients needing you" counts only
+- [x] Query keys include scope; switching clears cache; account chip on every screen; friendly no-access page
+- [x] Tests (isolation per surface, crons, import/export, org rulebook, lint, cache keys), full suite, browser 1280/390, cleanup
+
+## Rover Agency A1c (Clients and Workspace connection)
+- [x] Remove the two leftover K3 fixture orgs; extend K3 cleanup timeout and assert zero orgs remain
+- [x] Clients grid, search/archive filter, metrics, staff avatars and client settings
+- [x] Create client, private image logos, staff assignment, archive/restore and solo agency creation
+- [x] Personal prospect and legacy workspace move pickers; copy Personal assets; agency branding
+- [x] Client/agency/profile PDF branding fallback; retire the Agency task board
+- [x] Client-space Rover tab and scoped read-only @Rover answers with receipts
+- [x] Role/upload/move/branding/Rover/cleanup tests, clean typecheck/build, fixture browser checks and full suite

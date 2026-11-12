@@ -3308,18 +3308,24 @@ export type Database = {
       }
       orgs: {
         Row: {
+          brand_color: string | null
+          brand_logo_path: string | null
           created_at: string
           created_by: string
           id: string
           name: string
         }
         Insert: {
+          brand_color?: string | null
+          brand_logo_path?: string | null
           created_at?: string
           created_by: string
           id?: string
           name: string
         }
         Update: {
+          brand_color?: string | null
+          brand_logo_path?: string | null
           created_at?: string
           created_by?: string
           id?: string

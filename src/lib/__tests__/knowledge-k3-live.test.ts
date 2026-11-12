@@ -149,13 +149,16 @@ it.skipIf(!session)("live K3: org knowledge roles, spaces, copies, suggestions, 
     expect(acts.length).toBeGreaterThan(0);
     for (const a of acts) { expect(a.detail).not.toContain("refund"); expect(a.detail).not.toContain("Member suggestion"); expect(a.detail).not.toContain(tag); }
   } finally {
+    // Cleanup must finish even when an assertion above fails. Keep it inside the same generous live-test
+    // timeout: the old 120s budget could expire during these sequential calls and leave both orgs behind.
     if (objects.length) await admin.storage.from("knowledge-files").remove(objects);
     await admin.from("profiles").update({ knowledge_use_org: Boolean(prof?.knowledge_use_org) }).eq("id", uid);
     await admin.from("business_facts").delete().in("org_id", [org, foreign]);
     await admin.from("knowledge_chunks").delete().in("org_id", [org, foreign]);
     await admin.from("knowledge_sources").delete().in("org_id", [org, foreign]);
     if (personalIds.length) await admin.from("business_facts").delete().in("id", personalIds);
-    ok(await admin.from("orgs").delete().in("id", [org, foreign]));
+    await admin.from("orgs").delete().in("id", [org, foreign]);
     expect((await admin.from("business_facts").select("id").like("label", `${tag}%`)).data).toEqual([]);
+    expect((await admin.from("orgs").select("id").in("id", [org, foreign])).data).toEqual([]);
   }
-}, 120_000);
+}, 300_000);

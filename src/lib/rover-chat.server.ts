@@ -8,7 +8,7 @@ import {
   classifyRoverRequest, hasRoverMention, parseRoverOutput, roverRequestText, workspaceAutonomy, workspaceLevel,
   type RoverIntent, type RoverOutput,
 } from "./agents/workspace-ladder";
-import type { Action } from "./agents/guardrails";
+import { fenceUntrusted, type Action } from "./agents/guardrails";
 
 type Sb = SupabaseClient<Database>;
 export type RoverCtx = { supabase: Sb; userId: string };
@@ -149,21 +149,28 @@ async function execute(x: Exec) {
   const { loadRoverContext } = await import("./rover-reads");
   const context = await loadRoverContext(sb, scope.channelId, rootId, label);
   const prompt = buildRoverPrompt({ intent, request: x.request, ...context });
+  // Agency A1c: a client-space answer may use only this client's scoped prospect/pipeline rows. The model can
+  // cite their stable IDs, but cannot mutate them; every requested action still follows the ladder below.
+  const { loadClientRoverContext, usedClientCitations } = await import("./agency-rover.server");
+  const clientContext = await loadClientRoverContext(sb, userId, scope.orgId, x.channelSpaceId, x.request).catch(() => null);
+  const groundedSystem = clientContext?.prompt ? `${prompt.system}\n- Client prospect and pipeline rows are read-only data. Use their [prospect:…], [deal:…] and [activity:…] citations for claims about them.` : prompt.system;
+  const groundedUser = clientContext?.prompt ? `${prompt.user}\n\nCURRENT CLIENT PROSPECTS AND PIPELINE (read-only):\n${fenceUntrusted(clientContext.prompt)}` : prompt.user;
   // Knowledge K3: workspace Rover uses ONLY the org's knowledge (org-wide + this channel's space), never anyone's
   // personal knowledge. Read with the summoner's RLS client, so role and space access decide what is visible.
   const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
   const { ROVER_KNOWLEDGE_NOTE } = await import("./knowledge-context");
   const knowledge = await getKnowledgeContext({ db: sb, userId, workspaceId: null, mode: "org", org: { orgId: scope.orgId, spaceId: x.channelSpaceId }, task: "chat", query: x.request, budget: 2500 }).catch(() => null);
-  const userPrompt = knowledge?.prompt ? `${prompt.user}\n\n${knowledge.prompt}\n${ROVER_KNOWLEDGE_NOTE}` : prompt.user;
+  const userPrompt = knowledge?.prompt ? `${groundedUser}\n\n${knowledge.prompt}\n${ROVER_KNOWLEDGE_NOTE}` : groundedUser;
   const { callAi, extractJson } = await import("./ai.server");
-  const raw = await callAi({ system: prompt.system, user: userPrompt, json: true });
+  const raw = await callAi({ system: groundedSystem, user: userPrompt, json: true });
   const out: RoverOutput = parseRoverOutput(extractJson(raw));
-  const tokens = { in: Math.ceil((prompt.system.length + prompt.user.length) / 4), out: Math.ceil(raw.length / 4) };
+  const tokens = { in: Math.ceil((groundedSystem.length + userPrompt.length) / 4), out: Math.ceil(raw.length / 4) };
   await db.from("workspace_agent_runs").update({ ai_steps: 1, tokens_in: tokens.in, tokens_out: tokens.out }).eq("id", runId);
   const done = async (body: string, patch: Database["public"]["Tables"]["workspace_agent_runs"]["Update"] = {}, outcome = "done") => {
-    const used = knowledge?.ids ?? [];
-    const reply = await postRover(scope.orgId, scope.channelId, rootId, body, used);
-    await recordKnowledgeUse(userId, "chat_reply", reply, used);
+    const knowledgeUsed = knowledge?.ids ?? [];
+    const clientUsed = usedClientCitations(body, clientContext?.ids ?? []);
+    const reply = await postRover(scope.orgId, scope.channelId, rootId, body, [...knowledgeUsed, ...clientUsed]);
+    await recordKnowledgeUse(userId, "chat_reply", reply, knowledgeUsed);
     await finish({ status: outcome === "waiting_approval" ? "waiting_approval" : "done", outcome, reply_message_id: reply, ...patch });
     await auditRun(userId, missionId, scope, action, outcome, intent, tokens);
     return { state: outcome as "done" | "waiting_approval", runId, replyId: reply };

@@ -35,7 +35,17 @@ export async function resolveScope(context: Ctx, inputArg: ScopeInput | undefine
   const user = context.supabase as Db;
   const input = inputArg === undefined ? await requestedAccount() : inputArg;
   if (!input) return { scope: { kind: "personal" }, role: null, userId: context.userId, read: user, write: user };
-  const { data: role, error } = await user.rpc("rover_scope_role", { _org: input.orgId, _space: input.spaceId });
+  // Archived clients are read-only, not invisible: reads use the staff/space predicate, while every write
+  // continues through rover_scope_role, which returns null for an archived space.
+  const { data: role, error } = action === "read"
+    ? await (async () => {
+        const [{ data: readable, error: readError }, { data: staffRole, error: roleError }] = await Promise.all([
+          user.rpc("rover_scope_readable", { _org: input.orgId, _space: input.spaceId }),
+          user.rpc("workspace_role", { _org: input.orgId }),
+        ]);
+        return { data: readable === true ? staffRole : null, error: readError ?? roleError };
+      })()
+    : await user.rpc("rover_scope_role", { _org: input.orgId, _space: input.spaceId });
   if (error || !role) throw new ScopeError("You don't have access to that client account.");
   if (!roleAllows(role as string, action)) throw new ScopeError("Your role on this client account can't do that.");
   const write = action === "read" ? user : ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as Db);

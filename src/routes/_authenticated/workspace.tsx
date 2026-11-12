@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { showWorkspaceRoverTab } from "@/lib/agency-clients";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -250,6 +251,7 @@ function WorkspacePage() {
                 <TabsTrigger value="members">Members</TabsTrigger>
                 <TabsTrigger value="activity">Activity</TabsTrigger>
                 {data.role !== "guest" && selected && <TabsTrigger value="knowledge">Knowledge</TabsTrigger>}
+                {selected && showWorkspaceRoverTab(data.role, data.spaces.find(s => s.id === selected)?.kind ?? "") && <TabsTrigger value="rover">Rover</TabsTrigger>}
               </TabsList>
               <TabsContent value="tasks" className="pt-6">
                 {orgId && <WorkspaceTasks orgId={orgId} orgs={orgs} workspace={data} spaceId={selected} mode="space"
@@ -315,6 +317,11 @@ function WorkspacePage() {
               {data.role !== "guest" && selected && orgId && (
                 <TabsContent value="knowledge" className="pt-6">
                   <OrgKnowledge orgId={orgId} spaceId={selected} />
+                </TabsContent>
+              )}
+              {selected && orgId && showWorkspaceRoverTab(data.role, data.spaces.find(s => s.id === selected)?.kind ?? "") && (
+                <TabsContent value="rover" className="pt-6">
+                  <div className="surface p-6"><h3 className="font-semibold">Rover for {data.spaces.find(s => s.id === selected)?.name}</h3><p className="mt-1 text-sm text-muted-foreground">Open this client's scoped prospects or pipeline. Guests never see client data here.</p><div className="mt-4 flex flex-wrap gap-2"><Button asChild><Link to="/prospects" search={{ account: selected, account_org: orgId }}>Open client Prospects</Link></Button><Button asChild variant="outline"><Link to="/pipeline" search={{ account: selected, account_org: orgId }}>Open client Pipeline</Link></Button></div></div>
                 </TabsContent>
               )}
               <TabsContent value="activity" className="pt-6">

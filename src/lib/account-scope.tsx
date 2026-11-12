@@ -89,7 +89,9 @@ export function AccountSwitcher() {
     qc.removeQueries({ type: "inactive" });
     await qc.resetQueries();
   };
-  const orgNames = [...new Set(accounts.map((a) => a.orgName))];
+  // Archived clients stay openable by a direct read-only link, but are hidden from the switcher by default.
+  const visibleAccounts = accounts.filter((a) => !a.archived);
+  const orgNames = [...new Set(visibleAccounts.map((a) => a.orgName))];
   const label = denied ? "No access" : account ? `Client: ${account.name}` : "Personal";
   return (
     <DropdownMenu>
@@ -108,7 +110,7 @@ export function AccountSwitcher() {
           <div key={org}>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs text-muted-foreground">{org}</DropdownMenuLabel>
-            {accounts.filter((a) => a.orgName === org).map((a) => (
+            {visibleAccounts.filter((a) => a.orgName === org).map((a) => (
               <DropdownMenuItem key={a.spaceId} onSelect={() => void choose(a)}>
                 <AccountDot color={a.color} /> <span className="flex-1 truncate">{a.name}</span>
                 {account?.spaceId === a.spaceId && <Check className="size-3.5" />}

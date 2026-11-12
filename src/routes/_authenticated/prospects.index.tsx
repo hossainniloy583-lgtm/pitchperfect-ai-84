@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { z } from "zod";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/prospects/")({
+  validateSearch: z.object({ account: z.string().uuid().optional().catch(undefined), account_org: z.string().uuid().optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Prospects — Rover" },

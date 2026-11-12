@@ -75,7 +75,7 @@ const tools = [
   { to: "/prospects", label: "Prospects", icon: Users },
   { to: "/knowledge", label: "Knowledge", icon: BookOpen },
   { to: "/outreach", label: "Outreach drafts", icon: MessageSquareQuote },
-  { to: "/agency", label: "Agency", icon: Briefcase, feature: "agency_workflow" },
+  { to: "/agency", label: "Clients", icon: Briefcase, feature: "agency_workflow" },
   { to: "/usage", label: "Usage", icon: Gauge },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;

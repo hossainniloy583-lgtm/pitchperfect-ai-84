@@ -56,7 +56,7 @@ import {
 } from "@/lib/pipeline";
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
-  validateSearch: z.object({ workspace: z.string().uuid().optional(), prospect: z.string().uuid().optional().catch(undefined) }),
+  validateSearch: z.object({ workspace: z.string().uuid().optional(), prospect: z.string().uuid().optional().catch(undefined), account: z.string().uuid().optional().catch(undefined), account_org: z.string().uuid().optional().catch(undefined) }),
   head: () => ({
     meta: [
       { title: "Pipeline — Rover" },

@@ -8,7 +8,7 @@ import { z } from "zod";
 const uuid = z.string().uuid();
 const MOVE_BATCH = 500;
 
-export type AgencyAccount = { orgId: string; orgName: string; role: string; spaceId: string; name: string; kind: "house" | "client"; color: string | null };
+export type AgencyAccount = { orgId: string; orgName: string; role: string; spaceId: string; name: string; kind: "house" | "client"; color: string | null; archived: boolean };
 
 /** Orgs where the caller is staff (never guest), each with "Our agency" and the client accounts they can access. */
 export const listAgencyAccounts = createServerFn({ method: "GET" })
@@ -20,14 +20,14 @@ export const listAgencyAccounts = createServerFn({ method: "GET" })
     if (!orgs.length) return { orgs: [] as { orgId: string; name: string; role: string }[], accounts: [] as AgencyAccount[] };
     // "Our agency" is created on first use.
     await Promise.all(orgs.map((o) => db.rpc("rover_house_space", { _org: o.org_id })));
-    const { data: spaces } = await db.from("spaces").select("id,org_id,name,kind,is_house,brand_color,archived_at").in("org_id", orgs.map((o) => o.org_id)).is("archived_at", null).order("name").limit(500);
+    const { data: spaces } = await db.from("spaces").select("id,org_id,name,kind,is_house,brand_color,archived_at").in("org_id", orgs.map((o) => o.org_id)).order("name").limit(500);
     const accounts: AgencyAccount[] = [];
     for (const o of orgs) {
       for (const s of (spaces ?? []).filter((x) => x.org_id === o.org_id && (x.is_house || x.kind === "client"))) {
         // RLS on spaces already limits managers/members to their spaces; double-check with the same helper the data uses.
         const { data: ok } = await db.rpc("rover_scope_readable", { _org: o.org_id, _space: s.id });
         if (!ok) continue;
-        accounts.push({ orgId: o.org_id, orgName: o.orgs?.name ?? "Workspace", role: o.role, spaceId: s.id, name: s.is_house ? "Our agency" : s.name, kind: s.is_house ? "house" : "client", color: s.brand_color });
+        accounts.push({ orgId: o.org_id, orgName: o.orgs?.name ?? "Workspace", role: o.role, spaceId: s.id, name: s.is_house ? "Our agency" : s.name, kind: s.is_house ? "house" : "client", color: s.brand_color, archived: Boolean(s.archived_at) });
       }
     }
     accounts.sort((a, b) => a.orgName.localeCompare(b.orgName) || (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "house" ? -1 : 1));
