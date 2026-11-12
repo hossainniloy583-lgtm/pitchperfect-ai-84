@@ -33,7 +33,7 @@ export async function runAssignment(db: Db, a: Assignment) {
   const agent = a.agent_id as AssignableAgent;
   const missionId = await ensureWorkspaceMission(a.assigned_by);
   await db.from("task_agent_assignees").update({ mission_id: missionId }).eq("id", a.id);
-  const guard = { autonomy: taskAgentAutonomy, audit: { orgId: a.org_id, workTaskId: a.task_id } };
+  const guard = { autonomy: taskAgentAutonomy, audit: { orgId: a.org_id, spaceId: a.space_id, workTaskId: a.task_id } };
   const ctx = await loadAgentTaskContext(db, a);
   await enforceAction(a.assigned_by, missionId, agent, "research", { ...guard, aiStep: true });
   const { callAi, extractJson } = await import("../ai.server");

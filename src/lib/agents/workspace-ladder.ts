@@ -124,6 +124,9 @@ export function approvalBody(intent: RoverIntent, draft: RoverOutput["draft"]) {
 }
 
 export function blockedExplanation(state: string, rule: string) {
+  if (rule === "client_kill_switch") return "Rover is paused for this client. A manager can resume it in the client's Guardrails tab.";
+  if (rule === "client_send_cap") return "This client has reached its daily send cap. No message was sent.";
+  if (rule === "client_credit_budget") return "This client has reached its daily credit budget. No further credits were used.";
   if (state === "paused") return "Rover is paused for this account right now (agent kill switch), so I can't help with this. The account owner can resume agents in Team HQ.";
   if (state === "over_budget") return "The daily or monthly AI budget for this account is used up, so I'm stopping here. It resets on the next budget period, or the owner can raise it in Team HQ.";
   if (rule.endsWith(":never") || state === "blocked_by_ladder") return "Your Team rules set this kind of action to Never, so I won't do it. You can change that in Team HQ → Rules.";

@@ -37,8 +37,10 @@ describe.skipIf(!session)("agency A4a operations (fixtures only)", () => {
     if (!s) return;
     await admin.from("agent_playbooks").delete().eq("org_id", org);
     await admin.from("agent_playbooks").delete().eq("user_id", uid).like("name", `${tag}%`);
-    await admin.from("rate_limits").delete().eq("subject", uid).in("action", ["write", "heavy_write"]);
-    await admin.from("orgs").delete().eq("id", org);
+    await admin.from("rate_limits").delete().eq("subject", uid).in("action", ["write", "heavy_write", "approval_write", "report_write", "portal_write", "guardrail_write"]);
+    await admin.from("agent_missions").delete().eq("org_id", org);
+    const removed = await admin.from("orgs").delete().eq("id", org);
+    expect(removed.error).toBeNull();
     if (member) await admin.auth.admin.deleteUser(member);
     expect((await admin.from("orgs").select("id").eq("id", org)).data).toEqual([]);
   }, 120_000);
@@ -118,4 +120,25 @@ describe.skipIf(!session)("agency A4a operations (fixtures only)", () => {
       await admin.auth.admin.deleteUser(guest);
     }
   }, 180_000);
+
+  it("enforces client guardrail overrides, budgets and kill switch beneath org locks", async () => {
+    const mission = crypto.randomUUID();
+    expect((await memberClient.rpc("client_guardrail_command", { _action: "save", _data: { orgId: org, spaceId: A, autonomy: {}, dailySendCap: 50, dailyCreditBudget: 100, killSwitch: true } })).error?.message).toMatch(/Manager or admin/);
+    ok(await client.rpc("client_guardrail_command", { _action: "save", _data: { orgId: org, spaceId: A, autonomy: { research: "auto" }, dailySendCap: 50, dailyCreditBudget: 100, killSwitch: true } }));
+    ok(await admin.from("agent_missions").insert({ id: mission, user_id: uid, org_id: org, space_id: A, kind: "mission", title: `${tag} guard`, goal: "Fixture", status: "running" }));
+    const { enforceAction, GuardrailStop } = await import("../agents/guardrails.server");
+    const stopped = await enforceAction(uid, mission, "researcher", "research").catch((error: unknown) => error);
+    expect(stopped).toBeInstanceOf(GuardrailStop); expect((stopped as InstanceType<typeof GuardrailStop>).rule).toBe("client_kill_switch");
+    const hardLock = await enforceAction(uid, mission, "researcher", "delete_data").catch((error: unknown) => error);
+    expect((hardLock as InstanceType<typeof GuardrailStop>).rule).toBe("agent_delete_locked");
+    ok(await client.rpc("client_guardrail_command", { _action: "save", _data: { orgId: org, spaceId: A, autonomy: { research: "never" }, dailySendCap: 50, dailyCreditBudget: 100, killSwitch: false } }));
+    const never = await enforceAction(uid, mission, "researcher", "research").catch((error: unknown) => error);
+    expect((never as InstanceType<typeof GuardrailStop>).rule).toBe("research:never");
+    ok(await client.rpc("client_guardrail_command", { _action: "save", _data: { orgId: org, spaceId: A, autonomy: { research: "auto" }, dailySendCap: 50, dailyCreditBudget: 0, killSwitch: false } }));
+    const budget = await enforceAction(uid, mission, "researcher", "research", { aiStep: true }).catch((error: unknown) => error);
+    expect((budget as InstanceType<typeof GuardrailStop>).rule).toBe("client_credit_budget");
+    const audit = await client.from("client_guardrail_audit").select("actor_id,changed_fields").eq("org_id", org).eq("space_id", A);
+    ok(audit); expect(audit.data?.length).toBe(3); expect(audit.data?.every((row: { actor_id: string }) => row.actor_id === uid)).toBe(true);
+    expect(JSON.stringify(audit.data)).not.toContain("Fixture");
+  }, 120_000);
 });

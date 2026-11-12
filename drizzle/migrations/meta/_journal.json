@@ -582,6 +582,13 @@
       "when": 1794479806441,
       "tag": "0082_a4a_approval_hash_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1794479912960,
+      "tag": "0083_a4a_client_guardrails",
+      "breakpoints": true
     }
   ]
 }

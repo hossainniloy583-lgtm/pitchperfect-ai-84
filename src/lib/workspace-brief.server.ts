@@ -90,7 +90,9 @@ type SendDeps = { admin?: Admin; now?: Date; orgId?: string; pipeline?: (userId:
 async function teamsGuard(userId: string, orgId: string, channelId: string, body: string) {
   const { enforceAction, ensureWorkspaceMission } = await import("./agents/guardrails.server");
   const missionId = await ensureWorkspaceMission(userId);
-  await enforceAction(userId, missionId, "rover", "note_write", { body, audit: { orgId, channelId } });
+  const admin = await adminDb();
+  const { data: channel } = await admin.from("channels").select("space_id").eq("id", channelId).eq("org_id", orgId).maybeSingle();
+  await enforceAction(userId, missionId, "rover", "note_write", { body, audit: { orgId, spaceId: channel?.space_id ?? null, channelId } });
 }
 
 /** Sends at most one brief per user per local day (claimed in workspace_brief_log), respecting the off switch and Team pause. */

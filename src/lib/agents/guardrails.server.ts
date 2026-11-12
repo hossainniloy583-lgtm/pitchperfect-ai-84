@@ -5,7 +5,7 @@ export class GuardrailStop extends Error {
   constructor(public state: string, public rule: string) { super(state === "over_budget" ? "Budget reached" : state === "paused" ? "All agents are paused" : state === "waiting_approval" ? "Waiting on you" : `Action blocked: ${rule}`); }
 }
 /** Workspace audit context: ids only, never message bodies. */
-export type AuditContext = { orgId?: string; channelId?: string; messageId?: string; workTaskId?: string; tokensIn?: number; tokensOut?: number };
+export type AuditContext = { orgId?: string; spaceId?: string | null; channelId?: string; messageId?: string; workTaskId?: string; tokensIn?: number; tokensOut?: number };
 export async function agentSettings(userId: string) {
   const sb = await db();
   const { data, error } = await sb.from("desk_settings").select("*").eq("user_id",userId).maybeSingle();
@@ -16,13 +16,34 @@ export async function agentSettings(userId: string) {
 }
 export async function auditAction(userId: string, missionId: string, agent: string, action: Action | string, decision: string, rule: string, taskId?: string, context: AuditContext = {}) {
   const sb=await db();
-  const {error}=await sb.from("agent_traces").insert({user_id:userId,mission_id:missionId,task_id:taskId??null,agent,tool:action,action_type:action,guard_decision:decision,decision:decision==="allowed"||decision==="approve"?"allowed":"blocked",rule,result:decision==="allowed"||decision==="approve"?"ok":"blocked",started_at:new Date().toISOString(),org_id:context.orgId??null,channel_id:context.channelId??null,message_id:context.messageId??null,work_task_id:context.workTaskId??null,tokens_in:context.tokensIn??null,tokens_out:context.tokensOut??null});
+  const {error}=await sb.from("agent_traces").insert({user_id:userId,mission_id:missionId,task_id:taskId??null,agent,tool:action,action_type:action,guard_decision:decision,decision:decision==="allowed"||decision==="approve"?"allowed":"blocked",rule,result:decision==="allowed"||decision==="approve"?"ok":"blocked",started_at:new Date().toISOString(),org_id:context.orgId??null,space_id:context.spaceId??null,channel_id:context.channelId??null,message_id:context.messageId??null,work_task_id:context.workTaskId??null,tokens_in:context.tokensIn??null,tokens_out:context.tokensOut??null});
   if(error) throw new GuardrailStop("paused","audit_unavailable");
 }
+async function clientGuardrails(userId: string, missionId: string, action: Action, aiStep: boolean, audit: AuditContext) {
+  const sb = await db();
+  let orgId = audit.orgId ?? null, spaceId = audit.spaceId ?? null;
+  if (!orgId || !spaceId) {
+    const { data: mission } = await sb.from("agent_missions").select("org_id,space_id").eq("id", missionId).eq("user_id", userId).maybeSingle();
+    orgId = orgId ?? mission?.org_id ?? null; spaceId = spaceId ?? mission?.space_id ?? null;
+  }
+  if (!orgId || !spaceId) return null;
+  const { data: settings, error } = await sb.from("client_guardrails").select("autonomy,daily_send_cap,daily_credit_budget,kill_switch").eq("org_id", orgId).eq("space_id", spaceId).maybeSingle();
+  if (error) throw new GuardrailStop("paused", "client_guardrails_unavailable");
+  const scopedAudit = { ...audit, orgId, spaceId };
+  if (!settings) return { settings: null, audit: scopedAudit, usedSends: 0, usedCredits: 0 };
+  const start = new Date(); start.setUTCHours(0, 0, 0, 0);
+  const [sends, credits] = await Promise.all([
+    action === "send_message" && settings.daily_send_cap != null ? sb.from("prospect_activities").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("space_id", spaceId).eq("kind", "sent").gte("created_at", start.toISOString()) : Promise.resolve({ count: 0 }),
+    (aiStep || action === "spend_credits") && settings.daily_credit_budget != null ? sb.from("usage_ledger").select("quantity").eq("org_id", orgId).eq("space_id", spaceId).in("status", ["reserved", "settled"]).gte("created_at", start.toISOString()).limit(10000) : Promise.resolve({ data: [] }),
+  ]);
+  return { settings, audit: scopedAudit, usedSends: sends.count ?? 0, usedCredits: (credits.data ?? []).reduce((sum: number, row: { quantity: number }) => sum + row.quantity, 0) };
+}
+
 export async function enforceAction(userId: string, missionId: string, agent: string, action: Action, opts: { taskId?: string; body?: string; optedOut?: boolean; aiStep?: boolean; autonomy?: (user: Partial<Record<Action, Level>>) => Partial<Record<Action, Level>>; audit?: AuditContext } = {}) {
   const sb=await db();
   const settings=await agentSettings(userId);
-  const audit=opts.audit??{};
+  const client = await clientGuardrails(userId, missionId, action, opts.aiStep ?? false, opts.audit ?? {});
+  const audit=client?.audit??opts.audit??{};
   if(settings.blocked){await auditAction(userId,missionId,agent,action,"blocked","ai_access_paused",opts.taskId,audit);throw new GuardrailStop("paused",settings.blockReason??"ai_access_paused");}
   let approval: Parameters<typeof decideAction>[0]["approval"];
   if(opts.taskId) {
@@ -31,8 +52,9 @@ export async function enforceAction(userId: string, missionId: string, agent: st
   }
   // Context overlays (e.g. workspace defaults) may only add defaults beneath the user's own rules;
   // decideAction still applies hard locks, pause and budgets afterwards.
-  const autonomy=opts.autonomy?opts.autonomy(settings.autonomy):settings.autonomy;
-  const result=decideAction({action,autonomy,paused:settings.paused,optedOut:opts.optedOut ?? false,...(approval ? {approval} : {})});
+  const userAutonomy=opts.autonomy?opts.autonomy(settings.autonomy):settings.autonomy;
+  const autonomy={...userAutonomy,...((client?.settings?.autonomy??{}) as Partial<Record<Action,Level>>)};
+  const result=decideAction({action,autonomy,paused:settings.paused,optedOut:opts.optedOut ?? false,clientKillSwitch:client?.settings?.kill_switch??false,clientUsedSends:client?.usedSends??0,clientSendCap:client?.settings?.daily_send_cap??null,clientUsedCredits:client?.usedCredits??0,clientCreditBudget:client?.settings?.daily_credit_budget??null,...(approval ? {approval} : {})});
   if(result.decision!=="allowed") {
     await auditAction(userId,missionId,agent,action,result.decision,result.rule,opts.taskId,audit);
     if(result.decision==="waiting_approval" && opts.taskId) {

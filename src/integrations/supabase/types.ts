@@ -1023,6 +1023,7 @@ export type Database = {
           result: string
           rule: string | null
           source_count: number
+          space_id: string | null
           started_at: string
           task_id: string | null
           tokens_in: number | null
@@ -1048,6 +1049,7 @@ export type Database = {
           result: string
           rule?: string | null
           source_count?: number
+          space_id?: string | null
           started_at?: string
           task_id?: string | null
           tokens_in?: number | null
@@ -1073,6 +1075,7 @@ export type Database = {
           result?: string
           rule?: string | null
           source_count?: number
+          space_id?: string | null
           started_at?: string
           task_id?: string | null
           tokens_in?: number | null
@@ -1787,6 +1790,96 @@ export type Database = {
           },
           {
             foreignKeyName: "client_approval_settings_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: true
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_guardrail_audit: {
+        Row: {
+          actor_id: string
+          changed_fields: string[]
+          created_at: string
+          id: number
+          org_id: string
+          space_id: string
+        }
+        Insert: {
+          actor_id: string
+          changed_fields: string[]
+          created_at?: string
+          id?: never
+          org_id: string
+          space_id: string
+        }
+        Update: {
+          actor_id?: string
+          changed_fields?: string[]
+          created_at?: string
+          id?: never
+          org_id?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_guardrail_audit_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_guardrail_audit_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_guardrails: {
+        Row: {
+          autonomy: Json
+          daily_credit_budget: number | null
+          daily_send_cap: number | null
+          kill_switch: boolean
+          org_id: string
+          space_id: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          autonomy?: Json
+          daily_credit_budget?: number | null
+          daily_send_cap?: number | null
+          kill_switch?: boolean
+          org_id: string
+          space_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          autonomy?: Json
+          daily_credit_budget?: number | null
+          daily_send_cap?: number | null
+          kill_switch?: boolean
+          org_id?: string
+          space_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_guardrails_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_guardrails_space_id_fkey"
             columns: ["space_id"]
             isOneToOne: true
             referencedRelation: "spaces"
@@ -6554,6 +6647,10 @@ export type Database = {
         Returns: boolean
       }
       client_approval_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
+      client_guardrail_command: {
         Args: { _action: string; _data: Json }
         Returns: Json
       }

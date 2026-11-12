@@ -83,7 +83,7 @@ export async function summonRover(ctx: RoverCtx, messageId: string) {
     if (error?.code === "23505") throw new RoverRefusal(error.message.includes("trigger_message") ? "Rover already answered this message." : "Rover is already working on this thread.");
     throw new Error("run_unavailable");
   }
-  const scope = { orgId: msg.org_id, channelId: msg.channel_id, messageId: msg.id };
+  const scope = { orgId: msg.org_id, spaceId: channel.space_id, channelId: msg.channel_id, messageId: msg.id };
   let missionId: string | null = null;
   try {
     const { ensureWorkspaceMission } = await import("./agents/guardrails.server");
@@ -104,7 +104,7 @@ export async function summonRover(ctx: RoverCtx, messageId: string) {
   }
 }
 
-type Exec = { sb: Sb; db: Awaited<ReturnType<typeof admin>>; userId: string; runId: string; missionId: string; rootId: string; channelSpaceId: string | null; request: string; intent: RoverIntent; action: string; scope: { orgId: string; channelId: string; messageId: string } };
+type Exec = { sb: Sb; db: Awaited<ReturnType<typeof admin>>; userId: string; runId: string; missionId: string; rootId: string; channelSpaceId: string | null; request: string; intent: RoverIntent; action: string; scope: { orgId: string; spaceId: string | null; channelId: string; messageId: string } };
 
 async function execute(x: Exec) {
   const { GuardrailStop, enforceAction, agentSettings, auditAction } = await import("./agents/guardrails.server");
@@ -239,7 +239,8 @@ export async function decideRoverApproval(ctx: RoverCtx, runId: string, decision
   // Exact-version binding: the card shows version 1; an edited approval must be reviewed where it was edited.
   if (!a || a.user_id !== run.summoner_id || a.version !== 1 || !["pending", "approved"].includes(a.status)) throw new RoverRefusal("This approval changed. Review it in Team HQ.");
   const { auditAction, enforceAction, GuardrailStop } = await import("./agents/guardrails.server");
-  const scope = { orgId: run.org_id, channelId: run.channel_id, messageId: run.trigger_message_id };
+  const { data: runChannel } = await db.from("channels").select("space_id").eq("id", run.channel_id).maybeSingle();
+  const scope = { orgId: run.org_id, spaceId: runChannel?.space_id ?? null, channelId: run.channel_id, messageId: run.trigger_message_id };
   const { loadPeople } = await import("./people.server");
   const name = (await loadPeople(sb, run.org_id, userId)).find(p => p.id === userId)?.name ?? "a teammate";
   const close = async (status: "approved" | "rejected" | "blocked", outcome: string, text: string) => {

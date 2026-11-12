@@ -29,4 +29,12 @@ describe("server-owned agent guardrails", () => {
     expect(()=>notesToEvict(notes.map(n=>({...n,pinned:true})))).toThrow("Notebook full");
   });
   it("supports account missions without a prospect",()=>{expect(isAccountMission({prospect_id:null})).toBe(true);expect(isAccountMission({prospect_id:"p"})).toBe(false);});
+  it("enforces a client kill switch without weakening org hard locks",()=>{
+    expect(decideAction({action:"research",clientKillSwitch:true}).rule).toBe("client_kill_switch");
+    expect(decideAction({action:"delete_data",clientKillSwitch:true}).rule).toBe("agent_delete_locked");
+  });
+  it("enforces client daily send and credit budgets",()=>{
+    expect(decideAction({action:"send_message",autonomy:{send_message:"ask"},clientUsedSends:50,clientSendCap:50}).rule).toBe("client_send_cap");
+    expect(decideAction({action:"research",clientUsedCredits:25,clientCreditBudget:25}).rule).toBe("client_credit_budget");
+  });
 });

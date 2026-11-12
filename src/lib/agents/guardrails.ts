@@ -21,10 +21,13 @@ export function effectiveLevel(action: Action, settings: Partial<Record<Action, 
   if (lockReason(action) && (level === "auto" || level === "auto_notify")) return "ask";
   return level;
 }
-export function decideAction(input: { action: Action; autonomy?: Partial<Record<Action, Level>>; paused?: boolean; optedOut?: boolean; usedToday?: number; usedMonth?: number; daily?: number; monthly?: number; approval?: { version: number; approvedVersion: number; exactBody: string; approvedBody: string } }) {
+export function decideAction(input: { action: Action; autonomy?: Partial<Record<Action, Level>>; paused?: boolean; optedOut?: boolean; usedToday?: number; usedMonth?: number; daily?: number; monthly?: number; clientKillSwitch?: boolean; clientUsedSends?: number; clientSendCap?: number | null; clientUsedCredits?: number; clientCreditBudget?: number | null; approval?: { version: number; approvedVersion: number; exactBody: string; approvedBody: string } }) {
   if (input.paused) return { decision: "blocked", rule: "global_pause" };
   if (input.action === "delete_data") return { decision: "blocked_by_lock", rule: "agent_delete_locked" };
+  if (input.clientKillSwitch) return { decision: "blocked_by_lock", rule: "client_kill_switch" };
   if (input.optedOut && ["draft_create", "stage_suggest", "task_create", "send_message"].includes(input.action)) return { decision: "blocked_by_lock", rule: "opted_out" };
+  if (input.action === "send_message" && input.clientSendCap != null && (input.clientUsedSends ?? 0) >= input.clientSendCap) return { decision: "over_budget", rule: "client_send_cap" };
+  if (input.clientCreditBudget != null && (input.clientUsedCredits ?? 0) >= input.clientCreditBudget) return { decision: "over_budget", rule: "client_credit_budget" };
   if ((input.usedToday ?? 0) >= (input.daily ?? Infinity) || (input.usedMonth ?? 0) >= (input.monthly ?? Infinity)) return { decision: "over_budget", rule: "account_ai_cap" };
   const level = effectiveLevel(input.action, input.autonomy);
   if (level === "never") return { decision: "blocked_by_ladder", rule: `${input.action}:never` };
