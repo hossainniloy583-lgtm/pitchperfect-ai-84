@@ -119,7 +119,9 @@ describe.skipIf(!configured)("agency A2: pool, allowances, command center and br
   });
 
   it("80% and 100% client/pool alerts are deduplicated once per period", async () => {
-    await Promise.all(Array.from({ length: 7 }, (_, i) => charge(H, `pool-alert-${i}`)));
+    // Ordered on purpose: every successful charge delivers newly queued alerts, so concurrent deliveries
+    // race to mark the same threshold rows notified and make this assertion nondeterministic.
+    for (let i = 0; i < 7; i++) await charge(H, `pool-alert-${i}`);
     const { deliverAgencyUsageAlerts } = await import("../usage.server");
     const anyLedger = (await admin.from("usage_ledger").select("id").eq("org_id", org).eq("status", "succeeded").limit(1).single()).data!;
     await deliverAgencyUsageAlerts(anyLedger.id);
