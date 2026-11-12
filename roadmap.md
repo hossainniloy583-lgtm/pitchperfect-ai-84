@@ -2,10 +2,11 @@
 
 ## Agency A3
 - [x] Fix minute-boundary live rate-limit test and rerun chat/work (4 passed, 1 skipped)
-- [ ] Snapshot-only guest portal with isolated navigation and branding
-- [ ] Staff share lead/draft snapshots; hash-bound guest decisions and staff notices
+- [x] Snapshot-only guest portal, branding fallback, shared docs/tasks/chat; guest shell redirect and server endpoint/core read restrictions
+- [x] Staff share lead/draft snapshots; hash-bound guest decisions, internal rejection notes and staff notices; fixture browser 1280/390
 - [ ] Report snapshots, draft-only scheduling, PDF and revocable public links
-- [ ] Security tests, fixture browser checks, final unit/live groups and cleanup
+- [x] Priority security tests and approval browser checks; fixture cleanup required after final suites
+- [ ] Reports-dependent browser steps: create/share monthly report, guest PDF, public link/revoke (blocked on report implementation)
 
 ## Phase 4b — Connect Rover to the workspace
 - [x] Prospects table: min widths, ellipsis + tooltip, horizontal scroll; checked 1280/390

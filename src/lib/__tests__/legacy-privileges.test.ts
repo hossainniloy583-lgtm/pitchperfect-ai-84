@@ -44,6 +44,7 @@ const POLICY_HELPERS = [
   // Agency A1b: org Verifier rulebook read policies (caller's own non-guest org role only)
   "rover_org_staff",
   "portal_space_readable",
+  "portal_internal_access",
 ];
 
 describe("legacy privilege lockdown migration", () => {
@@ -172,7 +173,7 @@ describe.skipIf(!live)("agency A1a catalog", { timeout: 60_000 }, () => {
   });
   it("personal policies exclude client rows; no write policy can touch a client row", () => {
     const rows = query(`select tablename, policyname, ${flat("qual")}, ${flat("with_check")} from pg_policies where schemaname='public'
-      and tablename in (${list}) and policyname <> tablename || '_client_read'`);
+      and tablename in (${list}) and policyname <> tablename || '_client_read' and policyname <> 'portal_guest_no_core_read'`);
     expect(rows.length).toBeGreaterThan(20);
     for (const [t, p, qual, check] of rows) expect({ t, p, ok: /org_id IS NULL/.test(qual!) && (check === "" || /org_id IS NULL/.test(check!)) }).toEqual({ t, p, ok: true });
   });

@@ -33,7 +33,7 @@ it.skipIf(!configured)("A3 snapshots: staff share, guest isolation, hash binding
     ok(await admin.from("prospects").insert([{ id: pa, user_id: owner, org_id: org, space_id: A, business_name: "Shared Company", industry: "Dental", notes: "SECRET INTERNAL NOTE", top_opportunity: "A factual opportunity", opportunity_score: 80 }, { id: pb, user_id: owner, org_id: org, space_id: B, business_name: "FOREIGN COMPANY", industry: "Dental" }]));
     ok(await admin.from("contacts").insert({ user_id: owner, org_id: org, space_id: A, prospect_id: pa, full_name: "Private Contact", email: "secret@example.invalid" }));
     for (const [id, content] of [[d1, "Subject: Hello\nCan we discuss your website?"], [d2, "Can we arrange a call?"], [bad, "Guaranteed impossible claim"]] as const) {
-      ok(await admin.from("outreach_messages").insert({ id, user_id: owner, org_id: org, space_id: A, prospect_id: pa, channel: id === d1 ? "email" : "linkedin", content }));
+      ok(await admin.from("outreach_messages").insert({ id, user_id: owner, org_id: org, space_id: A, prospect_id: pa, channel: id === d1 ? "email" : id === d2 ? "linkedin" : "whatsapp", content }));
       const v = await admin.from("verifications").insert({ user_id: owner, org_id: org, space_id: A, source_kind: "outreach_message", source_id: id, prospect_id: pa, kind: "email", title: "Fixture review", body_hash: await bodyHash(content), verdict: "pass", version: 1 }).select("id").single(); ok(v);
       if (id === bad && v.data) ok(await admin.from("verification_findings").insert({ verification_id: v.data.id, user_id: owner, sentence: content, rule: "unsupported_claim", severity: "critical", reason: "fixture", origin: "rule" }));
     }

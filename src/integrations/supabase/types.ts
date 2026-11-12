@@ -6417,6 +6417,7 @@ export type Database = {
         Args: { _org: string; _space: string }
         Returns: boolean
       }
+      portal_internal_access: { Args: never; Returns: boolean }
       portal_request_status: { Args: { _id: string }; Returns: undefined }
       portal_space_readable: {
         Args: { _org: string; _space: string }

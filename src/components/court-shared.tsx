@@ -15,6 +15,7 @@ export function CourtBadge({prospectId,channel}:{prospectId:string;channel?:stri
 export function DraftActions({prospectId,channel,body,beforeCheck,onSent}:{prospectId:string;channel:string;body:string;beforeCheck?:()=>Promise<void>;onSent?:()=>Promise<void>}) {
   const check=useServerFn(checkDraft),record=useServerFn(recordProspectActivity),qc=useQueryClient();
   const [busy,setBusy]=useState(false);
+  const {data:clientApproval}=useQuery({queryKey:['client-approval',prospectId,channel,body],queryFn:()=>check({data:{prospectId,channel,trigger:'open',expectedBody:body}}),staleTime:30000});
   async function act(trigger:'copy'|'send') {
     setBusy(true);
     try {
@@ -26,7 +27,7 @@ export function DraftActions({prospectId,channel,body,beforeCheck,onSent}:{prosp
     } catch(e){toast.error(e instanceof Error?e.message:'Draft check failed.');}
     finally {setBusy(false);await Promise.all([qc.invalidateQueries({queryKey:['court-summary']}),qc.invalidateQueries({queryKey:['court-attention']})]);}
   }
-  return <><Button size="sm" variant="outline" disabled={busy||!body.trim()} onClick={()=>act('copy')}><Copy className="size-3.5"/>Copy</Button><Button size="sm" variant="outline" disabled={busy||!body.trim()} onClick={()=>act('send')}><CheckCircle2 className="size-3.5"/>Mark as sent</Button></>;
+  return <>{clientApproval?.clientApproved&&<span className="self-center text-xs text-success">Client approved</span>}<Button size="sm" variant="outline" disabled={busy||!body.trim()} onClick={()=>act('copy')}><Copy className="size-3.5"/>Copy</Button><Button size="sm" variant="outline" disabled={busy||!body.trim()} onClick={()=>act('send')}><CheckCircle2 className="size-3.5"/>Mark as sent</Button></>;
 }
 export function DraftOpenCheck({prospectId,channel,body}:{prospectId:string;channel:string;body:string}) {
   const check=useServerFn(checkDraft),qc=useQueryClient();

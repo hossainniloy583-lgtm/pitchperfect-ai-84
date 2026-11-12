@@ -519,6 +519,13 @@
       "when": 1794470254399,
       "tag": "0073_portal_approval_transaction_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1794470592247,
+      "tag": "0074_portal_guest_core_read_lockdown",
+      "breakpoints": true
     }
   ]
 }

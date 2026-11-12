@@ -44,7 +44,7 @@ export const checkDraft = createServerFn({ method: 'POST' }).middleware([require
   const { applyScope } = await import('./rover-scope.server');
   const c = await import('./verify/verify.server'), p = await import('./verify/phase3');
   const book = await c.loadRulebook(context.supabase, context.userId, r.scope);
-  const draft = () => applyScope(r.read.from('outreach_messages').select('id,content').eq('prospect_id', data.prospectId).eq('channel', data.channel), r.scope, context.userId).maybeSingle();
+  const draft = () => applyScope(r.read.from('outreach_messages').select('id,content,client_approval_hash').eq('prospect_id', data.prospectId).eq('channel', data.channel), r.scope, context.userId).maybeSingle();
   const { data: before } = await draft();
   if (!before) throw new Error('Draft not found.');
   if (data.expectedBody !== undefined && before.content !== data.expectedBody) throw new Error('Draft changed. Save and review the latest version first.');
@@ -53,5 +53,6 @@ export const checkDraft = createServerFn({ method: 'POST' }).middleware([require
   if (!v || !msg) throw new Error('Draft not found.');
   if (msg.content !== before.content) throw new Error('Draft changed during review. Check the latest version again.');
   if (data.trigger === 'copy' || data.trigger === 'send' || data.trigger === 'approve') await c.assertSendable(context.userId, 'outreach_message', msg.id, msg.content, () => c.verifyOutreach(context.userId, data.prospectId, data.channel, true, false, r.scope), r.scope);
-  return { id: v.id, verdict: v.verdict, body: msg.content };
+  const { bodyHash } = await import('./verify/verify');
+  return { id: v.id, verdict: v.verdict, body: msg.content, clientApproved: msg.client_approval_hash === await bodyHash(msg.content.slice(0, 8000)) };
 });

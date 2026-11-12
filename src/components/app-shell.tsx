@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -47,6 +47,7 @@ import { Logo } from "@/components/brand";
 import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { courtAttention } from "@/lib/court-phase3.functions";
+import { getPortalAccess } from "@/lib/portal.functions";
 
 function useIdentitySync() {
   const { data } = useQuery({
@@ -80,7 +81,15 @@ const tools = [
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-export function AppShell({
+export function AppShell(props: { children: ReactNode; title?: string; subtitle?: string; actions?: ReactNode }) {
+  const { data, isPending, error } = useQuery({ queryKey: ["portal-access"], queryFn: () => getPortalAccess(), staleTime: 0 });
+  if (isPending) return <div className="app-theme min-h-screen bg-background" />;
+  if (error) return <div className="app-theme min-h-screen bg-background p-6 text-foreground">Workspace access is unavailable. Please refresh.</div>;
+  if (data.guest) return <Navigate to="/portal" replace />;
+  return <InternalAppShell {...props} />;
+}
+
+function InternalAppShell({
   children,
   title,
   subtitle,
