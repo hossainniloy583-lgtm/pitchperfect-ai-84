@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { CopyFromPersonal } from "@/components/copy-from-personal";
 import { getRulebook, setBuiltinRule, saveCustomRule, deleteCustomRule, listProof, saveProof, deleteProof, proofFileUrl } from "@/lib/verify.functions";
 import { setAiMode } from "@/lib/court-phase3.functions";
 import { PROOF_FILE_TYPES, PROOF_KINDS, PROOF_MAX_BYTES, type ProofKind } from "@/lib/verify/rules";
@@ -140,6 +141,7 @@ export function ProofPanel() {
   const remove = useMutation({ mutationFn: (id: string) => del({ data: { id } }), onSuccess: () => qc.invalidateQueries({ queryKey: ["proof"] }), onError: err });
   const open = async (id: string) => { try { const r = await url({ data: { id } }); window.open(r.url, "_blank", "noopener,noreferrer"); } catch (e) { err(e); } };
   return <section className="surface p-4 sm:p-5">
+    <CopyFromPersonal what="proof" invalidate={[["proof"]]} />
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Proof library</h2><p className="text-sm text-muted-foreground">Clients, results and deliverables your drafts may mention. Files stay private to you.</p></div><Button size="sm" variant="outline" onClick={() => setAdding(true)}><Plus className="mr-1 size-3.5" />Add proof</Button></div>
     {adding && <div className="mb-4 rounded-2xl border border-border p-4"><ProofForm onSaved={() => { setAdding(false); qc.invalidateQueries({ queryKey: ["proof"] }); }} onCancel={() => setAdding(false)} /></div>}
     {isPending ? <Skeleton className="h-32 w-full rounded-2xl" /> : !data?.length ? <p className="py-6 text-center text-sm text-muted-foreground">No proof yet. Add a client, result or deliverable so Rover can cite it.</p>

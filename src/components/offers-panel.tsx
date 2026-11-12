@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { listOffers, saveOffer, setOfferStatus } from "@/lib/offers.functions";
 import { completion, OFFER_TEMPLATES, TEXT_FIELDS, WIZARD_STEPS, type OfferFields, type CitableResult } from "@/lib/offers";
 import { cn } from "@/lib/utils";
+import { CopyFromPersonal } from "@/components/copy-from-personal";
 
 type Draft = { lineage_id?: string; title: string; template_id: string | null; fields: OfferFields; status?: string };
 
@@ -48,6 +49,7 @@ export function OffersPanel() {
 
   return (
     <div className="max-w-3xl space-y-5">
+      <CopyFromPersonal what="offers" invalidate={[["offers"]]} />
       <p className="text-sm text-muted-foreground">Rover recommends <strong>only confirmed offers</strong>. Company offers apply to every prospect; client offers apply only to that client's prospects and are never shown for another client.</p>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Catalogue">

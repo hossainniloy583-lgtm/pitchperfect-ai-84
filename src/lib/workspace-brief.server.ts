@@ -1,4 +1,4 @@
-import { briefDue, formatBrief, localParts, ROVER_DM_PREFIX, type BriefData } from "./connect";
+import { briefDue, clientsNeedingYou, formatBrief, localParts, ROVER_DM_PREFIX, type BriefData } from "./connect";
 
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
 async function adminDb(): Promise<Admin> { return (await import("@/integrations/supabase/client.server")).supabaseAdmin; }
@@ -50,6 +50,7 @@ export async function buildBriefData(admin: Admin, userId: string, orgId: string
     spaces = new Set((data ?? []).map(s => s.space_id));
   }
   const visible = (assigned ?? []).filter(t => ["owner", "admin"].includes(member.role) || spaces.has(t.space_id));
+  const clients = await clientCounts(admin, userId, orgId, member.role, spaces, today);
   return {
     date: today,
     dueToday: visible.filter(t => t.due_date === today).map(t => ({ title: t.title })),
@@ -57,7 +58,25 @@ export async function buildBriefData(admin: Admin, userId: string, orgId: string
     unreadMentions: mentions.count ?? 0,
     nextSteps: nextSteps.slice(0, 15),
     approvals: (approvals.count ?? 0) + (artifacts.count ?? 0),
+    clients,
   };
+}
+
+/**
+ * Agency A1b: counts per client account the recipient can still open (owners/admins: every client; others: assigned
+ * spaces). Only numbers leave here: follow-ups due on that client's prospects and the recipient's own pending approvals.
+ */
+async function clientCounts(admin: Admin, userId: string, orgId: string, role: string, assigned: Set<string>, today: string) {
+  const { data: all } = await admin.from("spaces").select("id,name").eq("org_id", orgId).eq("kind", "client").is("archived_at", null).limit(200);
+  const spaces = (all ?? []).filter(s => ["owner", "admin"].includes(role) || assigned.has(s.id));
+  if (!spaces.length) return [];
+  const ids = spaces.map(s => s.id);
+  const [due, arts] = await Promise.all([
+    admin.from("prospects").select("space_id").eq("org_id", orgId).in("space_id", ids).not("next_action_due", "is", null).lte("next_action_due", `${today}T23:59:59.999Z`).limit(5000),
+    admin.from("agent_artifacts").select("space_id").eq("org_id", orgId).in("space_id", ids).eq("user_id", userId).eq("status", "pending").limit(5000),
+  ]);
+  const tally = (rows: { space_id: string | null }[] | null) => { const m = new Map<string, number>(); for (const r of rows ?? []) if (r.space_id) m.set(r.space_id, (m.get(r.space_id) ?? 0) + 1); return m; };
+  return clientsNeedingYou(spaces, tally(due.data), tally(arts.data));
 }
 
 async function pipelineSteps(userId: string) {

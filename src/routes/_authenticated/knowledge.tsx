@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { OrgKnowledge, OrgKnowledgeOptIn, useKnowledgeOrgs } from "@/components/org-knowledge-panels";
 import { AskTab, FactDialog, FactsTab, LibraryTab, OverviewTab, SuggestionsTab, useKnowledge, type FactDraft } from "@/components/knowledge-panels";
 import { cn } from "@/lib/utils";
+import { CopyFromPersonal } from "@/components/copy-from-personal";
 
 const TABS = ["overview", "facts", "library", "suggestions", "ask"] as const;
 type Tab = (typeof TABS)[number];
@@ -44,6 +45,7 @@ function KnowledgePage() {
   return (
     <AppShell title="Knowledge" subtitle="Teach Rover your business — agents only use what you confirm"
       actions={<Button variant="outline" size="sm" asChild><Link to="/verifier" search={{ tab: "proof" }}>Proof library</Link></Button>}>
+      <CopyFromPersonal what="knowledge" invalidate={[["knowledge"], ["org-knowledge"]]} />
       {(orgs.data?.orgs.length ?? 0) > 0 && (
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
           <Select value={scope ?? "me"} onValueChange={(v) => navigate({ search: v === "me" ? {} : { scope: v } })}>

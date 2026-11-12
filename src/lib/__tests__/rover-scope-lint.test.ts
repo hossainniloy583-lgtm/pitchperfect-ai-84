@@ -16,7 +16,7 @@ export const ALLOWLIST: Record<string, string> = {
   "src/lib/brain.functions.ts": "Agent Studio busy count over the caller's personal tasks only (org_id IS NULL)",
   "src/lib/channels/telegram.server.ts": "Telegram stays Personal by design; every query filters org_id IS NULL",
   "src/lib/rover-chat.server.ts": "workspace @Rover stages an approval task on its own workspace mission after the ladder/role check",
-  "src/lib/workspace-brief.server.ts": "TODO A1b: personal brief counts personal approvals only (org_id IS NULL)",
+  "src/lib/workspace-brief.server.ts": "personal brief: personal artifacts (org_id IS NULL) plus client counts per space the recipient can open; counts only, no details",
 };
 
 function walk(dir: string, out: string[] = []): string[] {

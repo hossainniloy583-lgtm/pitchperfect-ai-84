@@ -128,11 +128,16 @@ export const exportPipelineCsv = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { requireFeature } = await import("./entitlements.server");
     await requireFeature(context.supabase, context.userId, "sheet_export");
+    // Agency A1b: export the current account only (Personal, or the one client the caller can read).
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const sc = await resolveScope(context, undefined, "read");
+    const own = <Q,>(q: Q) => applyScope(q, sc.scope, context.userId);
     const [p, c, d] = await Promise.all([
-      context.supabase.from("prospects").select("*").eq("user_id", context.userId).is("org_id", null).order("created_at"),
-      context.supabase.from("contacts").select("*").eq("user_id", context.userId).is("org_id", null).order("is_primary", { ascending: false }),
-      context.supabase.from("deals").select("*").eq("user_id", context.userId).is("org_id", null),
+      own(context.supabase.from("prospects").select("*")).order("created_at"),
+      own(context.supabase.from("contacts").select("*")).order("is_primary", { ascending: false }),
+      own(context.supabase.from("deals").select("*")),
     ]);
+    if (p.error || c.error || d.error) throw new Error("Could not export this account.");
     const contact = new Map<string, any>();
     for (const x of c.data ?? []) if (!contact.has(x.prospect_id)) contact.set(x.prospect_id, x);
     const deal = new Map((d.data ?? []).map((x) => [x.prospect_id, x]));
@@ -154,7 +159,14 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, data.dryRun ? "write" : "lead_import");
     const { rows, duplicates } = dedupeImport(data.rows as ImportRow[]);
-    const { data: existing } = await context.supabase.from("prospects").select("id,business_name,website,city").eq("user_id", context.userId).is("org_id", null);
+    // Agency A1b: import into the current account only. Matching sees only that account's prospects, so a Rover id
+    // from another account never updates a row there; client writes run on the service client after the role check.
+    const { resolveScope, applyScope, scopedInsertValues } = await import("./rover-scope.server");
+    const sc = await resolveScope(context, undefined, data.dryRun ? "read" : "create");
+    const own = <Q,>(q: Q) => applyScope(q, sc.scope, context.userId);
+    const cols = () => scopedInsertValues(sc.scope, context.userId);
+    const { data: existing, error: existingError } = await own(context.supabase.from("prospects").select("id,business_name,website,city"));
+    if (existingError) throw new Error("Could not read this account.");
     const byKey = new Map<string, string>();
     for (const e of existing ?? []) {
       byKey.set(importKey({ rover_id: e.id }), e.id);
@@ -173,29 +185,33 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
       let pid = id;
       if (pid) {
         if (r.status) fields["stage_changed_at"] = new Date().toISOString();
-        const { error } = await supabaseAdmin.from("prospects").update(fields as never).eq("id", pid).eq("user_id", context.userId).is("org_id", null);
+        const { error } = await own(supabaseAdmin.from("prospects").update(fields as never).eq("id", pid));
         if (error) { summary.errors.push({ row: r.business_name!, message: "Could not update" }); continue; }
         summary.updated++;
       } else {
         const { data: ins, error } = await supabaseAdmin.from("prospects")
-          .insert({ user_id: context.userId, business_name: r.business_name!.slice(0, 200), industry: r.industry || "Other", ...(fields as object) })
+          .insert({ ...cols(), business_name: r.business_name!.slice(0, 200), industry: r.industry || "Other", ...(fields as object) })
           .select("id").single();
         if (error || !ins) { summary.errors.push({ row: r.business_name!, message: "Could not create" }); continue; }
         pid = ins.id; summary.created++;
-        await supabaseAdmin.from("prospect_activities").insert({ user_id: context.userId, prospect_id: pid, kind: "stage", detail: "Imported from CSV" });
+        await supabaseAdmin.from("prospect_activities").insert({ ...cols(), prospect_id: pid, kind: "stage", detail: "Imported from CSV" });
       }
       if (r.contact_name) {
-        const { data: same } = await supabaseAdmin.from("contacts").select("id").eq("prospect_id", pid).eq("user_id", context.userId).is("org_id", null).ilike("full_name", r.contact_name).maybeSingle();
+        const { data: same } = await own(supabaseAdmin.from("contacts").select("id").eq("prospect_id", pid)).ilike("full_name", r.contact_name).limit(1).maybeSingle();
         const c = { title: r.contact_title, email: r.contact_email, phone: r.contact_phone, linkedin_url: r.contact_linkedin && /linkedin\.com\//i.test(r.contact_linkedin) ? r.contact_linkedin : undefined };
         const clean = Object.fromEntries(Object.entries(c).filter(([, v]) => v));
         if (same) await supabaseAdmin.from("contacts").update(clean as never).eq("id", same.id);
-        else await supabaseAdmin.from("contacts").insert({ user_id: context.userId, prospect_id: pid, full_name: r.contact_name, source: "csv_import", verification: "unverified", ...clean });
+        else await supabaseAdmin.from("contacts").insert({ ...cols(), prospect_id: pid, full_name: r.contact_name, source: "csv_import", verification: "unverified", ...clean });
       }
       if (r.deal_title) {
         const value = r.deal_value ? Number(r.deal_value.replace(/[,\s]/g, "")) : null;
-        await supabaseAdmin.from("deals").upsert({ user_id: context.userId, prospect_id: pid, title: r.deal_title, value, currency: (r.deal_currency || "USD").slice(0, 3).toUpperCase() }, { onConflict: "prospect_id" });
+        const deal = { title: r.deal_title, value, currency: (r.deal_currency || "USD").slice(0, 3).toUpperCase() };
+        const { data: hasDeal } = await own(supabaseAdmin.from("deals").select("id").eq("prospect_id", pid)).maybeSingle();
+        // An existing deal keeps its creator; only new deals take the importer's scope columns.
+        if (hasDeal) await supabaseAdmin.from("deals").update(deal).eq("id", hasDeal.id);
+        else await supabaseAdmin.from("deals").insert({ ...cols(), prospect_id: pid, ...deal });
       }
     }
-    await supabaseAdmin.from("import_runs").insert({ user_id: context.userId, file_hash: data.fileHash, total: summary.total, created: summary.created, updated: summary.updated, skipped: summary.skipped, errors: summary.errors });
+    await supabaseAdmin.from("import_runs").insert({ ...cols(), file_hash: data.fileHash, total: summary.total, created: summary.created, updated: summary.updated, skipped: summary.skipped, errors: summary.errors });
     return summary;
   });

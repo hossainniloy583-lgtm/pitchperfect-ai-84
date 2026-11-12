@@ -98,7 +98,18 @@ export type BriefData = {
   unreadMentions: number;
   nextSteps: { name: string; due: string | null }[];
   approvals: number;
+  /** Agency A1b: client accounts appear as counts only (name + numbers), never prospect names or details. */
+  clients?: ClientNeed[];
 };
+export type ClientNeed = { name: string; followUps: number; approvals: number };
+
+/** Clients with something waiting, most urgent first; zero-count clients are dropped. */
+export function clientsNeedingYou(spaces: { id: string; name: string }[], dueBySpace: Map<string, number>, approvalsBySpace: Map<string, number>): ClientNeed[] {
+  return spaces
+    .map((s) => ({ name: s.name, followUps: dueBySpace.get(s.id) ?? 0, approvals: approvalsBySpace.get(s.id) ?? 0 }))
+    .filter((c) => c.followUps + c.approvals > 0)
+    .sort((a, b) => b.followUps + b.approvals - (a.followUps + a.approvals) || a.name.localeCompare(b.name));
+}
 
 const esc = (s: string) => s.replace(/[\\`*_[\]#>|~<]/g, m => `\\${m}`).replace(/\s+/g, " ").trim().slice(0, 140);
 
@@ -111,6 +122,10 @@ export function formatBrief(b: BriefData) {
   lines.push(`**Unread mentions:** ${b.unreadMentions}`, "");
   lines.push("**Pipeline next steps**", ...list(b.nextSteps.map(s => (s.due ? `${esc(s.name)} (due ${s.due.slice(0, 10)})` : esc(s.name))), "No next steps due"), "");
   lines.push(`**Pending approvals:** ${b.approvals}`);
+  if (b.clients?.length) {
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    lines.push("", "**Clients needing you**", ...list(b.clients.map(c => `${esc(c.name)}: ${[c.followUps ? plural(c.followUps, "follow-up") + " due" : "", c.approvals ? plural(c.approvals, "approval") : ""].filter(Boolean).join(", ")}`), ""));
+  }
   return lines.join("\n");
 }
 

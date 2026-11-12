@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PLANS } from "@/lib/prospectiq";
 import { listProspects } from "@/lib/prospects.functions";
 import { getUsageReport } from "@/lib/usage.functions";
+import { useAccountScope } from "@/lib/account-scope";
 
 export const Route = createFileRoute("/_authenticated/usage")({
   head: () => ({
@@ -37,6 +38,7 @@ function UsagePage() {
   const plan = report?.effectivePlan ?? me?.plan ?? "Free";
   const fmt = (x?: { remaining: number | null; limit: number | null }) => (!x ? "—" : x.limit === null ? "Unlimited" : `${x.remaining} / ${x.limit}`);
   const analyzed = (prospects ?? []).filter((p) => p.opportunity_score != null).length;
+  const { hasOrgs, account } = useAccountScope();
 
   return (
     <AppShell title="Usage" subtitle="Your plan and monthly credit balances">
@@ -48,6 +50,14 @@ function UsagePage() {
           <p className="mt-1 text-muted-foreground">
             Reason: {report.overrideReason}.{" "}
             {report.overrideExpiresAt ? `Ends ${new Date(report.overrideExpiresAt).toLocaleString()}.` : "No end date — this lasts while the admin role is assigned."}
+          </p>
+        </div>
+      )}
+      {hasOrgs && (
+        <div role="note" className="surface mb-4 p-4 text-sm">
+          <p className="font-medium">Credits are yours in every account</p>
+          <p className="mt-1 text-muted-foreground">
+            Work you do in a client account{account ? ` like ${account.name}` : ""} uses your own plan credits, the same as Personal. Shared agency credit pools are coming in a later update.
           </p>
         </div>
       )}
