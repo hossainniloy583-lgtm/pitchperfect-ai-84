@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 type Scope = { orgId: string; spaceId: string };
 type Tab = "playbook" | "approvals" | "guardrails";
+type ClientPlaybook = { id: string; assigned_space_id: string | null; name: string; version: number };
 
 export function ClientOperationsPanel({ orgId, spaceId }: Scope) {
   const [tab, setTab] = useState<Tab>("playbook");
@@ -33,7 +34,7 @@ function PlaybookTab(scope: Scope) {
   const [name, setName] = useState(""); const [icp, setIcp] = useState(""); const [angle, setAngle] = useState(""); const [tone, setTone] = useState("Direct and factual");
   const [banned, setBanned] = useState(""); const [channels, setChannels] = useState("email"); const [instruction, setInstruction] = useState("Research observed evidence and separate it from inference and unknowns.");
   const [busy, setBusy] = useState(false);
-  const assigned = query.data?.find(p => p.assigned_space_id === scope.spaceId);
+  const assigned = query.data?.find((p: ClientPlaybook) => p.assigned_space_id === scope.spaceId);
   const save = async () => {
     setBusy(true);
     try {
@@ -43,7 +44,7 @@ function PlaybookTab(scope: Scope) {
   };
   return <div className="space-y-4">
     <div><h3 className="text-sm font-medium">Client playbook</h3><p className="mt-1 text-xs text-muted-foreground">Analysis, lead finding and outreach in this client use only its assigned playbook and scoped knowledge.</p>{assigned && <p className="mt-2 rounded-md bg-secondary px-3 py-2 text-xs">Assigned: <strong>{assigned.name}</strong> · v{assigned.version}</p>}</div>
-    {query.data && query.data.length > 0 && <div className="space-y-2">{query.data.map(p => <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-xs"><span className="min-w-0 truncate">{p.name}</span><span className="text-muted-foreground">{p.assigned_space_id === scope.spaceId ? "Assigned" : "Available"}</span></div>)}</div>}
+    {query.data && query.data.length > 0 && <div className="space-y-2">{query.data.map((p: ClientPlaybook) => <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-xs"><span className="min-w-0 truncate">{p.name}</span><span className="text-muted-foreground">{p.assigned_space_id === scope.spaceId ? "Assigned" : "Available"}</span></div>)}</div>}
     <div className="grid gap-3 sm:grid-cols-2"><Field id="playbook-name" label="Playbook name"><Input id="playbook-name" value={name} onChange={e => setName(e.target.value)} maxLength={60} /></Field><Field id="playbook-tone" label="Tone"><Input id="playbook-tone" value={tone} onChange={e => setTone(e.target.value)} maxLength={500} /></Field></div>
     <Field id="playbook-icp" label="Ideal customer profile"><Textarea id="playbook-icp" value={icp} onChange={e => setIcp(e.target.value)} maxLength={4000} /></Field>
     <Field id="playbook-angle" label="Offer angle"><Textarea id="playbook-angle" value={angle} onChange={e => setAngle(e.target.value)} maxLength={2000} /></Field>
@@ -84,7 +85,7 @@ function GuardrailsTab(scope: Scope) {
   useEffect(() => {
     if (loaded) { setAutonomy((loaded.autonomy ?? {}) as Partial<Record<Action, Level>>); setSendCap(loaded.daily_send_cap?.toString() ?? ""); setCreditBudget(loaded.daily_credit_budget?.toString() ?? ""); setKill(loaded.kill_switch); }
   }, [loaded]);
-  useEffect(() => { if (targets.data) { setHours(targets.data.reply_within_hours.toString()); setCadence(targets.data.report_cadence); } }, [targets.data]);
+  useEffect(() => { if (targets.data) { setHours(targets.data.reply_within_hours.toString()); setCadence(targets.data.report_cadence === "week" ? "week" : "month"); } }, [targets.data]);
   const currentAutonomy = autonomy;
   const save = async () => { setBusy(true); try { await Promise.all([
     saveClientGuardrails({ data: { ...scope, autonomy: currentAutonomy, dailySendCap: sendCap ? Number(sendCap) : null, dailyCreditBudget: creditBudget ? Number(creditBudget) : null, killSwitch: kill } }),
@@ -95,7 +96,7 @@ function GuardrailsTab(scope: Scope) {
     <div className="grid gap-3 sm:grid-cols-2">{(["research", "draft_create", "record_create", "send_message"] as const).map(action => <Field key={action} id={`guard-${action}`} label={action.replaceAll("_", " ")}><Select value={currentAutonomy[action] ?? "auto"} onValueChange={(value: Level) => setAutonomy(old => ({ ...old, [action]: value }))}><SelectTrigger id={`guard-${action}`} className="capitalize"><SelectValue /></SelectTrigger><SelectContent>{LEVELS.map(level => <SelectItem key={level} value={level} className="capitalize">{level.replace("_", " ")}</SelectItem>)}</SelectContent></Select></Field>)}</div>
     <div className="grid gap-3 sm:grid-cols-2"><Field id="client-send-cap" label="Daily send cap"><Input id="client-send-cap" type="number" min={0} max={10000} value={sendCap} onChange={e => setSendCap(e.target.value)} /></Field><Field id="client-credit-budget" label="Daily credit budget"><Input id="client-credit-budget" type="number" min={0} max={100000} value={creditBudget} onChange={e => setCreditBudget(e.target.value)} /></Field></div>
     <label className="flex items-center gap-2 rounded-md border border-border p-3 text-sm"><Checkbox checked={kill} onCheckedChange={v => setKill(v === true)} />Kill switch: stop all agent actions for this client</label>
-    <section className="border-t border-border pt-4"><h3 className="text-sm font-medium">Service targets</h3><div className="mt-3 grid gap-3 sm:grid-cols-2"><Field id="reply-hours" label="Answer replies within (hours)"><Input id="reply-hours" type="number" min={1} max={720} value={hours} onChange={e => setHours(e.target.value)} /></Field><Field id="report-cadence" label="Report cadence"><Select value={cadence} onValueChange={(v: "week" | "month") => setCadence(v)}><SelectTrigger id="report-cadence"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="week">Weekly</SelectItem><SelectItem value="month">Monthly</SelectItem></SelectContent></Select></Field></div></section>
+    <section className="border-t border-border pt-4"><h3 className="text-sm font-medium">Service targets</h3><div className="mt-3 grid gap-3 sm:grid-cols-2"><Field id="reply-hours" label="Answer replies within (hours)"><Input id="reply-hours" type="number" min={1} max={720} value={hours} onChange={e => setHours(e.target.value)} /></Field><Field id="report-cadence" label="Report cadence"><Select value={cadence} onValueChange={v => setCadence(v === "week" ? "week" : "month")}><SelectTrigger id="report-cadence"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="week">Weekly</SelectItem><SelectItem value="month">Monthly</SelectItem></SelectContent></Select></Field></div></section>
     <Button disabled={busy} onClick={save}><ShieldCheck className="size-4" />{busy ? "Saving…" : "Save guardrails and targets"}</Button>
     {query.data?.audit.length ? <section><h3 className="text-xs font-medium">Recent changes</h3><div className="mt-2 space-y-1">{query.data.audit.slice(0, 5).map(row => <p key={row.id} className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()} · {row.actor_id.slice(0, 8)} changed {row.changed_fields.join(", ")}</p>)}</div></section> : null}
   </div>;

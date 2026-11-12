@@ -109,7 +109,7 @@ function ClientsPage() {
   </div>;
 }
 
-function ClientCard({ client, org, risk, onSettings }: { client: Client; org: Org; risk?: ServiceRisk; onSettings: () => void }) {
+function ClientCard({ client, org, risk, onSettings }: { client: Client; org: Org; risk: ServiceRisk | undefined; onSettings: () => void }) {
   return <article className="surface overflow-hidden">
     <div className="h-1.5" style={{ backgroundColor: client.color ?? org.color ?? DEFAULT_COLOR }} />
     <div className="p-5">
