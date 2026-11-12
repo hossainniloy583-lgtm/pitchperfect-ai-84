@@ -35,11 +35,8 @@ describe.skipIf(!session)("agency A4b HubSpot mocked sync (fixtures only)", () =
   afterAll(async () => {
     if (!s) return;
     await admin.from("prospects").delete().eq("id", personal);
-    await admin.from("agent_step_reservations").delete().eq("org_id", org);
-    await admin.from("deals").delete().eq("org_id", org);
-    await admin.from("contacts").delete().eq("org_id", org);
-    await admin.from("prospects").delete().eq("org_id", org);
-    await admin.from("orgs").delete().eq("id", org);
+    const { cleanupWorkFixtureOrgs } = await import("./work-test-cleanup");
+    await cleanupWorkFixtureOrgs(admin, [org]);
     expect((await admin.from("orgs").select("id").eq("id", org)).data).toEqual([]);
   }, 120_000);
 

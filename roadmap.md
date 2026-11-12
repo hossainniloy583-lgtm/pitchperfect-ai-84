@@ -6,7 +6,9 @@
 - [x] 2. Per-client HubSpot OAuth/token vault, opt-in one-way push, mappings, idempotent manual/scheduled sync and logs; mocked tests, commit
 - [x] 2a. Fail closed without the token-encryption key; add missing-key unit coverage
 - [x] 3. Agency portal custom domain TXT verification and host branding; mocked tests, commit
-- [ ] Fixture browser flow at 1280/390, cleanup and zero fixture orgs/users
+- [x] Fixture browser flow at 1280/390: identities, mocked HubSpot, pending domain and mobile tabs
+- [x] HubSpot settings read POST change type-checked; already committed in d7e0944
+- [x] Extend shared/browser cleanup for Rover and A4b rows; six leftover browser orgs/users removed
 - [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
 
 ## Agency A4a — operations at scale

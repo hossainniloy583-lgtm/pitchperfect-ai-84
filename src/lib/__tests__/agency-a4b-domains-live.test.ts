@@ -34,7 +34,8 @@ describe.skipIf(!session)("agency A4b custom domains (fixtures only)", () => {
   }, 120_000);
   afterAll(async () => {
     if (!s) return;
-    await admin.from("orgs").delete().in("id", [A, B]);
+    const { cleanupWorkFixtureOrgs } = await import("./work-test-cleanup");
+    await cleanupWorkFixtureOrgs(admin, [A, B]);
     if (member) await admin.auth.admin.deleteUser(member);
     expect((await admin.from("orgs").select("id").in("id", [A, B])).data).toEqual([]);
   }, 120_000);

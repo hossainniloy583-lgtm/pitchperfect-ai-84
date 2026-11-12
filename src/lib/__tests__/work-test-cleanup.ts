@@ -1,8 +1,28 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-/** Shared by work-live and the one-off leftover cleanup. Never throws before attempting organization deletion. */
+type OrgOwnedTable =
+  | "agent_tasks" | "agent_messages" | "agent_artifacts" | "agent_missions" | "agent_routines"
+  | "hubspot_sync_logs" | "hubspot_external_ids" | "hubspot_oauth_states" | "hubspot_sync_mappings" | "hubspot_credentials" | "hubspot_connections"
+  | "sender_identities" | "agency_portal_domains"
+  | "verifications" | "proof_items" | "signals" | "signal_monitors" | "desk_alerts" | "offers"
+  | "lead_chats" | "leads" | "lead_search_jobs" | "import_runs" | "outreach_messages"
+  | "prospect_activities" | "prospect_notes" | "deals" | "contacts" | "analyses" | "prospects";
+
+// Several Rover and A4b rows deliberately RESTRICT organization deletion. Remove only rows belonging to the
+// explicitly supplied fixture organizations, in dependency order; all other organizations remain untouched.
+const ORG_CLEANUP_ORDER: OrgOwnedTable[] = [
+  "agent_tasks", "agent_messages", "agent_artifacts", "agent_missions", "agent_routines",
+  "hubspot_sync_logs", "hubspot_external_ids", "hubspot_oauth_states", "hubspot_sync_mappings", "hubspot_credentials", "hubspot_connections",
+  "sender_identities", "agency_portal_domains",
+  "verifications", "proof_items", "signals", "signal_monitors", "desk_alerts", "offers",
+  "lead_chats", "leads", "lead_search_jobs", "import_runs", "outreach_messages",
+  "prospect_activities", "prospect_notes", "deals", "contacts", "analyses", "prospects",
+];
+
+/** Shared by live tests, global teardown and browser-fixture cleanup. Never throws before attempting org deletion. */
 export async function cleanupWorkFixtureOrgs(admin: SupabaseClient<Database>, orgIds: string[], objects: string[] = []) {
+  if (!orgIds.length) return;
   const errors: string[] = [];
   if (objects.length) {
     const { error } = await admin.storage.from("workspace-files").remove(objects);
@@ -15,6 +35,18 @@ export async function cleanupWorkFixtureOrgs(admin: SupabaseClient<Database>, or
     // Assignment activity needs its parent task, so remove these before cascading the organizations.
     const { error } = await admin.from("task_assignees").delete().in("task_id", taskIds);
     if (error) errors.push(error.message);
+  }
+  const { data: missions, error: missionReadError } = await admin.from("agent_missions").select("id").in("org_id", orgIds);
+  if (missionReadError) errors.push(missionReadError.message);
+  const missionIds = (missions ?? []).map(mission => mission.id);
+  if (missionIds.length) {
+    // Step reservations reference missions without ON DELETE CASCADE and have no organization column.
+    const { error } = await admin.from("agent_step_reservations").delete().in("mission_id", missionIds);
+    if (error) errors.push(error.message);
+  }
+  for (const table of ORG_CLEANUP_ORDER) {
+    const { error } = await admin.from(table).delete().in("org_id", orgIds);
+    if (error) errors.push(`${table}: ${error.message}`);
   }
   const { error: orgError } = await admin.from("orgs").delete().in("id", orgIds);
   if (orgError) errors.push(orgError.message);

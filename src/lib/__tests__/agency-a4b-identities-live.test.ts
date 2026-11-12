@@ -48,13 +48,12 @@ describe.skipIf(!session)("agency A4b sender identities (fixtures only)", () => 
 
   afterAll(async () => {
     if (!s) return;
-    await admin.from("verifications").delete().eq("org_id", org);
-    await admin.from("prospects").delete().eq("org_id", org);
     await admin.from("outreach_messages").delete().eq("id", personalDraft);
     await admin.from("prospects").delete().eq("user_id", uid).like("business_name", `${tag}%`);
     await admin.from("sender_identities").delete().eq("user_id", uid).is("org_id", null).like("from_email", `${tag}%`);
     await admin.from("rate_limits").delete().eq("subject", uid);
-    await admin.from("orgs").delete().eq("id", org);
+    const { cleanupWorkFixtureOrgs } = await import("./work-test-cleanup");
+    await cleanupWorkFixtureOrgs(admin, [org]);
     if (member) await admin.auth.admin.deleteUser(member);
     expect((await admin.from("orgs").select("id").eq("id", org)).data).toEqual([]);
   }, 120_000);
