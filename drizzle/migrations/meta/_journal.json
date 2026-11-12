@@ -561,6 +561,27 @@
       "when": 1794479433905,
       "tag": "0079_a4a_playbook_reassignment_order",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1794479551113,
+      "tag": "0080_a4a_manager_approval_chains",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1794479686298,
+      "tag": "0081_a4a_internal_manager_task_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1794479806441,
+      "tag": "0082_a4a_approval_hash_kinds",
+      "breakpoints": true
     }
   ]
 }

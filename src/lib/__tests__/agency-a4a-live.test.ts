@@ -67,4 +67,55 @@ describe.skipIf(!session)("agency A4a operations (fixtures only)", () => {
     expect((await memberClient.from("agent_playbooks").select("name").eq("org_id", org)).data?.map((p: { name: string }) => p.name)).toEqual([`${tag} manager`]);
     expect((await memberClient.rpc("agency_playbook_command", { _action: "save", _data: input(A, `${tag} member`) })).error?.message).toMatch(/owners, admins and managers/);
   });
+
+  it("runs manager then client approval, binds hashes and resets edited snapshots", async () => {
+    const guestEmail = `${tag}-guest@example.invalid`, guestPassword = crypto.randomUUID();
+    const made = await admin.auth.admin.createUser({ email: guestEmail, email_confirm: true, password: guestPassword });
+    if (made.error || !made.data.user) throw new Error("guest fixture");
+    const guest = made.data.user.id;
+    const guestClient = createClient(url, key, { auth: { persistSession: false } }) as Db;
+    const prospect = crypto.randomUUID(), draft = crypto.randomUUID();
+    try {
+      ok(await guestClient.auth.signInWithPassword({ email: guestEmail, password: guestPassword }));
+      ok(await admin.from("members").insert({ org_id: org, user_id: guest, email: guestEmail, role: "guest" }));
+      ok(await admin.from("space_members").insert({ org_id: org, space_id: A, user_id: guest }));
+      ok(await admin.rpc("work_init_space", { _space: A }));
+      ok(await client.rpc("client_approval_command", { _action: "settings", _data: { orgId: org, spaceId: A, managerReviewFor: ["outreach", "leads", "reports"] } }));
+      expect((await memberClient.rpc("client_approval_command", { _action: "settings", _data: { orgId: org, spaceId: A, managerReviewFor: [] } })).error?.message).toMatch(/Manager or admin/);
+      ok(await admin.from("prospects").insert({ id: prospect, user_id: member, org_id: org, space_id: A, business_name: `${tag} Lead`, industry: "Dental" }));
+      const content = "Subject: Fixture\nA factual invitation";
+      ok(await admin.from("outreach_messages").insert({ id: draft, user_id: member, org_id: org, space_id: A, prospect_id: prospect, channel: "email", content }));
+      const { bodyHash } = await import("../verify/verify");
+      ok(await admin.from("verifications").insert({ user_id: member, org_id: org, space_id: A, source_kind: "outreach_message", source_id: draft, prospect_id: prospect, kind: "email", title: "Fixture", body_hash: await bodyHash(content), verdict: "pass", version: 1 }));
+      const shared = await memberClient.rpc("client_portal_command", { _action: "share", _data: { orgId: org, spaceId: A, kind: "drafts", ids: [draft], includeContacts: false } });
+      ok(shared); if (!shared.data) throw new Error("share result missing"); expect(shared.data.state).toBe("pending_manager");
+      const requestId = shared.data.id as string;
+      expect((await guestClient.from("client_share_requests").select("id").eq("id", requestId)).data).toEqual([]);
+      expect((await memberClient.rpc("client_approval_command", { _action: "decide_request", _data: { requestId, decision: "approved" } })).error?.message).toMatch(/Manager or admin/);
+      ok(await client.rpc("client_approval_command", { _action: "decide_request", _data: { requestId, decision: "approved" } }));
+      expect((await guestClient.from("client_share_requests").select("status").eq("id", requestId).single()).data?.status).toBe("pending");
+      ok(await guestClient.rpc("client_portal_command", { _action: "approve_all", _data: { requestId } }));
+      ok(await admin.from("outreach_messages").update({ content: `${content}\nEdited` }).eq("id", draft));
+      expect((await admin.from("client_share_requests").select("status").eq("id", requestId).single()).data?.status).toBe("invalidated");
+
+      const leadShare = await memberClient.rpc("client_portal_command", { _action: "share", _data: { orgId: org, spaceId: A, kind: "leads", ids: [prospect], includeContacts: false } });
+      ok(leadShare); if (!leadShare.data) throw new Error("lead share result missing");
+      ok(await admin.from("prospects").update({ business_name: `${tag} Changed Lead` }).eq("id", prospect));
+      expect((await admin.from("client_share_requests").select("status").eq("id", leadShare.data.id).single()).data?.status).toBe("invalidated");
+      expect((await client.rpc("client_approval_command", { _action: "decide_request", _data: { requestId: leadShare.data.id, decision: "approved" } })).error?.message).toMatch(/waiting/);
+
+      const report = await memberClient.rpc("client_report_command", { _action: "create", _data: { orgId: org, spaceId: A, periodKind: "week", start: "2026-10-01", end: "2026-10-08", highlights: "Fixture", includeMeetings: false } });
+      ok(report); if (!report.data) throw new Error("report result missing");
+      const staged = await memberClient.rpc("client_report_command", { _action: "share", _data: { reportId: report.data.id } });
+      ok(staged); expect(staged.data.state).toBe("pending_manager");
+      expect((await memberClient.rpc("client_approval_command", { _action: "decide_report", _data: { reportId: report.data.id, decision: "approved" } })).error?.message).toMatch(/Manager or admin/);
+      ok(await client.rpc("client_approval_command", { _action: "decide_report", _data: { reportId: report.data.id, decision: "approved" } }));
+      expect((await guestClient.from("client_reports").select("id").eq("id", report.data.id)).data).toHaveLength(1);
+    } finally {
+      await admin.from("verifications").delete().eq("org_id", org);
+      await admin.from("prospects").delete().eq("org_id", org);
+      await admin.from("rate_limits").delete().eq("subject", guest);
+      await admin.auth.admin.deleteUser(guest);
+    }
+  }, 180_000);
 });

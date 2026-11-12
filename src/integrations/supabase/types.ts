@@ -1755,6 +1755,45 @@ export type Database = {
           },
         ]
       }
+      client_approval_settings: {
+        Row: {
+          manager_review_for: string[]
+          org_id: string
+          space_id: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          manager_review_for?: string[]
+          org_id: string
+          space_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          manager_review_for?: string[]
+          org_id?: string
+          space_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_approval_settings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_approval_settings_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: true
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_report_schedules: {
         Row: {
           cadence: string
@@ -1802,9 +1841,13 @@ export type Database = {
       }
       client_reports: {
         Row: {
+          body_hash: string | null
           created_at: string
           created_by: string
           id: string
+          manager_decided_at: string | null
+          manager_decision_by: string | null
+          manager_required: boolean
           notice_task_id: string | null
           org_id: string
           period_end: string
@@ -1816,9 +1859,13 @@ export type Database = {
           space_id: string
         }
         Insert: {
+          body_hash?: string | null
           created_at?: string
           created_by: string
           id?: string
+          manager_decided_at?: string | null
+          manager_decision_by?: string | null
+          manager_required?: boolean
           notice_task_id?: string | null
           org_id: string
           period_end: string
@@ -1830,9 +1877,13 @@ export type Database = {
           space_id: string
         }
         Update: {
+          body_hash?: string | null
           created_at?: string
           created_by?: string
           id?: string
+          manager_decided_at?: string | null
+          manager_decision_by?: string | null
+          manager_required?: boolean
           notice_task_id?: string | null
           org_id?: string
           period_end?: string
@@ -1989,6 +2040,9 @@ export type Database = {
           created_by: string
           id: string
           kind: string
+          manager_decided_at: string | null
+          manager_decision_by: string | null
+          manager_required: boolean
           org_id: string
           review_task_id: string | null
           shared_at: string | null
@@ -2001,6 +2055,9 @@ export type Database = {
           created_by: string
           id?: string
           kind: string
+          manager_decided_at?: string | null
+          manager_decision_by?: string | null
+          manager_required?: boolean
           org_id: string
           review_task_id?: string | null
           shared_at?: string | null
@@ -2013,6 +2070,9 @@ export type Database = {
           created_by?: string
           id?: string
           kind?: string
+          manager_decided_at?: string | null
+          manager_decision_by?: string | null
+          manager_required?: boolean
           org_id?: string
           review_task_id?: string | null
           shared_at?: string | null
@@ -6492,6 +6552,10 @@ export type Database = {
       claim_verifier_ai: {
         Args: { _hash: string; _source: string; _user: string }
         Returns: boolean
+      }
+      client_approval_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
       }
       client_portal_command: {
         Args: { _action: string; _data: Json }
