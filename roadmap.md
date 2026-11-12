@@ -3,9 +3,9 @@
 ## Agency A5b — API, SSO, security pack and Telegram
 - [x] 1. Org API keys, scoped read-only v1 endpoints, signed outbound webhooks, delivery runner and API docs; 13 focused unit + 2 live API + 21 privilege tests passed; schedule active
 - [x] 2. Managed Google/Microsoft SSO, SAML-on-request note, SSO-only staff enforcement and safe domain auto-join; 5 focused unit + 3 live SSO + 21 privilege tests passed
-- [ ] 3. Settings-derived Security page and downloadable procurement PDF; tests and commit
-- [ ] 4. Personal/org Telegram opt-in, one-time linking and body-free agency alerts; mocked tests and commit
-- [ ] Fixture browser checks at 1280/390, cleanup in finally, zero fixtures
+- [x] 3. Settings-derived Security page and downloadable procurement PDF; tests and commit 84f3d77; visual PDF QA and balanced layout ee8bfcb
+- [x] 4. Personal/org Telegram opt-in, one-time linking and body-free agency alerts; mocked tests and commit ee6eadb
+- [x] Fixture browser checks at 1280/390: API create/call/revoke, signed report.shared delivery, private-IP refusal, Security PDF, Telegram not configured; cleanup in finally, zero fixtures
 - [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
 
 ## Agency A5a — enterprise trust
@@ -14,7 +14,7 @@
 - [x] 2. Append-only org audit events, owner/admin filters and audited CSV export; tests passed
 - [x] 3. Configurable bounded retention for audit/sync/notifications/expired report links, secured daily runner and audit counts; focused unit/live tests passed
 - [x] 4. Personal/org/client suppression lists, CSV import and enforcement across leads/send/approval/HubSpot/agents; focused unit/live tests passed
-- [ ] Fixture browser checks at 1280/390, cleanup and zero fixtures
+- [x] Fixture browser checks at 1280/390, cleanup and zero fixtures
 - [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
 
 ## Agency A4b — sending, HubSpot and portal domains
