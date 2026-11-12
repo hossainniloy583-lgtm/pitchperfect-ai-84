@@ -36,7 +36,7 @@ it.skipIf(!session)("live 4b: opt-in sharing cards, link previews, Rover DM brie
   try {
     await limits();
     await admin.from("update_shares").delete().eq("user_id", uid);
-    ok(await admin.from("orgs").insert([{ id: org, name: "connect-4b-fixture", created_by: uid }, { id: foreign, name: "connect-4b-foreign", created_by: outsider }]));
+    ok(await admin.from("orgs").insert([{ id: org, name: "connect-4b-fixture", created_by: uid }, { id: foreign, name: "connect-4b-foreign-fixture", created_by: outsider }]));
     ok(await admin.from("members").insert([
       { org_id: org, user_id: uid, email: "me@example.invalid", role: "owner" },
       { org_id: org, user_id: other, email: "other@example.invalid", role: "member" },

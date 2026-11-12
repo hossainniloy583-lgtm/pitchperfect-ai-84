@@ -15,7 +15,7 @@ describe.skipIf(!session)("agency A1c: Clients, logos, solo setup and scoped Rov
   const url = process.env["SUPABASE_URL"]!, key = process.env["SUPABASE_PUBLISHABLE_KEY"]!, adminKey = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
   const client = createClient<Database>(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${s?.access_token}` } } }) as unknown as Db;
   const admin = createClient<Database>(url, adminKey, { auth: { persistSession: false } }) as unknown as Db;
-  const uid = s?.user.id ?? "", tag = `a1c${Date.now().toString(36)}`;
+  const uid = s?.user.id ?? "", tag = `a1cfixture${Date.now().toString(36)}`;
   const org = crypto.randomUUID(), A = crypto.randomUUID(), B = crypto.randomUUID();
   let other = "", otherPassword = "", solo = "", soloPassword = "", soloOrg = "", createdSpace = "";
   let otherClient: Db, soloClient: Db;

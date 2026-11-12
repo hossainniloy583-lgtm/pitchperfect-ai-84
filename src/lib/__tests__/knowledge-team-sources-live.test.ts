@@ -23,7 +23,7 @@ it.skipIf(!session)("live team sources: add vs suggest, review, quotas, files, A
   const ok = (r: { error: unknown }) => expect(r.error).toBeNull();
   const uid = s.user.id, other = crypto.randomUUID();
   const org = crypto.randomUUID(), foreign = crypto.randomUUID(), space = crypto.randomUUID(), hidden = crypto.randomUUID();
-  const tag = `teamsrc${Date.now().toString(36).replace(/\d/g, (d) => "abcdefghij"[Number(d)]!)}`;
+  const tag = `teamsrcfixture${Date.now().toString(36).replace(/\d/g, (d) => "abcdefghij"[Number(d)]!)}`;
   const src = await import("../org-sources.server");
   const org3 = await import("../org-knowledge.server");
   const c = client as never;

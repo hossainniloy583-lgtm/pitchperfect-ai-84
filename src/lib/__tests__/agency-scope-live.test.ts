@@ -22,7 +22,7 @@ describe.skipIf(!session)("agency A1a: scope, isolation and move (fixtures only)
   const client = createClient<Database>(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${s?.access_token}` } } }) as unknown as Db;
   const admin = createClient<Database>(url, adminKey, { auth: { persistSession: false } }) as unknown as Db;
   const uid = s?.user.id ?? "";
-  const tag = `a1a${Date.now().toString(36)}`;
+  const tag = `a1afixture${Date.now().toString(36)}`;
   const org = crypto.randomUUID(), foreign = crypto.randomUUID();
   const A = crypto.randomUUID(), B = crypto.randomUUID(), F = crypto.randomUUID();
   const ids: Record<string, string> = {};

@@ -13,7 +13,7 @@ describe.skipIf(!session)("agency A4a operations (fixtures only)", () => {
   const url = process.env["SUPABASE_URL"]!, key = process.env["SUPABASE_PUBLISHABLE_KEY"]!, adminKey = process.env["SUPABASE_SERVICE_ROLE_KEY"]!;
   const client = createClient(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${s?.access_token}` } } }) as Db;
   const admin = createClient(url, adminKey, { auth: { persistSession: false } }) as Db;
-  const uid = s?.user.id ?? "", tag = `a4a${Date.now().toString(36)}`, org = crypto.randomUUID(), A = crypto.randomUUID(), B = crypto.randomUUID();
+  const uid = s?.user.id ?? "", tag = `a4afixture${Date.now().toString(36)}`, org = crypto.randomUUID(), A = crypto.randomUUID(), B = crypto.randomUUID();
   let member = "", password = "", memberClient: Db;
   const ok = (r: { error: unknown }) => expect(r.error).toBeNull();
   const role = async (value: string) => ok(await admin.from("members").update({ role: value }).eq("org_id", org).eq("user_id", uid));
@@ -70,6 +70,35 @@ describe.skipIf(!session)("agency A4a operations (fixtures only)", () => {
     expect((await memberClient.from("agent_playbooks").select("name").eq("org_id", org)).data?.map((p: { name: string }) => p.name)).toEqual([`${tag} manager`]);
     expect((await memberClient.rpc("agency_playbook_command", { _action: "save", _data: input(A, `${tag} member`) })).error?.message).toMatch(/owners, admins and managers/);
   });
+
+  it("revokes org playbook and version reads when their creator leaves", async () => {
+    const email = `${tag}-exmember@example.invalid`, exPassword = crypto.randomUUID();
+    const made = await admin.auth.admin.createUser({ email, email_confirm: true, password: exPassword });
+    if (made.error || !made.data.user) throw new Error("ex-member fixture");
+    const exMember = made.data.user.id;
+    const exClient = createClient(url, key, { auth: { persistSession: false } }) as Db;
+    let playbookId = "";
+    try {
+      ok(await exClient.auth.signInWithPassword({ email, password: exPassword }));
+      ok(await admin.from("members").insert({ org_id: org, user_id: exMember, email, role: "manager" }));
+      ok(await admin.from("space_members").insert({ org_id: org, space_id: A, user_id: exMember }));
+      const saved = await exClient.rpc("agency_playbook_command", { _action: "save", _data: input(A, `${tag} ex-member`) });
+      ok(saved); if (!saved.data) throw new Error("playbook result missing");
+      playbookId = saved.data.id as string;
+      ok(await exClient.rpc("agency_playbook_command", { _action: "save", _data: { ...input(A, `${tag} ex-member`), id: playbookId } }));
+      expect((await exClient.from("playbook_versions").select("id").eq("playbook_id", playbookId)).data).toHaveLength(1);
+
+      ok(await admin.from("space_members").delete().eq("org_id", org).eq("space_id", A).eq("user_id", exMember));
+      ok(await admin.from("members").delete().eq("org_id", org).eq("user_id", exMember));
+      expect((await exClient.from("agent_playbooks").select("id").eq("id", playbookId)).data).toEqual([]);
+      expect((await exClient.from("playbook_versions").select("id").eq("playbook_id", playbookId)).data).toEqual([]);
+    } finally {
+      await admin.from("space_members").delete().eq("org_id", org).eq("user_id", exMember);
+      await admin.from("members").delete().eq("org_id", org).eq("user_id", exMember);
+      if (playbookId) await admin.from("agent_playbooks").delete().eq("id", playbookId);
+      await admin.auth.admin.deleteUser(exMember);
+    }
+  }, 120_000);
 
   it("runs manager then client approval, binds hashes and resets edited snapshots", async () => {
     const guestEmail = `${tag}-guest@example.invalid`, guestPassword = crypto.randomUUID();
