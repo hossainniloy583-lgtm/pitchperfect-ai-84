@@ -97,10 +97,12 @@ it.skipIf(!session)("live work role, guest, comments, assignment, files, isolati
     ok(await command("archiveTask" === "archiveTask" ? "task_archive" : "", { taskId: tid }));
     deny(await command("comment_add", { taskId: tid, body: "Archived" }));
     for (const [action, limit] of [["work_write", 60], ["work_comment", 20]] as const) {
-      const subject = `work-fixture:${org}:${action}`;
-      const results = await Promise.all(Array.from({ length: limit }, () => admin.rpc("consume_rate_limit", { _subject: subject, _action: action, _limit: limit, _window_seconds: 60 })));
+      const subject = `work-fixture:${org}:${action}:${crypto.randomUUID()}`;
+      const at = new Date().toISOString();
+      const consume = () => admin.rpc("consume_rate_limit_at", { _subject: subject, _action: action, _limit: limit, _window_seconds: 60, _at: at });
+      const results = await Promise.all(Array.from({ length: limit }, consume));
       results.forEach(r => expect(r.data).toMatchObject({ allowed: true }));
-      expect((await admin.rpc("consume_rate_limit", { _subject: subject, _action: action, _limit: limit, _window_seconds: 60 })).data).toMatchObject({ allowed: false });
+      expect((await consume()).data).toMatchObject({ allowed: false });
       ok(await admin.from("rate_limits").delete().eq("subject", subject));
     }
   } finally {

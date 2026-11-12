@@ -498,6 +498,27 @@
       "when": 1794466525565,
       "tag": "0070_rover_agency_a2_fixture_ledger_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1794469817899,
+      "tag": "0071_deterministic_rate_limit_clock",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1794470192988,
+      "tag": "0072_client_portal_approval_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1794470254399,
+      "tag": "0073_portal_approval_transaction_guards",
+      "breakpoints": true
     }
   ]
 }

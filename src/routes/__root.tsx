@@ -15,6 +15,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { SmoothScroll } from "@/components/smooth-scroll";
+import { getPortalAccess } from "@/lib/portal.functions";
+import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -77,6 +79,16 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: async ({ location }) => {
+    if (typeof window === "undefined" || location.pathname === "/portal") return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const access = await getPortalAccess();
+    if (access.guest) {
+      const { redirect } = await import("@tanstack/react-router");
+      throw redirect({ to: "/portal" });
+    }
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },

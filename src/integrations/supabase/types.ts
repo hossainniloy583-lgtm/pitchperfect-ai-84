@@ -1768,6 +1768,134 @@ export type Database = {
           },
         ]
       }
+      client_share_items: {
+        Row: {
+          body_hash: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision: string
+          decision_comment: string | null
+          id: string
+          org_id: string
+          request_id: string
+          snapshot: Json
+          source_id: string
+          space_id: string
+        }
+        Insert: {
+          body_hash?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision?: string
+          decision_comment?: string | null
+          id?: string
+          org_id: string
+          request_id: string
+          snapshot: Json
+          source_id: string
+          space_id: string
+        }
+        Update: {
+          body_hash?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision?: string
+          decision_comment?: string | null
+          id?: string
+          org_id?: string
+          request_id?: string
+          snapshot?: Json
+          source_id?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_share_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_share_items_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "client_share_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_share_items_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_share_requests: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          kind: string
+          org_id: string
+          review_task_id: string | null
+          shared_at: string | null
+          space_id: string
+          status: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          kind: string
+          org_id: string
+          review_task_id?: string | null
+          shared_at?: string | null
+          space_id: string
+          status?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          org_id?: string
+          review_task_id?: string | null
+          shared_at?: string | null
+          space_id?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_share_requests_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_share_requests_review_task_id_fkey"
+            columns: ["review_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_share_requests_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_workspaces: {
         Row: {
           color: string
@@ -3568,6 +3696,7 @@ export type Database = {
       outreach_messages: {
         Row: {
           channel: string
+          client_approval_hash: string | null
           content: string
           created_at: string
           id: string
@@ -3582,6 +3711,7 @@ export type Database = {
         }
         Insert: {
           channel: string
+          client_approval_hash?: string | null
           content: string
           created_at?: string
           id?: string
@@ -3596,6 +3726,7 @@ export type Database = {
         }
         Update: {
           channel?: string
+          client_approval_hash?: string | null
           content?: string
           created_at?: string
           id?: string
@@ -6136,10 +6267,24 @@ export type Database = {
         Args: { _hash: string; _source: string; _user: string }
         Returns: boolean
       }
+      client_portal_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
       connect_command: { Args: { _action: string; _data: Json }; Returns: Json }
       consume_rate_limit: {
         Args: {
           _action: string
+          _limit: number
+          _subject: string
+          _window_seconds: number
+        }
+        Returns: Json
+      }
+      consume_rate_limit_at: {
+        Args: {
+          _action: string
+          _at: string
           _limit: number
           _subject: string
           _window_seconds: number
@@ -6269,6 +6414,11 @@ export type Database = {
       org_knowledge_admin: { Args: { _org: string }; Returns: boolean }
       org_knowledge_file_readable: { Args: { _name: string }; Returns: boolean }
       org_knowledge_readable: {
+        Args: { _org: string; _space: string }
+        Returns: boolean
+      }
+      portal_request_status: { Args: { _id: string }; Returns: undefined }
+      portal_space_readable: {
         Args: { _org: string; _space: string }
         Returns: boolean
       }

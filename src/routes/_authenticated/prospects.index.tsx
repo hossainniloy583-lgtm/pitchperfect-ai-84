@@ -10,6 +10,7 @@ import { toggleStar } from "@/lib/agency.functions";
 import { exportCsv, exportXlsx } from "@/lib/export-sheets";
 import { exportPipelineCsv } from "@/lib/crm.functions";
 import { CsvImport } from "@/components/csv-import";
+import { ClientShareButton } from "@/components/client-share-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -168,6 +169,7 @@ function ProspectsPage() {
       subtitle={`${data?.length ?? 0} businesses in your database`}
       actions={
         <>
+        {scope && <ClientShareButton orgId={scope.orgId} spaceId={scope.spaceId} ids={[...selected]} kind="leads" />}
         {!acct.scope && <CsvImport enabled={can("sheet_export")} onLocked={() => upsell("CSV import", "Pro")} />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

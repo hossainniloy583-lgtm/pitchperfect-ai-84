@@ -15,6 +15,7 @@ export default async function liveGlobalSetup() {
     if (ids.length) {
       // Rover parent rows do not all cascade through organizations; remove them before workspace cleanup.
       await admin.from("usage_ledger").delete().in("org_id", ids);
+      await admin.from("verifications").delete().in("org_id", ids);
       await admin.from("agent_missions").delete().in("org_id", ids);
       await admin.from("prospects").delete().in("org_id", ids);
       await cleanupWorkFixtureOrgs(admin, ids);

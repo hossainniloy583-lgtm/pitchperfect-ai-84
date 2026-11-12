@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-shared";
+import { ClientShareButton } from "@/components/client-share-button";
+import { useAccountScope } from "@/lib/account-scope";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export const Route = createFileRoute("/_authenticated/outreach")({
   head: () => ({
@@ -29,6 +32,8 @@ export const Route = createFileRoute("/_authenticated/outreach")({
 });
 
 function OutreachPage() {
+  const account = useAccountScope();
+  const [selected, setSelected] = useState<string[]>([]);
   const { data, isLoading } = useQuery({ queryKey: ["outreach"], queryFn: () => listOutreach() });
   const [channel, setChannel] = useState("all");
 
@@ -40,6 +45,7 @@ function OutreachPage() {
   return (
     <AppShell title="Outreach" subtitle="Messages generated from your prospect reports">
       <div className="mb-5 flex flex-wrap gap-2">
+        {account.scope && <ClientShareButton orgId={account.scope.orgId} spaceId={account.scope.spaceId} ids={selected} kind="drafts" />}
         {[{ key: "all", label: "All" }, ...CHANNELS].map((c) => (
           <Button
             key={c.key}
@@ -82,6 +88,7 @@ function OutreachPage() {
             const prospect = (m as { prospects?: { business_name: string } | null }).prospects;
             return (
               <article key={m.id} className="surface flex min-w-0 flex-col p-5">
+                {account.scope && <label className="mb-3 flex items-center gap-2 text-sm"><Checkbox checked={selected.includes(m.id)} onCheckedChange={v => setSelected(ids => v === true ? [...ids, m.id] : ids.filter(id => id !== m.id))} />Select {label} draft</label>}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <Link

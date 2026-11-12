@@ -1,5 +1,12 @@
 # Roadmap
 
+## Agency A3
+- [x] Fix minute-boundary live rate-limit test and rerun chat/work (4 passed, 1 skipped)
+- [ ] Snapshot-only guest portal with isolated navigation and branding
+- [ ] Staff share lead/draft snapshots; hash-bound guest decisions and staff notices
+- [ ] Report snapshots, draft-only scheduling, PDF and revocable public links
+- [ ] Security tests, fixture browser checks, final unit/live groups and cleanup
+
 ## Phase 4b — Connect Rover to the workspace
 - [x] Prospects table: min widths, ellipsis + tooltip, horizontal scroll; checked 1280/390
 - [x] has_role server-only (no policy uses it) — migration 0055
