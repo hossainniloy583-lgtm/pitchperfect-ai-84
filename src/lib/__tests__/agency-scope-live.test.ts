@@ -66,10 +66,13 @@ describe.skipIf(!session)("agency A1a: scope, isolation and move (fixtures only)
     ]));
     ok(await admin.from("spaces").insert([{ id: A, org_id: org, name: `${tag} Client A`, kind: "client" }, { id: B, org_id: org, name: `${tag} Client B`, kind: "client" }, { id: F, org_id: foreign, name: `${tag} F`, kind: "client" }]));
     ok(await admin.from("space_members").insert([{ org_id: org, space_id: A, user_id: uid }, { org_id: org, space_id: B, user_id: other }]));
-    Object.assign(ids, Object.fromEntries(Object.entries(await seed("A", uid, { org_id: org, space_id: A })).map(([k, v]) => [`a${k}`, v])));
-    Object.assign(ids, Object.fromEntries(Object.entries(await seed("B", other, { org_id: org, space_id: B })).map(([k, v]) => [`b${k}`, v])));
-    Object.assign(ids, Object.fromEntries(Object.entries(await seed("F", other, { org_id: foreign, space_id: F })).map(([k, v]) => [`f${k}`, v])));
-    Object.assign(ids, Object.fromEntries(Object.entries(await seed("OtherPersonal", other, { org_id: null, space_id: null })).map(([k, v]) => [`o${k}`, v])));
+    const seeded = await Promise.all([
+      seed("A", uid, { org_id: org, space_id: A }), seed("B", other, { org_id: org, space_id: B }),
+      seed("F", other, { org_id: foreign, space_id: F }), seed("OtherPersonal", other, { org_id: null, space_id: null }),
+    ]);
+    for (const [prefix, value] of ["a", "b", "f", "o"].map((p, i) => [p, seeded[i]!] as const)) {
+      Object.assign(ids, Object.fromEntries(Object.entries(value).map(([k, v]) => [`${prefix}${k}`, v])));
+    }
   }, 120_000);
 
   afterAll(async () => {
@@ -124,7 +127,7 @@ describe.skipIf(!session)("agency A1a: scope, isolation and move (fixtures only)
     };
     for (const role of ROLES) {
       await setRole(role);
-      const got = [await can("read"), await can("create"), await can("edit"), await can("delete"), await can("move")];
+      const got = await Promise.all([can("read"), can("create"), can("edit"), can("delete"), can("move")]);
       expect({ role, got }).toEqual({ role, got: expected[role] });
       // Direct table reads follow the same rule; owners/admins see every client, others only their spaces.
       const seen = ((await client.from("prospects").select("id").in("id", [ids["ap"]!, ids["bp"]!])).data ?? []).map((r) => r.id).sort();
@@ -141,16 +144,17 @@ describe.skipIf(!session)("agency A1a: scope, isolation and move (fixtures only)
   it("a member of client A reads none of client B, through tables and through the scope helper", async () => {
     await setRole("member");
     const { resolveScope, applyScope } = await import("../rover-scope.server");
-    for (const t of CORE) {
-      expect({ t, b: await readIn(t, B) }).toEqual({ t, b: 0 });
-      expect({ t, a: (await readIn(t, A)) > 0 }).toEqual({ t, a: true });
-    }
+    await Promise.all(CORE.map(async t => {
+      const [b, a] = await Promise.all([readIn(t, B), readIn(t, A)]);
+      expect({ t, b }).toEqual({ t, b: 0 });
+      expect({ t, a: a > 0 }).toEqual({ t, a: true });
+    }));
     await expect(resolveScope(ctx(), sB, "read")).rejects.toThrow(/access/);
     const r = await resolveScope(ctx(), sA, "read");
-    for (const t of CORE) {
+    await Promise.all(CORE.map(async t => {
       const rows = ((await applyScope(r.read.from(t).select("id,space_id"), r.scope, uid)).data ?? []) as { space_id: string }[];
       expect({ t, spaces: [...new Set(rows.map((x) => x.space_id))] }).toEqual({ t, spaces: [A] });
-    }
+    }));
     // Forged scope pairs (B's space under A's org claim etc.) are refused as well.
     await expect(resolveScope(ctx(), { orgId: foreign, spaceId: B }, "read")).rejects.toThrow();
   });
@@ -158,10 +162,13 @@ describe.skipIf(!session)("agency A1a: scope, isolation and move (fixtures only)
   it("guests read nothing; other orgs and other people's personal rows stay invisible even to owners", async () => {
     await setRole("guest");
     await admin.from("space_members").upsert({ org_id: org, space_id: A, user_id: uid });
-    for (const t of CORE) expect({ t, n: (await readIn(t, A)) + (await readIn(t, B)) }).toEqual({ t, n: 0 });
+    await Promise.all(CORE.map(async t => {
+      const [a, b] = await Promise.all([readIn(t, A), readIn(t, B)]);
+      expect({ t, n: a + b }).toEqual({ t, n: 0 });
+    }));
     await setRole("owner");
     const { resolveScope, applyScope } = await import("../rover-scope.server");
-    for (const t of CORE) expect({ t, f: await readIn(t, F) }).toEqual({ t, f: 0 });
+    await Promise.all(CORE.map(async t => expect({ t, f: await readIn(t, F) }).toEqual({ t, f: 0 })));
     await expect(resolveScope(ctx(), { orgId: foreign, spaceId: F }, "read")).rejects.toThrow();
     expect((await client.from("prospects").select("id").eq("id", ids["op"]!)).data).toEqual([]);
     expect((await client.from("prospect_notes").select("id").eq("prospect_id", ids["op"]!)).data).toEqual([]);

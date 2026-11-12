@@ -50,7 +50,7 @@ it.skipIf(!configured)("A3 reports: frozen snapshots, draft-only scheduler, gues
     ok(await admin.from("report_links").update({ revoked_at: null }).eq("id", linkId));
     const at = new Date(); at.setUTCSeconds(0, 0);
     await admin.from("rate_limits").delete().eq("subject", linkId);
-    for (let n = 0; n < 60; n++) { const result = await admin.rpc("read_report_link_at", { _hash: hash, _at: at.toISOString() }); ok(result); }
+    await Promise.all(Array.from({ length: 60 }, async () => { const result = await admin.rpc("read_report_link_at", { _hash: hash, _at: at.toISOString() }); ok(result); }));
     expect((await admin.rpc("read_report_link_at", { _hash: hash, _at: at.toISOString() })).error).toBeTruthy();
     await admin.from("rate_limits").delete().eq("subject", linkId);
     ok(await staff.rpc("client_report_command", { _action: "schedule", _data: { orgId: org, spaceId: A, cadence: "month", timezone: "UTC" } }));

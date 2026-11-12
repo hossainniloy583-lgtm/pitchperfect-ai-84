@@ -31,7 +31,7 @@ describe.skipIf(!configured)("agency A2: pool, allowances, command center and br
     ok(await admin.from("members").insert([{ org_id: org, user_id: owner, email: `${tag}-owner@example.invalid`, role: "owner" }, { org_id: org, user_id: member, email: `${tag}-member@example.invalid`, role: "member" }]));
     ok(await admin.from("spaces").insert([{ id: A, org_id: org, name: `${tag} A`, kind: "client", target_meetings_per_month: 4 }, { id: B, org_id: org, name: `${tag} B`, kind: "client" }, { id: H, org_id: org, name: `${tag} house`, kind: "team" }]));
     ok(await admin.from("space_members").insert([{ org_id: org, space_id: A, user_id: owner }, { org_id: org, space_id: A, user_id: member }, { org_id: org, space_id: B, user_id: owner }, { org_id: org, space_id: H, user_id: owner }, { org_id: org, space_id: H, user_id: member }]));
-    for (const space of [A, B, H]) ok(await admin.rpc("work_init_space", { _space: space }));
+    await Promise.all([A, B, H].map(async space => ok(await admin.rpc("work_init_space", { _space: space }))));
     ok(await admin.from("client_allowances").insert([{ org_id: org, space_id: A, kind: "analysis", monthly_limit: 2, alert_at_pct: 80 }, { org_id: org, space_id: B, kind: "analysis", monthly_limit: 5, alert_at_pct: 80 }]));
     const pa = crypto.randomUUID(), pb = crypto.randomUUID();
     ok(await admin.from("prospects").insert([{ id: pa, user_id: owner, org_id: org, space_id: A, business_name: `${tag} Prospect A`, industry: "Dental", status: "New" }, { id: pb, user_id: owner, org_id: org, space_id: B, business_name: `${tag} Prospect B`, industry: "Dental", status: "New" }]));
@@ -119,7 +119,7 @@ describe.skipIf(!configured)("agency A2: pool, allowances, command center and br
   });
 
   it("80% and 100% client/pool alerts are deduplicated once per period", async () => {
-    for (let i = 0; i < 7; i++) await charge(H, `pool-alert-${i}`);
+    await Promise.all(Array.from({ length: 7 }, (_, i) => charge(H, `pool-alert-${i}`)));
     const { deliverAgencyUsageAlerts } = await import("../usage.server");
     const anyLedger = (await admin.from("usage_ledger").select("id").eq("org_id", org).eq("status", "succeeded").limit(1).single()).data!;
     await deliverAgencyUsageAlerts(anyLedger.id);
@@ -137,8 +137,13 @@ describe.skipIf(!configured)("agency A2: pool, allowances, command center and br
     expect(own.clients.map((c: any) => c.spaceId)).toEqual([A]); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(own.clients[0]).toMatchObject({ researched: 1, researchedLast: 1, contacted: 1, contactedLast: 1, replies: 1, meetings: 1, pipelineValue: 1250, oldApprovals: 1 });
     expect(own.workload.find((w: any) => w.userId === member)).toMatchObject({ openTasks: 1, drafts: 0 }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const cards = (await memberClient.rpc("agency_client_cards")).data as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const ownCards = cards.find(o => o.id === org);
+    expect(ownCards.clients.map((c: any) => c.id)).toEqual([A]); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(ownCards.clients[0]).toMatchObject({ prospects: 1, openDeals: 1, meetings: 1 });
     ok(await admin.from("members").update({ role: "guest" }).eq("org_id", org).eq("user_id", member));
     expect((await memberClient.rpc("agency_overview", { _org: org })).data).toMatchObject({ role: null, clients: [], workload: [] });
+    expect((await memberClient.rpc("agency_client_cards")).data).toEqual([]);
     ok(await admin.from("members").update({ role: "member" }).eq("org_id", org).eq("user_id", member));
   });
 

@@ -540,6 +540,13 @@
       "when": 1794472170484,
       "tag": "0076_a3_report_link_clock_and_snapshot_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1794475842419,
+      "tag": "0077_a3_clients_aggregate_loader",
+      "breakpoints": true
     }
   ]
 }

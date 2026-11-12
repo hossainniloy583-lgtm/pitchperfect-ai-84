@@ -63,6 +63,27 @@ describe("Agency A1c client rules", () => {
     expect(usedClientCitations(`Used [${foreign}]`, [a, b])).toEqual([]);
   });
 
+  it("Clients uses one aggregate plus two picker reads, with no per-client queries", async () => {
+    const { loadClients } = await import("../agency-clients.functions");
+    const calls: string[] = [];
+    const rows = [{ id: crypto.randomUUID(), orgId: org, name: `Client ${crypto.randomUUID()}`, color: null, logoPath: null, archivedAt: null, target: null, prospects: 1, openDeals: 2, meetings: 3, lastActivity: null, staff: [] }];
+    const aggregate = [{ id: org, name: "Fixture agency", role: "owner", color: null, logoPath: null, staff: [], clients: [rows[0]!, rows[0]!, rows[0]!].map((client, i) => ({ ...client, id: crypto.randomUUID(), name: `Client ${i + 1}` })) }];
+    const query = (data: unknown) => {
+      const builder = {
+        select: () => builder, eq: () => builder, is: () => builder, order: () => builder, limit: () => builder,
+        then: (resolve: (value: { data: unknown; error: null }) => unknown) => Promise.resolve({ data, error: null }).then(resolve),
+      };
+      return builder;
+    };
+    const db = {
+      from: (table: string) => { calls.push(`from:${table}`); return query([]); },
+      rpc: (name: string) => { calls.push(`rpc:${name}`); return Promise.resolve({ data: aggregate, error: null }); },
+    };
+    const result = await loadClients({ supabase: db as never, userId: crypto.randomUUID() });
+    expect(result.orgs[0]?.clients).toHaveLength(3);
+    expect(calls.sort()).toEqual(["from:client_workspaces", "from:prospects", "rpc:agency_client_cards"]);
+  });
+
   it("K3 live cleanup remains in finally, has time to finish and asserts zero fixture orgs", () => {
     const source = readFileSync("src/lib/__tests__/knowledge-k3-live.test.ts", "utf8");
     expect(source).toMatch(/\}\s*finally\s*\{/);

@@ -6,7 +6,9 @@
 - [x] Staff share lead/draft snapshots; hash-bound guest decisions, internal rejection notes and staff notices; fixture browser 1280/390
 - [x] Report snapshots, draft-only scheduling, PDF and revocable public links
 - [x] Harden explicit snapshot item RLS and test direct foreign/unshared guest reads
-- [ ] Final unit + four live groups with no edits between; fixture cleanup
+- [x] Split portal/report live tests; batch independent slow RPC loops without dropping coverage
+- [x] Replace Clients per-client checks/people/logo reads with caller-scoped aggregate and batched signing (baseline: 8.26s, 25 requests for 3 clients)
+- [ ] Final unit + five live groups with no edits between; fixture cleanup
 - [x] Priority security tests and approval browser checks; fixture cleanup required after final suites
 - [x] Reports browser 1280/390: three-client fixture agency, complete onboarding first, create/share, guest PDF, public link/no contacts/revoke; fixtures cleaned
 - [x] Typecheck clean; initial stall reproduced as fixture onboarding redirect, not a stuck Clients query

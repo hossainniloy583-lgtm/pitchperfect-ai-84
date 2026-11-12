@@ -6393,6 +6393,7 @@ export type Database = {
         Args: { _key: string; _seconds: number; _token: string }
         Returns: boolean
       }
+      agency_client_cards: { Args: never; Returns: Json }
       agency_overview: { Args: { _org: string }; Returns: Json }
       agency_overview_as: {
         Args: { _org: string; _viewer: string }

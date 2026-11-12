@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { scopeInput } from "./rover-scope";
 import { canArchiveClient, canCreateClient, canEditAgencyBranding, cleanMoveSelection, detectImageType, resolveReportBranding, validLogoPath, validateLogoMeta } from "./agency-clients";
+import { AVATAR_LIMITS } from "./inbox";
 
 const uuid = z.string().uuid();
 const color = z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional();
@@ -46,20 +47,28 @@ export async function clientGuard(context: Ctx, orgId: string, spaceId: string, 
   if (space?.kind !== "client") throw new Error("Choose a client account.");
   return { role: r.role!, scope: r.scope };
 }
-async function sign(path: string | null | undefined) {
-  if (!path) return null;
-  const db = await adminDb();
-  const { data } = await db.storage.from("workspace-files").createSignedUrl(path, 3600);
-  if (!data?.signedUrl) return null;
+function browserStorageUrl(value: string) {
   // Signed URLs are rendered by the browser, so use its configured storage origin (the server-only origin can be
   // sandbox-local in development). Preserve any proxy base path and the signed path/query exactly.
   const browserBase = process.env["VITE_SUPABASE_URL"];
-  if (!browserBase) return data.signedUrl;
-  const base = new URL(browserBase), signedUrl = new URL(data.signedUrl);
+  if (!browserBase) return value;
+  const base = new URL(browserBase), signedUrl = new URL(value);
   signedUrl.protocol = base.protocol;
   signedUrl.host = base.host;
   signedUrl.pathname = `${base.pathname.replace(/\/$/, "")}${signedUrl.pathname}`.replace(/\/{2,}/g, "/");
   return signedUrl.toString();
+}
+async function signMany(paths: string[]) {
+  const urls = new Map<string, string>();
+  if (!paths.length) return urls;
+  const db = await adminDb();
+  const { data, error } = await db.storage.from("workspace-files").createSignedUrls([...new Set(paths)], 3600);
+  if (error) throw new Error("Client logos are unavailable. Please try again.");
+  for (const item of data ?? []) if (item.path && item.signedUrl) urls.set(item.path, browserStorageUrl(item.signedUrl));
+  return urls;
+}
+async function sign(path: string | null | undefined) {
+  return path ? (await signMany([path])).get(path) ?? null : null;
 }
 export async function verifyLogo(path: string, orgId: string, spaceId?: string) {
   if (!validLogoPath(path, orgId, spaceId)) throw new Error("Invalid logo path.");
@@ -99,43 +108,44 @@ export const listClients = createServerFn({ method: "GET" }).middleware([require
   return loadClients(context as Ctx);
 });
 
-/** Read the same caller-RLS data for the page and its membership regression test. */
+type AggregatePerson = { id: string; name: string; avatarPath: string | null; role?: string };
+type AggregateClient = Omit<ClientCard, "logoUrl" | "staff"> & { logoPath: string | null; staff: AggregatePerson[] };
+type AggregateOrg = { id: string; name: string; role: string; color: string | null; logoPath: string | null; staff: AggregatePerson[]; clients: AggregateClient[] };
+
+/**
+ * Three bounded reads regardless of client count. The aggregate re-checks membership and every client's
+ * rover_scope_readable rule in the database; only image signing remains outside it, batched once per bucket.
+ */
 export async function loadClients(context: Ctx) {
   const db = context.supabase;
-  const [memberships, personal, legacy] = await Promise.all([
-    db.from("members").select("org_id,role,orgs!members_org_id_fkey(name,brand_color,brand_logo_path)").eq("user_id", context.userId).neq("role", "guest").limit(20),
+  const [aggregate, personal, legacy] = await Promise.all([
+    db.rpc("agency_client_cards"),
     db.from("prospects").select("id,business_name,website,city,country,created_at").eq("user_id", context.userId).is("org_id", null).order("business_name").limit(1000),
     db.from("client_workspaces").select("id,name,color,moved_at,moved_org_id,moved_space_id").eq("user_id", context.userId).order("name").limit(200),
   ]);
-  if (memberships.error) throw new Error("Agency membership is unavailable. Please try again.");
-  const orgs = (memberships.data ?? []) as unknown as { org_id: string; role: string; orgs: { name: string; brand_color: string | null; brand_logo_path: string | null } | null }[];
-  if (!orgs.length) return { orgs: [], personalProspects: personal.data ?? [], legacyWorkspaces: legacy.data ?? [] };
-  const orgIds = orgs.map(o => o.org_id);
-  const month = new Date(); month.setUTCDate(1); month.setUTCHours(0, 0, 0, 0);
-  const [spaces, prospects, deals, activities, spaceMembers] = await Promise.all([
-    db.from("spaces").select("id,org_id,name,brand_color,brand_logo_path,target_meetings_per_month,archived_at").in("org_id", orgIds).eq("kind", "client").order("name").limit(500),
-    db.from("prospects").select("id,org_id,space_id,updated_at").in("org_id", orgIds).limit(10000),
-    db.from("deals").select("id,org_id,space_id,outcome,updated_at").in("org_id", orgIds).limit(10000),
-    db.from("prospect_activities").select("id,org_id,space_id,kind,created_at").in("org_id", orgIds).order("created_at", { ascending: false }).limit(10000),
-    db.from("space_members").select("org_id,space_id,user_id").in("org_id", orgIds).limit(10000),
+  if (aggregate.error) throw new Error("Agency membership is unavailable. Please try again.");
+  const orgs = (aggregate.data ?? []) as unknown as AggregateOrg[];
+  const logoPaths = orgs.flatMap(o => [o.logoPath, ...o.clients.map(c => c.logoPath)]).filter((p): p is string => Boolean(p));
+  const avatarPaths = [...new Set(orgs.flatMap(o => [...o.staff, ...o.clients.flatMap(c => c.staff)].map(p => p.avatarPath)).filter((p): p is string => Boolean(p)))];
+  const [logos, avatarResponse] = await Promise.all([
+    signMany(logoPaths),
+    avatarPaths.length ? db.storage.from("profile-avatars").createSignedUrls(avatarPaths, AVATAR_LIMITS.signedUrlSeconds) : Promise.resolve({ data: [], error: null }),
   ]);
-  const result = [];
-  for (const org of orgs) {
-    const ownSpaces = (spaces.data ?? []).filter(s => s.org_id === org.org_id);
-    const { loadPeople } = await import("./people.server");
-    const people = await loadPeople(db, org.org_id, context.userId);
-    const clients: ClientCard[] = [];
-    for (const space of ownSpaces) {
-      try { await clientGuard(context as Ctx, org.org_id, space.id, "read"); } catch { continue; }
-      const ps = (prospects.data ?? []).filter(p => p.space_id === space.id);
-      const ds = (deals.data ?? []).filter(d => d.space_id === space.id);
-      const acts = (activities.data ?? []).filter(a => a.space_id === space.id);
-      const staff = (spaceMembers.data ?? []).filter(m => m.space_id === space.id).map(m => people.find(p => p.id === m.user_id)).filter(Boolean).slice(0, 8).map(p => ({ id: p!.id, name: p!.name, avatarUrl: p!.avatarUrl }));
-      const dates = [...ps.map(p => p.updated_at), ...ds.map(d => d.updated_at), ...acts.map(a => a.created_at)].filter(Boolean).sort().reverse();
-      clients.push({ id: space.id, orgId: org.org_id, name: space.name, color: space.brand_color, logoUrl: await sign(space.brand_logo_path), archivedAt: space.archived_at, target: space.target_meetings_per_month, prospects: ps.length, openDeals: ds.filter(d => d.outcome === "open").length, meetings: acts.filter(a => a.kind === "meeting" && a.created_at >= month.toISOString()).length, lastActivity: dates[0] ?? null, staff });
-    }
-    result.push({ id: org.org_id, name: org.orgs?.name ?? "Agency", role: org.role, color: org.orgs?.brand_color ?? null, logoUrl: await sign(org.orgs?.brand_logo_path), staff: people.filter(p => !p.is_guest).map(p => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl, role: p.role })), clients });
-  }
+  if (avatarResponse.error) throw new Error("Staff avatars are unavailable. Please try again.");
+  const avatars = new Map((avatarResponse.data ?? []).map(a => [a.path, a.signedUrl ? browserStorageUrl(a.signedUrl) : null]));
+  const person = (p: AggregatePerson) => ({ id: p.id, name: p.name, avatarUrl: p.avatarPath ? avatars.get(p.avatarPath) ?? null : null });
+  const result = orgs.map(org => ({
+    id: org.id, name: org.name, role: org.role, color: org.color,
+    logoUrl: org.logoPath ? logos.get(org.logoPath) ?? null : null,
+    staff: org.staff.map(p => ({ ...person(p), role: p.role ?? "member" })),
+    clients: org.clients.map((client): ClientCard => ({
+      id: client.id, orgId: client.orgId, name: client.name, color: client.color,
+      logoUrl: client.logoPath ? logos.get(client.logoPath) ?? null : null,
+      archivedAt: client.archivedAt, target: client.target, prospects: client.prospects,
+      openDeals: client.openDeals, meetings: client.meetings, lastActivity: client.lastActivity,
+      staff: client.staff.map(person),
+    })),
+  }));
   return { orgs: result, personalProspects: personal.data ?? [], legacyWorkspaces: legacy.data ?? [] };
 }
 

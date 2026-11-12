@@ -30,6 +30,8 @@ const AUTHENTICATED_RPCS = [
   "client_report_command",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
+  // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.
+  "agency_client_cards",
   // Agency A1a: caller-checked move tool and house account (role checks run inside, as auth.uid())
   "rover_house_space", "rover_move_to_client", "rover_move_to_personal",
 ];
@@ -99,11 +101,18 @@ describe.skipIf(!live)("live table privileges (every public table)", () => {
 
 describe.skipIf(!live)("live function privileges", () => {
   it("portal report tables are SELECT-only and report tokens/builders are service-only", () => {
-    for (const table of ["client_share_items", "client_reports", "client_report_schedules", "report_links"]) {
-      expect(query(`select x from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) x where has_table_privilege('authenticated','public.${table}',x)`)).toEqual([["SELECT"]]);
-      expect(query(`select has_table_privilege('anon','public.${table}','SELECT,INSERT,UPDATE,DELETE')`)).toEqual([["f"]]);
-    }
-    expect(query(`select p.proname ${FUNCS} and p.proname in ('client_report_build','read_report_link','read_report_link_at') and has_function_privilege('authenticated',p.oid,'EXECUTE')`)).toEqual([]);
+    const rows = query(`select 'table:' || c.relname, x.cmd from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) x(cmd)
+      where n.nspname = 'public' and c.relkind in ('r','p') and c.relname in ('client_share_items','client_reports','client_report_schedules','report_links')
+      and has_table_privilege('authenticated', c.oid, x.cmd)
+      union all select 'anon:' || c.relname, x.cmd from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      cross join unnest(array['SELECT','INSERT','UPDATE','DELETE']) x(cmd)
+      where n.nspname = 'public' and c.relkind in ('r','p') and c.relname in ('client_share_items','client_reports','client_report_schedules','report_links')
+      and has_table_privilege('anon', c.oid, x.cmd)
+      union all select 'function:' || p.proname, 'EXECUTE' ${FUNCS}
+      and p.proname in ('client_report_build','read_report_link','read_report_link_at') and has_function_privilege('authenticated',p.oid,'EXECUTE')
+      order by 1,2`);
+    expect(rows).toEqual(["client_report_schedules", "client_reports", "client_share_items", "report_links"].map(t => [`table:${t}`, "SELECT"]));
   });
   it("no SECURITY DEFINER function is executable by anon or lacks a fixed search_path", () => {
     const rows = query(`select p.proname, has_function_privilege('anon', p.oid, 'EXECUTE'),
