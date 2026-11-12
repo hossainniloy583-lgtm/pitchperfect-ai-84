@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PersonAvatar } from "@/components/person-avatar";
 import { AgencyBillingPanel, AgencyOverviewPanel, ClientAllowancesPanel } from "@/components/agency-a2-panels";
 import { ClientReportsPanel } from "@/components/client-reports-panel";
+import { ClientOperationsPanel } from "@/components/client-operations";
+import { getAgencyServiceRisks } from "@/lib/agency-sla.functions";
 
 export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({ meta: [
@@ -37,6 +39,7 @@ export const Route = createFileRoute("/_authenticated/agency")({
 type Data = Awaited<ReturnType<typeof listClients>>;
 type Org = Data["orgs"][number];
 type Client = Org["clients"][number];
+type ServiceRisk = { spaceId: string; atRisk: boolean; reasons: string[]; overdueReplies: number; reportDue: boolean };
 const DEFAULT_COLOR = "#00398C";
 
 function AgencyPage() {
@@ -67,6 +70,8 @@ function ClientsPage() {
   const [brandingOpen, setBrandingOpen] = useState(false);
   const [settings, setSettings] = useState<Client | null>(null);
   const org = data?.orgs.find(o => o.id === orgId) ?? data?.orgs[0];
+  const risksQuery = useQuery({ queryKey: ["agency-service-risks", org?.id], enabled: Boolean(org), queryFn: () => getAgencyServiceRisks({ data: { orgId: org!.id } }) });
+  const serviceRisks = (risksQuery.data ?? []) as unknown as ServiceRisk[];
   const refresh = async () => { await Promise.all([qc.invalidateQueries({ queryKey: ["agency-clients"] }), qc.invalidateQueries({ queryKey: ["agency-accounts"] })]); };
   const openAccount = async (orgId: string, spaceId: string) => { await qc.invalidateQueries({ queryKey: ["agency-accounts"] }); await navigate({ to: "/prospects", search: { account: spaceId, account_org: orgId } }); await qc.resetQueries(); };
   const clients = useMemo(() => (org?.clients ?? []).filter(c => {
@@ -96,7 +101,7 @@ function ClientsPage() {
       {canEditAgencyBranding(org.role) && <Button variant="outline" onClick={() => setBrandingOpen(true)}><Settings2 className="size-4" />Agency branding</Button>}
     </div>
     <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">The old Agency task board is retired. Client tasks now live in <Link to="/workspace" search={{ org: org.id, tab: "tasks" }} className="font-medium text-primary hover:underline">Workspace → Tasks</Link>.</p>
-    {!clients.length ? <div className="surface px-6 py-16 text-center"><Briefcase className="mx-auto size-7 text-muted-foreground" /><h2 className="mt-3 font-semibold">No clients here</h2><p className="mt-1 text-sm text-muted-foreground">Create a client or change your search and archive filter.</p></div> : <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{clients.map(client => <ClientCard key={client.id} client={client} org={org} onSettings={() => setSettings(client)} />)}</div>}
+    {!clients.length ? <div className="surface px-6 py-16 text-center"><Briefcase className="mx-auto size-7 text-muted-foreground" /><h2 className="mt-3 font-semibold">No clients here</h2><p className="mt-1 text-sm text-muted-foreground">Create a client or change your search and archive filter.</p></div> : <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{clients.map(client => <ClientCard key={client.id} client={client} org={org} risk={serviceRisks.find(r => r.spaceId === client.id)} onSettings={() => setSettings(client)} />)}</div>}
     </>}
     <ClientForm open={createOpen} onOpenChange={setCreateOpen} org={org} onSaved={async id => { await refresh(); setCreateOpen(false); await openAccount(org.id, id); }} />
     <AgencyBranding open={brandingOpen} onOpenChange={setBrandingOpen} org={org} onSaved={refresh} />
@@ -104,13 +109,13 @@ function ClientsPage() {
   </div>;
 }
 
-function ClientCard({ client, org, onSettings }: { client: Client; org: Org; onSettings: () => void }) {
+function ClientCard({ client, org, risk, onSettings }: { client: Client; org: Org; risk?: ServiceRisk; onSettings: () => void }) {
   return <article className="surface overflow-hidden">
     <div className="h-1.5" style={{ backgroundColor: client.color ?? org.color ?? DEFAULT_COLOR }} />
     <div className="p-5">
       <div className="flex items-start gap-3">
         {client.logoUrl ? <img src={client.logoUrl} alt={`${client.name} logo`} className="size-11 rounded-lg border border-border object-contain" /> : <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-lg font-semibold text-primary">{client.name.slice(0, 1).toUpperCase()}</span>}
-        <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="truncate font-semibold">{client.name}</h2>{client.archivedAt && <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">Archived</span>}</div><p className="mt-1 text-xs text-muted-foreground">{client.lastActivity ? `Last activity ${new Date(client.lastActivity).toLocaleDateString()}` : "No client activity yet"}</p></div>
+        <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="truncate font-semibold">{client.name}</h2>{client.archivedAt && <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">Archived</span>}{risk?.atRisk && <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive" title={risk.reasons.join("; ")}>At risk</span>}</div>{risk?.atRisk && <p className="mt-1 text-xs text-destructive">{risk.reasons[0]}</p>}<p className="mt-1 text-xs text-muted-foreground">{client.lastActivity ? `Last activity ${new Date(client.lastActivity).toLocaleDateString()}` : "No client activity yet"}</p></div>
         {canCreateClient(org.role) && <Button variant="ghost" size="icon" aria-label={`Settings for ${client.name}`} onClick={onSettings}><MoreHorizontal className="size-4" /></Button>}
       </div>
       <dl className="mt-5 grid grid-cols-3 gap-2 text-center">
@@ -144,6 +149,7 @@ function ClientSettings({ client, org, data, onClose, onChanged, onOpenAccount }
       {canEditAgencyBranding(org.role) && <ClientAllowancesPanel orgId={org.id} spaceId={client.id} />}
       <section><h3 className="text-sm font-medium">Assigned staff</h3><p className="mt-1 text-xs text-muted-foreground">Only non-guest agency members can be assigned. Changes affect access immediately.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{org.staff.map(person => <label key={person.id} className="flex items-center gap-2 rounded-lg border border-border p-2 text-sm"><Checkbox checked={assigned.has(person.id)} onCheckedChange={checked => setAssigned(old => { const next = new Set(old); if (checked) next.add(person.id); else next.delete(person.id); return next; })} /><PersonAvatar name={person.name} url={person.avatarUrl} size="xs" /><span className="min-w-0 flex-1 truncate">{person.name}</span><span className="text-xs capitalize text-muted-foreground">{person.role}</span></label>)}</div></section>
       <Button disabled={busy || !name.trim()} onClick={save}>{busy ? "Saving…" : "Save client settings"}</Button>
+      <ClientOperationsPanel orgId={org.id} spaceId={client.id} />
       <section className="border-t border-border pt-4"><h3 className="text-sm font-medium">Bring your Personal work</h3><div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={() => setMoveOpen(true)}>Move my prospects here</Button><Button variant="outline" onClick={() => copy("offers")}><Copy className="size-4" />Offers</Button><Button variant="outline" onClick={() => copy("proof")}><Copy className="size-4" />Proof</Button>{canEditAgencyBranding(org.role) && <Button variant="outline" onClick={() => copy("knowledge")}><Copy className="size-4" />Knowledge</Button>}</div></section>
       {canArchiveClient(org.role) && <section className="border-t border-border pt-4"><Button variant="outline" onClick={async () => { if (!window.confirm("Archive this client? Its Rover data becomes read-only.")) return; try { await setClientArchived({ data: { orgId: org.id, spaceId: client.id, archived: true } }); await onChanged(); onClose(); toast.success("Client archived"); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not archive"); } }}><Archive className="size-4" />Archive client</Button></section>}
     </>}
