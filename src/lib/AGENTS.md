@@ -3,3 +3,4 @@
 - Guest-only accounts are restricted by global function middleware to the portal endpoints, independently of navigation guards.
 - Rate-limit tests inject a fixed clock through a service-only seam; production always supplies database now() and keeps existing limits.
 - Reports freeze aggregate snapshots; schedules insert drafts only under a lease, public hash lookups project only counts, and browser PDFs use authorized branding.
+- Workspace work/chat tables: REVOKE ALL from PUBLIC/anon/authenticated, then grant authenticated SELECT and service_role ALL (upload tickets service-only), because default privileges bypass the server-write boundary. Task reads use work-reads.ts loadTaskPage, counting subtasks by a separate parent_id query (the self-embed is ambiguous to PostgREST).
