@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, useMyContext } from "@/components/app-shell";
@@ -21,6 +21,8 @@ import { PLANS, SERVICES } from "@/lib/prospectiq";
 import { updateProfile, updateServices, saveAgencyContext } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { OffersPanel } from "@/components/offers-panel";
+import { SecurityPanel } from "@/components/security-panel";
+import { getMfaGate } from "@/lib/security.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -34,8 +36,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: "profile" | "services" | "offers" | "ai" | "context" | "billing" } =>
-    ["profile", "services", "offers", "ai", "context", "billing"].includes(String(s["tab"])) ? { tab: s["tab"] as "profile" } : {},
+  validateSearch: (s: Record<string, unknown>): { tab?: "profile" | "services" | "offers" | "ai" | "context" | "billing" | "security" } =>
+    ["profile", "services", "offers", "ai", "context", "billing", "security"].includes(String(s["tab"])) ? { tab: s["tab"] as "profile" } : {},
   component: SettingsPage,
 });
 
@@ -43,6 +45,7 @@ function SettingsPage() {
   const { tab } = Route.useSearch();
   const { data: me } = useMyContext();
   const queryClient = useQueryClient();
+  const { data: mfaGate } = useQuery({ queryKey: ["mfa-gate"], queryFn: () => getMfaGate(), staleTime: 0 });
   const [profile, setProfile] = useState({
     full_name: "",
     agency_name: "",
@@ -114,6 +117,8 @@ function SettingsPage() {
     finally { setSaving(false); }
   }
 
+  if (mfaGate?.required && !mfaGate.aal2) return <AppShell title="Security" subtitle="Two-factor verification required"><SecurityPanel enforced /></AppShell>;
+
   return (
     <AppShell title="Settings" subtitle="Your account, services and billing">
       <Tabs defaultValue={tab ?? "profile"}>
@@ -124,6 +129,7 @@ function SettingsPage() {
           <TabsTrigger value="ai">AI Preferences</TabsTrigger>
           <TabsTrigger value="context">Agency AI context</TabsTrigger>
           <TabsTrigger value="billing">Billing</TabsTrigger>
+          <TabsTrigger value="security">Security</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
@@ -275,6 +281,8 @@ function SettingsPage() {
             </Button>
           </div>
         </TabsContent>
+
+        <TabsContent value="security"><SecurityPanel /></TabsContent>
 
         <TabsContent value="billing">
           <div className="surface max-w-2xl p-6">

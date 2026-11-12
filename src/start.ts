@@ -4,6 +4,7 @@ import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { attachRoverAccount } from "./lib/account-header";
 import { restrictPortalGuest } from "./lib/portal-access-middleware";
+import { enforceOrgMfa } from "./lib/org-mfa-middleware";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -37,6 +38,6 @@ const csrfMiddleware = createCsrfMiddleware({
 });
 
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth, attachRoverAccount, restrictPortalGuest],
+  functionMiddleware: [attachSupabaseAuth, attachRoverAccount, restrictPortalGuest, enforceOrgMfa],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

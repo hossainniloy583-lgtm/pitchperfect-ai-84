@@ -40,6 +40,8 @@ const AUTHENTICATED_RPCS = [
   "client_sender_identity_command",
   "hubspot_client_command",
   "agency_domain_command",
+  // Agency A5a: caller-status plus owner/admin MFA policy changes; enabling requires an AAL2 session.
+  "org_security_command",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.
@@ -56,6 +58,8 @@ const POLICY_HELPERS = [
   "org_knowledge_readable", "org_knowledge_admin", "org_knowledge_file_readable",
   // Agency A1a: client-row read policies and the server scope check
   "rover_scope_readable", "rover_scope_role",
+  // Agency A5a: organization membership-aware AAL checks used by scoped policies and the global function guard.
+  "org_mfa_required", "org_mfa_satisfied",
   // Agency A1b: org Verifier rulebook read policies (caller's own non-guest org role only)
   "rover_org_staff",
   "portal_space_readable",

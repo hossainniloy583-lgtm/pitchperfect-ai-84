@@ -48,6 +48,7 @@ import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { courtAttention } from "@/lib/court-phase3.functions";
 import { getPortalAccess } from "@/lib/portal.functions";
+import { getMfaGate } from "@/lib/security.functions";
 
 function useIdentitySync() {
   const { data } = useQuery({
@@ -82,8 +83,12 @@ const tools = [
 ] as const;
 
 export function AppShell(props: { children: ReactNode; title?: string; subtitle?: string; actions?: ReactNode }) {
+  const pathname = useRouterState({ select: state => state.location.pathname });
+  const mfa = useQuery({ queryKey: ["mfa-gate"], queryFn: () => getMfaGate(), staleTime: 0 });
   const { data, isPending, error } = useQuery({ queryKey: ["portal-access"], queryFn: () => getPortalAccess(), staleTime: 0 });
-  if (isPending) return <div className="app-theme min-h-screen bg-background" />;
+  if (isPending || mfa.isPending) return <div className="app-theme min-h-screen bg-background" />;
+  if (mfa.error) return <div className="app-theme min-h-screen bg-background p-6 text-foreground">Security status is unavailable. Please refresh.</div>;
+  if (mfa.data.required && !mfa.data.aal2 && pathname !== "/settings") return <Navigate to="/settings" search={{ tab: "security" }} replace />;
   if (error) return <div className="app-theme min-h-screen bg-background p-6 text-foreground">Workspace access is unavailable. Please refresh.</div>;
   if (data.guest) return <Navigate to="/portal" replace />;
   return <InternalAppShell {...props} />;

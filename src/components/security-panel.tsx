@@ -1,0 +1,97 @@
+import { useCallback, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { getMfaGate, getOrgSecurity, saveOrgMfaRequirement } from "@/lib/security.functions";
+import { listWorkspaceOrgs } from "@/lib/workspaces.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
+  const queryClient = useQueryClient();
+  const { data: gate } = useQuery({ queryKey: ["mfa-gate"], queryFn: () => getMfaGate() });
+  const { data: orgs } = useQuery({ queryKey: ["workspace-orgs"], queryFn: () => listWorkspaceOrgs() });
+  const [orgId, setOrgId] = useState<string>("");
+  useEffect(() => { if (!orgId) setOrgId(gate?.orgId ?? orgs?.[0]?.id ?? ""); }, [gate, orgs, orgId]);
+  const { data: security, refetch: refetchSecurity } = useQuery({ queryKey: ["org-security", orgId], queryFn: () => getOrgSecurity({ data: { orgId } }), enabled: Boolean(orgId) });
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [enrollment, setEnrollment] = useState<{ id: string; secret: string; qr: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [staff, setStaff] = useState(false);
+  const [guests, setGuests] = useState(false);
+  useEffect(() => { setStaff(security?.requireStaff2fa ?? false); setGuests(security?.requireGuest2fa ?? false); }, [security]);
+
+  const refreshFactors = useCallback(async () => {
+    const { data, error } = await supabase.auth.mfa.listFactors();
+    if (error) { toast.error(error.message); return; }
+    setFactorId(data.totp.find(factor => factor.status === "verified")?.id ?? null);
+  }, []);
+  useEffect(() => { void refreshFactors(); }, [refreshFactors]);
+
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try { await work(); } catch (error) { toast.error(error instanceof Error ? error.message : "Security action failed"); }
+    finally { setBusy(false); }
+  };
+  const enroll = () => run(async () => {
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Rover authenticator" });
+    if (error) throw error;
+    setEnrollment({ id: data.id, secret: data.totp.secret, qr: data.totp.qr_code });
+    setCode("");
+  });
+  const verifyAnd = async (after: () => Promise<void>) => {
+    const id = enrollment?.id ?? factorId;
+    if (!id) throw new Error("Enroll an authenticator first.");
+    const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: id });
+    if (challengeError) throw challengeError;
+    const { error } = await supabase.auth.mfa.verify({ factorId: id, challengeId: challenge.id, code });
+    if (error) throw error;
+    await after();
+    setCode("");
+    await refreshFactors();
+    await queryClient.invalidateQueries({ queryKey: ["mfa-gate"] });
+    await refetchSecurity();
+  };
+  const disable = () => run(async () => {
+    if (!factorId) return;
+    await verifyAnd(async () => {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId });
+      if (error) throw error;
+      setEnrollment(null);
+      toast.success("Two-factor authentication disabled");
+    });
+  });
+  const saveRequirement = () => run(async () => {
+    if (!orgId) return;
+    await saveOrgMfaRequirement({ data: { orgId, requireStaff2fa: staff, requireGuest2fa: guests } });
+    toast.success("Organization 2FA requirement saved");
+    await queryClient.invalidateQueries({ queryKey: ["mfa-gate"] });
+    await refetchSecurity();
+  });
+
+  return <div className="max-w-3xl space-y-6">
+    {enforced && <div role="alert" className="border border-warning bg-warning/10 p-4 text-sm"><strong>Two-factor verification required.</strong><p className="mt-1 text-muted-foreground">Enroll and verify an authenticator to continue to this organization. Personal-only use is not restricted.</p></div>}
+    <section className="surface space-y-4 p-5 sm:p-6">
+      <div className="flex items-center gap-3"><ShieldCheck className="size-5 text-primary" /><div><h2 className="font-semibold">Two-factor authentication</h2><p className="text-sm text-muted-foreground">Use a TOTP authenticator such as 1Password, Authy or Google Authenticator.</p></div></div>
+      {factorId ? <p className="text-sm text-success">An authenticator is enabled. A fresh code is required to disable it.</p> : <Button onClick={enroll} disabled={busy}>Enable two-factor authentication</Button>}
+      {enrollment && !factorId && <div className="space-y-4 border border-border p-4">
+        <img className="size-48 max-w-full bg-background p-2" alt="TOTP authenticator QR code" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(enrollment.qr)}`} />
+        <div><Label>Backup setup key</Label><code className="mt-1 block break-all rounded bg-secondary p-3 text-sm">{enrollment.secret}</code><p className="mt-2 text-xs text-muted-foreground">Save this setup key in a password manager before scanning. It is shown only during setup; an org owner/admin can help revoke a lost factor.</p></div>
+      </div>}
+      {(enrollment || factorId) && <div className="max-w-sm space-y-2"><Label htmlFor="totp-code">Fresh 6-digit code</Label><Input id="totp-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" /></div>}
+      {enrollment && !factorId && <Button disabled={busy || code.length !== 6} onClick={() => run(() => verifyAnd(async () => { setEnrollment(null); toast.success("Two-factor authentication enabled"); }))}>Verify code</Button>}
+      {factorId && <Button variant="outline" disabled={busy || code.length !== 6} onClick={disable}>Disable two-factor authentication</Button>}
+    </section>
+    {orgs && orgs.length > 0 && <section className="surface space-y-4 p-5 sm:p-6">
+      <h2 className="font-semibold">Organization requirement</h2>
+      <div><Label htmlFor="security-org">Organization</Label><select id="security-org" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={orgId} onChange={event => setOrgId(event.target.value)}>{orgs.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}</select></div>
+      <p className="text-sm text-warning">Warning: staff or guests without AAL2 will be restricted to this enroll/verify screen. Verify your own authenticator before enabling a requirement.</p>
+      <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={staff} onChange={event => setStaff(event.target.checked)} disabled={!security || !["owner", "admin"].includes(security.role)} />Require 2FA for all staff</label>
+      <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={guests} onChange={event => setGuests(event.target.checked)} disabled={!security || !["owner", "admin"].includes(security.role)} />Also require 2FA for client guests</label>
+      {security && ["owner", "admin"].includes(security.role) && <Button onClick={saveRequirement} disabled={busy}>Save 2FA requirement</Button>}
+    </section>}
+  </div>;
+}

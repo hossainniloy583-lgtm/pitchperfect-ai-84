@@ -4332,18 +4332,24 @@ export type Database = {
         Row: {
           link_previews: boolean
           org_id: string
+          require_guest_2fa: boolean
+          require_staff_2fa: boolean
           updated_at: string
           updated_by: string | null
         }
         Insert: {
           link_previews?: boolean
           org_id: string
+          require_guest_2fa?: boolean
+          require_staff_2fa?: boolean
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           link_previews?: boolean
           org_id?: string
+          require_guest_2fa?: boolean
+          require_staff_2fa?: boolean
           updated_at?: string
           updated_by?: string | null
         }
@@ -7322,6 +7328,12 @@ export type Database = {
       org_knowledge_readable: {
         Args: { _org: string; _space: string }
         Returns: boolean
+      }
+      org_mfa_required: { Args: { _org: string }; Returns: boolean }
+      org_mfa_satisfied: { Args: { _org: string }; Returns: boolean }
+      org_security_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
       }
       portal_internal_access: { Args: never; Returns: boolean }
       portal_request_status: { Args: { _id: string }; Returns: undefined }
