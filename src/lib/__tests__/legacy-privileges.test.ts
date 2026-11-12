@@ -34,6 +34,8 @@ const AUTHENTICATED_RPCS = [
   "client_approval_command",
   // Agency A4a: manager-only client ladder/budget/kill-switch writes; changes audit actor and fields only.
   "client_guardrail_command",
+  // Agency A4a: manager-only service targets and caller-scoped count-only SLA cards.
+  "client_sla_command", "agency_sla_cards",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.

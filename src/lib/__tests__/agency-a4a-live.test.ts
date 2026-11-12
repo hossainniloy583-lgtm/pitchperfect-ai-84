@@ -39,6 +39,7 @@ describe.skipIf(!session)("agency A4a operations (fixtures only)", () => {
     await admin.from("agent_playbooks").delete().eq("user_id", uid).like("name", `${tag}%`);
     await admin.from("rate_limits").delete().eq("subject", uid).in("action", ["write", "heavy_write", "approval_write", "report_write", "portal_write", "guardrail_write"]);
     await admin.from("agent_missions").delete().eq("org_id", org);
+    await admin.from("prospects").delete().eq("org_id", org);
     const removed = await admin.from("orgs").delete().eq("id", org);
     expect(removed.error).toBeNull();
     if (member) await admin.auth.admin.deleteUser(member);
@@ -140,5 +141,21 @@ describe.skipIf(!session)("agency A4a operations (fixtures only)", () => {
     const audit = await client.from("client_guardrail_audit").select("actor_id,changed_fields").eq("org_id", org).eq("space_id", A);
     ok(audit); expect(audit.data?.length).toBe(3); expect(audit.data?.every((row: { actor_id: string }) => row.actor_id === uid)).toBe(true);
     expect(JSON.stringify(audit.data)).not.toContain("Fixture");
+  }, 120_000);
+
+  it("calculates SLA risk from overdue replies, meetings and report cadence", async () => {
+    const prospect = crypto.randomUUID();
+    expect((await memberClient.rpc("client_sla_command", { _action: "save", _data: { orgId: org, spaceId: B, replyWithinHours: 24, reportCadence: "week" } })).error?.message).toMatch(/Manager or admin/);
+    ok(await client.rpc("client_sla_command", { _action: "save", _data: { orgId: org, spaceId: B, replyWithinHours: 24, reportCadence: "week" } }));
+    ok(await admin.from("prospects").insert({ id: prospect, user_id: uid, org_id: org, space_id: B, business_name: `${tag} SLA`, industry: "Dental" }));
+    ok(await admin.from("prospect_activities").insert({ user_id: uid, org_id: org, space_id: B, prospect_id: prospect, kind: "reply", detail: "PRIVATE FIXTURE BODY", created_at: new Date(Date.now() - 48 * 3600000).toISOString() }));
+    const result = await client.rpc("agency_sla_cards", { _org: org });
+    const brief = await (await import("../agency-weekly.server")).agencyBriefFor(admin, org, uid);
+    await admin.from("prospects").delete().eq("id", prospect);
+    ok(result);
+    const row = (result.data as any[]).find((r: { spaceId: string }) => r.spaceId === B); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(row.atRisk).toBe(true); expect(row.overdueReplies).toBe(1); expect(row.replyWithinHours).toBe(24); expect(row.reportDue).toBe(true);
+    expect(row.reasons).toContain("1 reply overdue (24 h target)"); expect(JSON.stringify(row)).not.toContain("PRIVATE FIXTURE BODY");
+    expect(brief.find(c => c.name === `${tag} B`)?.reasons).toContain("1 reply overdue (24 h target)");
   }, 120_000);
 });

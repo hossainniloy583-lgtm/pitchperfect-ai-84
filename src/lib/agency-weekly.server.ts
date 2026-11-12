@@ -7,12 +7,19 @@ async function db() { return (await import("@/integrations/supabase/client.serve
 
 /** Input is an allowlist of aggregate metrics; raw rows, contact fields and bodies never enter the prompt. */
 export async function agencyBriefFor(admin: Admin, orgId: string, viewerId: string) {
-  const { data, error } = await admin.rpc("agency_overview_as", { _org: orgId, _viewer: viewerId });
-  if (error || !(data as any)?.role) throw new Error("Agency brief data is unavailable."); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [overview, slas] = await Promise.all([
+    admin.rpc("agency_overview_as", { _org: orgId, _viewer: viewerId }),
+    admin.rpc("agency_sla_cards_as", { _org: orgId, _viewer: viewerId }),
+  ]);
+  const { data, error } = overview;
+  if (error || slas.error || !(data as any)?.role) throw new Error("Agency brief data is unavailable."); // eslint-disable-line @typescript-eslint/no-explicit-any
   const value = data as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const service = new Map((slas.data as any[] ?? []).map(row => [row.spaceId, row])); // eslint-disable-line @typescript-eslint/no-explicit-any
   return (value.clients as any[]).map(c => { // eslint-disable-line @typescript-eslint/no-explicit-any
     const health = clientHealth({ target: c.target, meetings: c.meetings, day: value.day, daysInMonth: value.daysInMonth, lastActivity: c.lastActivity, oldApprovals: c.oldApprovals, credits: c.credits });
-    return { name: c.name, health: health.health, reasons: health.reasons, researched: c.researched, researchedLast: c.researchedLast, contacted: c.contacted, contactedLast: c.contactedLast, replies: c.replies, repliesLast: c.repliesLast, meetings: c.meetings, meetingsLast: c.meetingsLast } satisfies BriefClient;
+    const sla = service.get(c.spaceId);
+    const reasons = [...health.reasons, ...(sla?.reasons ?? [])];
+    return { name: c.name, health: sla?.atRisk && health.health === "On track" ? "At risk" : health.health, reasons, researched: c.researched, researchedLast: c.researchedLast, contacted: c.contacted, contactedLast: c.contactedLast, replies: c.replies, repliesLast: c.repliesLast, meetings: c.meetings, meetingsLast: c.meetingsLast } satisfies BriefClient;
   });
 }
 

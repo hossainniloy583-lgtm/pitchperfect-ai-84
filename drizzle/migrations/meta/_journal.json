@@ -589,6 +589,27 @@
       "when": 1794479912960,
       "tag": "0083_a4a_client_guardrails",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1794480169599,
+      "tag": "0084_a4a_client_service_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1794480225773,
+      "tag": "0085_a4a_sla_brief_reader",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1794480489148,
+      "tag": "0086_a4a_sla_explicit_viewer_scope",
+      "breakpoints": true
     }
   ]
 }

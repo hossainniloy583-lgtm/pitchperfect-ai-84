@@ -2060,6 +2060,48 @@ export type Database = {
           },
         ]
       }
+      client_service_targets: {
+        Row: {
+          org_id: string
+          reply_within_hours: number
+          report_cadence: string
+          space_id: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          org_id: string
+          reply_within_hours?: number
+          report_cadence?: string
+          space_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          org_id?: string
+          reply_within_hours?: number
+          report_cadence?: string
+          space_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_service_targets_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_service_targets_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: true
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_share_items: {
         Row: {
           body_hash: string | null
@@ -6607,6 +6649,15 @@ export type Database = {
         Args: { _action: string; _data: Json }
         Returns: Json
       }
+      agency_sla_cards: { Args: { _org: string }; Returns: Json }
+      agency_sla_cards_as: {
+        Args: { _org: string; _viewer: string }
+        Returns: Json
+      }
+      agency_sla_cards_for: {
+        Args: { _org: string; _viewer: string }
+        Returns: Json
+      }
       agent_assign_command: {
         Args: { _action: string; _data: Json }
         Returns: Json
@@ -6673,6 +6724,10 @@ export type Database = {
         Returns: string
       }
       client_report_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
+      client_sla_command: {
         Args: { _action: string; _data: Json }
         Returns: Json
       }
