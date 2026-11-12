@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "agent_playbooks", "playbook_versions", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links", "sender_identities", "hubspot_connections", "hubspot_sync_mappings", "hubspot_sync_logs", "agency_portal_domains"];
+const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "agent_playbooks", "playbook_versions", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links", "sender_identities", "hubspot_connections", "hubspot_sync_mappings", "hubspot_sync_logs", "agency_portal_domains", "org_audit_events"];
 const TOUCH = new RegExp(`from\\(\\s*["'\`](${CORE.join("|")})["'\`]`);
 const HELPER = /\b(applyScope|scopedInsertValues|resolveScope|prospectInScope)\s*[(<]/;
 
@@ -23,6 +23,7 @@ export const ALLOWLIST: Record<string, string> = {
   "src/lib/hubspot-oauth.server.ts": "OAuth state and disconnect are service-only and pinned to the verified state or manager-checked exact space",
   "src/lib/agency-domains.functions.ts": "every settings mutation calls owner/admin orgGuard; host branding returns only verified public branding",
   "src/lib/agency-domains.server.ts": "domain verification and host branding are pinned to one exact org and verified hostname",
+  "src/lib/audit.functions.ts": "owner/admin role check precedes exact-org audit filters; exports record only row counts",
 };
 
 function walk(dir: string, out: string[] = []): string[] {

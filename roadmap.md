@@ -3,7 +3,7 @@
 ## Agency A5a — enterprise trust
 - [x] Preview HTTP 200; missed court/team live group rerun with session: 5 passed, 0 skipped
 - [x] 1. Built-in TOTP enrollment, org AAL2 requirements, server middleware/RPC enforcement and owner lockout prevention; tests passed
-- [ ] 2. Append-only org audit events, owner/admin filters and audited CSV export; tests, commit
+- [x] 2. Append-only org audit events, owner/admin filters and audited CSV export; tests passed
 - [ ] 3. Configurable bounded retention for audit/sync/notifications/expired report links, secured runner and audit counts; tests, commit
 - [ ] 4. Personal/org/client suppression lists, CSV import and enforcement across leads/send/approval/HubSpot/agents; tests, commit
 - [ ] Fixture browser checks at 1280/390, cleanup and zero fixtures

@@ -41,7 +41,7 @@ const AUTHENTICATED_RPCS = [
   "hubspot_client_command",
   "agency_domain_command",
   // Agency A5a: caller-status plus owner/admin MFA policy changes; enabling requires an AAL2 session.
-  "org_security_command",
+  "org_security_command", "audit_org_export",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.

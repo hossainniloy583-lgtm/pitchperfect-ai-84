@@ -4,7 +4,7 @@ import type { Database } from "@/integrations/supabase/types";
 type OrgOwnedTable =
   | "agent_tasks" | "agent_messages" | "agent_artifacts" | "agent_missions" | "agent_routines"
   | "hubspot_sync_logs" | "hubspot_external_ids" | "hubspot_oauth_states" | "hubspot_sync_mappings" | "hubspot_credentials" | "hubspot_connections"
-  | "sender_identities" | "agency_portal_domains"
+  | "sender_identities" | "agency_portal_domains" | "org_audit_events"
   | "verifications" | "proof_items" | "signals" | "signal_monitors" | "desk_alerts" | "offers"
   | "lead_chats" | "leads" | "lead_search_jobs" | "import_runs" | "outreach_messages"
   | "prospect_activities" | "prospect_notes" | "deals" | "contacts" | "analyses" | "prospects";
@@ -18,6 +18,8 @@ const ORG_CLEANUP_ORDER: OrgOwnedTable[] = [
   "verifications", "proof_items", "signals", "signal_monitors", "desk_alerts", "offers",
   "lead_chats", "leads", "lead_search_jobs", "import_runs", "outreach_messages",
   "prospect_activities", "prospect_notes", "deals", "contacts", "analyses", "prospects",
+  // Audit last: earlier fixture deletes can themselves write body-free audit events.
+  "org_audit_events",
 ];
 
 /** Shared by live tests, global teardown and browser-fixture cleanup. Never throws before attempting org deletion. */

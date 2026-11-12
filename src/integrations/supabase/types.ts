@@ -4328,6 +4328,57 @@ export type Database = {
           },
         ]
       }
+      org_audit_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          metadata: Json
+          org_id: string
+          space_id: string | null
+          target_id: string | null
+          target_type: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          org_id: string
+          space_id?: string | null
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          org_id?: string
+          space_id?: string | null
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_audit_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_audit_events_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       org_settings: {
         Row: {
           link_previews: boolean
@@ -7109,6 +7160,10 @@ export type Database = {
       agent_task_command: {
         Args: { _action: string; _assignment: string; _data: Json }
         Returns: Json
+      }
+      audit_org_export: {
+        Args: { _count: number; _org: string }
+        Returns: boolean
       }
       channel_access: { Args: { _channel: string }; Returns: boolean }
       channel_role: { Args: { _channel: string }; Returns: string }

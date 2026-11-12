@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Bot,
   ShieldCheck,
+  ScrollText,
   KanbanSquare,
   FolderOpen,
   Radar,
@@ -79,6 +80,7 @@ const tools = [
   { to: "/outreach", label: "Outreach drafts", icon: MessageSquareQuote },
   { to: "/agency", label: "Clients", icon: Briefcase, feature: "agency_workflow" },
   { to: "/usage", label: "Usage", icon: Gauge },
+  { to: "/audit", label: "Audit", icon: ScrollText },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 

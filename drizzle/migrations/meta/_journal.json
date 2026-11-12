@@ -652,6 +652,20 @@
       "when": 1794490867008,
       "tag": "0092_a5a_enforced_org_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1794491155105,
+      "tag": "0093_a5a_org_audit_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1794491331763,
+      "tag": "0094_a5a_audit_org_delete_guard",
+      "breakpoints": true
     }
   ]
 }
