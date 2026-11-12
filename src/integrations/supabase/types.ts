@@ -4518,6 +4518,136 @@ export type Database = {
           },
         ]
       }
+      org_telegram_link_codes: {
+        Row: {
+          code_hash: string
+          consumed_at: string | null
+          created_by: string
+          expires_at: string
+          org_id: string
+        }
+        Insert: {
+          code_hash: string
+          consumed_at?: string | null
+          created_by: string
+          expires_at: string
+          org_id: string
+        }
+        Update: {
+          code_hash?: string
+          consumed_at?: string | null
+          created_by?: string
+          expires_at?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_telegram_link_codes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_telegram_links: {
+        Row: {
+          external_chat_id: string
+          id: string
+          last_seen_at: string | null
+          linked_at: string
+          linked_by: string
+          notifications: Json
+          org_id: string
+          revoked_at: string | null
+          username: string | null
+        }
+        Insert: {
+          external_chat_id: string
+          id?: string
+          last_seen_at?: string | null
+          linked_at?: string
+          linked_by: string
+          notifications?: Json
+          org_id: string
+          revoked_at?: string | null
+          username?: string | null
+        }
+        Update: {
+          external_chat_id?: string
+          id?: string
+          last_seen_at?: string | null
+          linked_at?: string
+          linked_by?: string
+          notifications?: Json
+          org_id?: string
+          revoked_at?: string | null
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_telegram_links_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_telegram_notifications: {
+        Row: {
+          attempts: number
+          claim_until: string | null
+          created_at: string
+          dedupe_key: string
+          delivered_at: string | null
+          id: string
+          kind: string
+          link_id: string
+          org_id: string
+          target_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          claim_until?: string | null
+          created_at?: string
+          dedupe_key: string
+          delivered_at?: string | null
+          id?: string
+          kind: string
+          link_id: string
+          org_id: string
+          target_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          claim_until?: string | null
+          created_at?: string
+          dedupe_key?: string
+          delivered_at?: string | null
+          id?: string
+          kind?: string
+          link_id?: string
+          org_id?: string
+          target_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_telegram_notifications_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "org_telegram_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_telegram_notifications_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       org_webhook_delivery_logs: {
         Row: {
           attempt: number
@@ -7791,10 +7921,18 @@ export type Database = {
         Args: { _ledger_id: string }
         Returns: undefined
       }
+      queue_org_telegram_alert: {
+        Args: { _dedupe: string; _kind: string; _org: string; _target: string }
+        Returns: undefined
+      }
       read_report_link: { Args: { _hash: string }; Returns: Json }
       read_report_link_at: {
         Args: { _at: string; _hash: string }
         Returns: Json
+      }
+      redeem_org_telegram_link: {
+        Args: { _chat: string; _hash: string; _username: string }
+        Returns: string
       }
       redeem_telegram_link: {
         Args: { _chat: string; _hash: string; _username: string }

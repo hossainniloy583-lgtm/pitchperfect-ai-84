@@ -34,6 +34,7 @@ describe("shared fixture organization cleanup", () => {
       "hubspot_connections", "hubspot_credentials", "hubspot_external_ids", "hubspot_oauth_states", "hubspot_sync_logs", "hubspot_sync_mappings",
       "sender_identities", "agency_portal_domains", "suppression_entries",
       "org_webhook_delivery_logs", "org_webhook_dispatches", "org_webhook_events", "org_webhook_endpoints", "org_api_key_usage", "org_api_keys",
+      "org_telegram_notifications", "org_telegram_link_codes", "org_telegram_links",
     ]) expect(tables).toContain(table);
     expect(tables.indexOf("agent_step_reservations")).toBeLessThan(tables.indexOf("agent_missions"));
     expect(tables.indexOf("agent_missions")).toBeLessThan(tables.indexOf("orgs"));

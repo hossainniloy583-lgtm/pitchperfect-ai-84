@@ -19,7 +19,7 @@ export async function agencyBriefFor(admin: Admin, orgId: string, viewerId: stri
     const health = clientHealth({ target: c.target, meetings: c.meetings, day: value.day, daysInMonth: value.daysInMonth, lastActivity: c.lastActivity, oldApprovals: c.oldApprovals, credits: c.credits });
     const sla = service.get(c.spaceId);
     const reasons = [...health.reasons, ...(sla?.reasons ?? [])];
-    return { name: c.name, health: sla?.atRisk && health.health === "On track" ? "At risk" : health.health, reasons, researched: c.researched, researchedLast: c.researchedLast, contacted: c.contacted, contactedLast: c.contactedLast, replies: c.replies, repliesLast: c.repliesLast, meetings: c.meetings, meetingsLast: c.meetingsLast } satisfies BriefClient;
+    return { spaceId: c.spaceId, name: c.name, health: sla?.atRisk && health.health === "On track" ? "At risk" : health.health, reasons, researched: c.researched, researchedLast: c.researchedLast, contacted: c.contacted, contactedLast: c.contactedLast, replies: c.replies, repliesLast: c.repliesLast, meetings: c.meetings, meetingsLast: c.meetingsLast } satisfies BriefClient;
   });
 }
 
@@ -38,6 +38,8 @@ export async function generateAgencyWeeklyBrief(orgId: string, actorId: string, 
   if (claim) return { state: "already_sent" as const };
   try {
     const clients = await agencyBriefFor(admin, orgId, actorId);
+    const { queueSlaTelegramAlerts } = await import("./org-telegram.server");
+    await queueSlaTelegramAlerts(admin, orgId, clients.map(client => ({ spaceId: client.spaceId, health: client.health }))).catch(() => undefined);
     const prompt = agencyBriefPrompt(clients);
     const generate = deps.ai ?? (async (input: string) => {
       const { responsesObject } = await import("./ai-responses.server");

@@ -43,7 +43,7 @@ export function rebillingCsv(lines: RebillLine[]) {
 }
 export function rebillTotal(line: Pick<RebillLine, "quantity" | "unitCost">) { return Math.round(line.quantity * line.unitCost * 100) / 100; }
 
-export type BriefClient = { name: string; health: Health; reasons: string[]; researched: number; researchedLast: number; contacted: number; contactedLast: number; replies: number; repliesLast: number; meetings: number; meetingsLast: number };
+export type BriefClient = { spaceId?: string; name: string; health: Health; reasons: string[]; researched: number; researchedLast: number; contacted: number; contactedLast: number; replies: number; repliesLast: number; meetings: number; meetingsLast: number };
 /** Allowlist-only AI input: counts, client names and health reasons, explicitly fenced as untrusted data. */
 export function agencyBriefPrompt(clients: BriefClient[]) {
   const safe = clients.map(c => ({ name: c.name.slice(0, 120), health: c.health, reasons: c.reasons.map(r => r.slice(0, 160)), thisMonth: { researched: c.researched, contacted: c.contacted, replies: c.replies, meetings: c.meetings }, lastMonth: { researched: c.researchedLast, contacted: c.contactedLast, replies: c.repliesLast, meetings: c.meetingsLast } }));

@@ -98,9 +98,10 @@ describe.skipIf(!live)("live table privileges (every public table)", () => {
   });
 
   it("A5b credentials, events, usage and delivery logs are service-only", () => {
-    const tables = "'org_api_keys','org_api_key_usage','org_webhook_endpoints','org_webhook_events','org_webhook_dispatches','org_webhook_delivery_logs'";
+    const tables = "'org_api_keys','org_api_key_usage','org_webhook_endpoints','org_webhook_events','org_webhook_dispatches','org_webhook_delivery_logs','org_telegram_links','org_telegram_link_codes','org_telegram_notifications'";
     expect(query(`select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in (${tables}) and (has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') or has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))`)).toEqual([]);
     expect(query(`select has_function_privilege('authenticated',p.oid,'EXECUTE')::text ${FUNCS} and p.proname='org_api_key_authenticate'`)).toEqual([["false"]]);
+    expect(query(`select p.proname ${FUNCS} and p.proname in ('redeem_org_telegram_link','queue_org_telegram_alert','queue_org_telegram_request_alert','queue_org_telegram_event_alert') and has_function_privilege('authenticated',p.oid,'EXECUTE')`)).toEqual([]);
   });
 
   it("no table can be truncated by anon or authenticated", () => {

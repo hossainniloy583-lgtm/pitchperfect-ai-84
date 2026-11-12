@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { getSecurityReview, auditSecurityReviewExport } from "@/lib/security-review.functions";
 import { SECURITY_SUBPROCESSORS, securityControls } from "@/lib/security-review";
 import { downloadSecurityReview } from "@/lib/security-review-pdf";
+import { OrgTelegramPanel } from "@/components/org-telegram-panel";
 
 export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
   const queryClient = useQueryClient();
@@ -117,6 +118,7 @@ export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
       {sso?.required && !sso.satisfied && <p role="alert" className="text-sm text-warning">This session used a password. Organization data is blocked until you sign in with Google, Microsoft or SAML.</p>}
       {sso && ["owner", "admin"].includes(sso.role) && <Button onClick={saveSso} disabled={busy}>Save SSO policy</Button>}
     </section>}
+    {canAdminister && orgId && <OrgTelegramPanel orgId={orgId} />}
     {canAdminister && <section className="surface space-y-5 p-5 sm:p-6" aria-label="Security review pack">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="font-semibold">Security review pack</h2><p className="mt-1 max-w-xl text-sm text-muted-foreground">A procurement-ready summary generated from this organization’s actual settings. It is not an independent certification.</p></div>

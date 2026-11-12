@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "agent_playbooks", "playbook_versions", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links", "sender_identities", "hubspot_connections", "hubspot_sync_mappings", "hubspot_sync_logs", "agency_portal_domains", "org_audit_events", "suppression_entries"];
+const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "agent_playbooks", "playbook_versions", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links", "sender_identities", "hubspot_connections", "hubspot_sync_mappings", "hubspot_sync_logs", "agency_portal_domains", "org_audit_events", "suppression_entries", "org_telegram_links", "org_telegram_link_codes", "org_telegram_notifications"];
 const TOUCH = new RegExp(`from\\(\\s*["'\`](${CORE.join("|")})["'\`]`);
 const HELPER = /\b(applyScope|scopedInsertValues|resolveScope|prospectInScope)\s*[(<]/;
 
@@ -28,6 +28,9 @@ export const ALLOWLIST: Record<string, string> = {
   "src/lib/org-api.server.ts": "hashed API grant supplies the exact org and optional client filter before every read-only query",
   "src/lib/approval-chain.functions.ts": "approval RPC authorizes the exact row before its org/space is read solely to queue an ID-only event",
   "src/lib/developer.functions.ts": "owner/admin role checks precede exact-org audit writes; no prospect or client content is read",
+  "src/lib/org-telegram.functions.ts": "owner/admin checks precede exact-org service-only Telegram settings; chat identifiers never leave the server",
+  "src/lib/org-telegram.server.ts": "bounded service delivery joins each alert to its exact org/link and sends static body-free copy only",
+  "src/lib/security-review.functions.ts": "owner/admin checks precede exact-org settings and count-only security summary reads; no client content is returned",
 };
 
 function walk(dir: string, out: string[] = []): string[] {

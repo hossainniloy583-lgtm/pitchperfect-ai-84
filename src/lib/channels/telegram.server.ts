@@ -88,7 +88,14 @@ export async function processTelegramUpdate(input:unknown) {
   if(update.callback_query&&String(update.callback_query.from.id)!==chatId)return {ignored:true};
   await enforceRateLimit(hash(chatId),"telegram_chat","Telegram message limit reached.",true);
   if(text.startsWith("/start ")){
-    const code=text.slice(7).trim();if(!/^[A-Za-z0-9_-]{32}$/.test(code))return {ignored:true};
+    const code=text.slice(7).trim();
+    if(code.startsWith("org_")){
+      const {orgTelegramCode}=await import("../org-telegram");if(!orgTelegramCode(code))return {ignored:true};
+      const {data:link,error}=await sb.rpc("redeem_org_telegram_link",{_hash:hash(code),_chat:chatId,_username:incoming.username??""});
+      if(error)throw new Error("Could not connect organization Telegram.");
+      await sendTelegram(chatId,link?"Organization alerts connected to Rover. Alerts contain no message bodies or contact details.":"This organization link expired or was already used. Connect again in Rover.");return {linked:!!link,organization:true};
+    }
+    if(!/^[A-Za-z0-9_-]{32}$/.test(code))return {ignored:true};
     const {data:link,error}=await sb.rpc("redeem_telegram_link",{_hash:hash(code),_chat:chatId,_username:incoming.username??""});
     if(error)throw new Error("Could not connect Telegram.");
     await sendTelegram(chatId,link?"Telegram connected to Rover. /help for commands.":"This link expired or was already used. Connect again in Rover.");return {linked:!!link};
