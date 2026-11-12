@@ -36,6 +36,8 @@ const AUTHENTICATED_RPCS = [
   "client_guardrail_command",
   // Agency A4a: manager-only service targets and caller-scoped count-only SLA cards.
   "client_sla_command", "agency_sla_cards",
+  // Agency A4b: scoped sender profiles and identity assignment; domain verification stays server-owned.
+  "client_sender_identity_command",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.

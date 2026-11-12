@@ -1,14 +1,22 @@
 # Roadmap
 
+## Agency A4b — sending, HubSpot and portal domains
+- [x] Missed A4a court/team live group: 5 passed, 0 skipped
+- [x] 1. Client sending identities, scoped selection, verified-domain send gate and identity-bound approvals; tests, commit
+- [ ] 2. Per-client HubSpot OAuth/token vault, opt-in one-way push, mappings, idempotent manual/scheduled sync and logs; mocked tests, commit
+- [ ] 3. Agency portal custom domain TXT verification and host branding; mocked tests, commit
+- [ ] Fixture browser flow at 1280/390, cleanup and zero fixture orgs/users
+- [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
+
 ## Agency A4a — operations at scale
 - [x] Part 1: teardown committed (23d32f7); 722 unit + 60 live passed, 5 skipped; zero fixtures confirmed by user
 - [x] 1. Extend org playbooks per client, inject only the assigned playbook with K3 context, isolation/role tests, commit
 - [x] 2. Optional manager/client approval chains, body-hash binding, edit reset and no self-approval; tests, commit
 - [x] 3. Per-client Team guardrails, caps, budget, kill switch and body-free audit; org hard locks win; tests, commit
 - [x] 4. Reply/report SLA targets and count-only risk on Clients and weekly brief; tests, commit
-- [ ] 5. Clients Playbook/Approvals/Guardrails tabs, at-risk badges and 390px layout; commit
-- [ ] Fixture browser flow at 1280/390, cleanup and zero fixture orgs/users
-- [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
+- [x] 5. Clients Playbook/Approvals/Guardrails tabs, at-risk badges and 390px layout; commit
+- [x] Fixture browser flow at 1280/390, cleanup and zero fixture orgs/users
+- [x] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
 
 ## Agency A3
 - [x] Fix minute-boundary live rate-limit test and rerun chat/work (4 passed, 1 skipped)

@@ -13,18 +13,19 @@ import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { Checkbox } from "./ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { ClientSendersTab } from "./client-senders";
 
 type Scope = { orgId: string; spaceId: string };
-type Tab = "playbook" | "approvals" | "guardrails";
+type Tab = "playbook" | "senders" | "approvals" | "guardrails";
 type ClientPlaybook = { id: string; assigned_space_id: string | null; name: string; version: number };
 
 export function ClientOperationsPanel({ orgId, spaceId }: Scope) {
   const [tab, setTab] = useState<Tab>("playbook");
   return <section className="border-t border-border pt-4">
     <div className="flex flex-wrap gap-1" role="tablist" aria-label="Client operations">
-      {(["playbook", "approvals", "guardrails"] as const).map(value => <Button key={value} size="sm" role="tab" aria-selected={tab === value} variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>{value === "playbook" ? "Playbook" : value === "approvals" ? "Approvals" : "Guardrails"}</Button>)}
+      {(["playbook", "senders", "approvals", "guardrails"] as const).map(value => <Button key={value} size="sm" role="tab" aria-selected={tab === value} variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>{value === "playbook" ? "Playbook" : value === "senders" ? "Senders" : value === "approvals" ? "Approvals" : "Guardrails"}</Button>)}
     </div>
-    <div className="mt-4">{tab === "playbook" ? <PlaybookTab orgId={orgId} spaceId={spaceId} /> : tab === "approvals" ? <ApprovalsTab orgId={orgId} spaceId={spaceId} /> : <GuardrailsTab orgId={orgId} spaceId={spaceId} />}</div>
+    <div className="mt-4">{tab === "playbook" ? <PlaybookTab orgId={orgId} spaceId={spaceId} /> : tab === "senders" ? <ClientSendersTab orgId={orgId} spaceId={spaceId} /> : tab === "approvals" ? <ApprovalsTab orgId={orgId} spaceId={spaceId} /> : <GuardrailsTab orgId={orgId} spaceId={spaceId} />}</div>
   </section>;
 }
 
@@ -65,11 +66,19 @@ function ApprovalsTab(scope: Scope) {
   return <div className="space-y-5">
     <section><h3 className="text-sm font-medium">Manager review required for</h3><div className="mt-3 grid gap-2 sm:grid-cols-3">{(["outreach", "leads", "reports"] as const).map(kind => <label key={kind} className="flex items-center gap-2 rounded-md border border-border p-2 text-sm capitalize"><Checkbox checked={selected.includes(kind)} onCheckedChange={checked => { const base = selected; setSelected(checked ? [...new Set([...base, kind])] : base.filter(v => v !== kind)); }} />{kind}</label>)}</div><Button className="mt-3" size="sm" disabled={busy} onClick={save}>Save approval settings</Button></section>
     <section><h3 className="text-sm font-medium">Waiting for manager</h3><div className="mt-2 space-y-2">
-      {query.data?.requests.filter(r => r.status === "pending_manager").map(r => <ApprovalRow key={r.id} title={r.title} detail={`${r.kind} · body-hash bound`} onApprove={() => decide(r.id, undefined, "approved")} onReject={() => decide(r.id, undefined, "rejected")} />)}
+      {query.data?.requests.filter(r => r.status === "pending_manager").map(r => <ApprovalRow key={r.id} title={r.title} detail={`${r.kind} · body-hash bound${senderSummary(r.client_share_items)}`} onApprove={() => decide(r.id, undefined, "approved")} onReject={() => decide(r.id, undefined, "rejected")} />)}
       {query.data?.reports.filter(r => !r.shared_at && !r.manager_decision_by).map(r => <ApprovalRow key={r.id} title={`${r.period_kind === "week" ? "Weekly" : "Monthly"} report`} detail={`${r.period_start} to ${r.period_end}`} onApprove={() => decide(undefined, r.id, "approved")} onReject={() => decide(undefined, r.id, "rejected")} />)}
       {query.data && !query.data.requests.some(r => r.status === "pending_manager") && !query.data.reports.some(r => !r.shared_at && !r.manager_decision_by) && <p className="text-sm text-muted-foreground">Nothing is waiting for manager review.</p>}
     </div></section>
   </div>;
+}
+
+function senderSummary(items: { snapshot: unknown }[]) {
+  const senders = items.flatMap(item => {
+    const sender = (item.snapshot as { sender?: { fromName?: string; fromEmail?: string; verified?: boolean } | null }).sender;
+    return sender?.fromEmail ? [`${sender.fromName ?? "Sender"} <${sender.fromEmail}> · ${sender.verified ? "verified" : "not verified"}`] : [];
+  });
+  return senders.length ? ` · From ${[...new Set(senders)].join(", ")}` : "";
 }
 
 function ApprovalRow({ title, detail, onApprove, onReject }: { title: string; detail: string; onApprove: () => void; onReject: () => void }) {

@@ -53,6 +53,7 @@ export const checkDraft = createServerFn({ method: 'POST' }).middleware([require
   if (!v || !msg) throw new Error('Draft not found.');
   if (msg.content !== before.content) throw new Error('Draft changed during review. Check the latest version again.');
   if (data.trigger === 'copy' || data.trigger === 'send' || data.trigger === 'approve') await c.assertSendable(context.userId, 'outreach_message', msg.id, msg.content, () => c.verifyOutreach(context.userId, data.prospectId, data.channel, true, false, r.scope), r.scope);
+  if (data.trigger === 'send') { const { assertDraftSendIdentity } = await import('./sender-identities.server'); await assertDraftSendIdentity(context.supabase, context.userId, r.scope, msg.id); }
   const { bodyHash } = await import('./verify/verify');
   return { id: v.id, verdict: v.verdict, body: msg.content, clientApproved: msg.client_approval_hash === await bodyHash(msg.content.slice(0, 8000)) };
 });

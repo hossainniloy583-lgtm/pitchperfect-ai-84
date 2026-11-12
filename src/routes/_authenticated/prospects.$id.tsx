@@ -47,6 +47,7 @@ import { AccountDenied, useAccountScope } from "@/lib/account-scope";
 import { getReportBranding } from "@/lib/agency-clients.functions";
 import { WatchProspect } from "@/components/work-desk";
 import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-shared";
+import { SenderIdentitySelect } from "@/components/sender-identity-select";
 import { KnowledgeReceipt } from "@/components/knowledge-receipt";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
@@ -709,7 +710,7 @@ function OutreachPanel({
   contactEmail,
 }: {
   prospectId: string;
-  messages: { id: string; channel: string; content: string; used_knowledge?: string[] }[];
+  messages: { id: string; channel: string; content: string; used_knowledge?: string[]; sender_identity_id: string | null }[];
   onChanged: () => Promise<void>;
   plan: string;
   outreachUsed: number;
@@ -795,6 +796,7 @@ function OutreachPanel({
                <ClaimCheckNote check={(message as any)?.verification} />
                {message && <DraftOpenCheck prospectId={prospectId} channel={c.key} body={message.content}/>}
                <CourtBadge prospectId={prospectId} channel={c.key}/>
+               {message && <SenderIdentitySelect draftId={message.id} channel={c.key} currentIdentityId={message.sender_identity_id} onChanged={onChanged} />}
                {message && <div className="mt-2"><KnowledgeReceipt ids={message.used_knowledge} /></div>}
                {message && <details className="mt-3 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">Research used</summary>Based on the prospect report available when this draft was generated. Review observed and inferred findings in the Research tab before sending.</details>}
               <div className="mt-4 flex flex-wrap gap-2 print:hidden">

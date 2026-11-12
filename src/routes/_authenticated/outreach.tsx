@@ -15,6 +15,7 @@ import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-sha
 import { ClientShareButton } from "@/components/client-share-button";
 import { useAccountScope } from "@/lib/account-scope";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SenderIdentitySelect } from "@/components/sender-identity-select";
 
 export const Route = createFileRoute("/_authenticated/outreach")({
   head: () => ({
@@ -108,6 +109,7 @@ function OutreachPage() {
                 </p>
                 <DraftOpenCheck prospectId={m.prospect_id} channel={m.channel} body={m.content}/>
                 <CourtBadge prospectId={m.prospect_id} channel={m.channel}/>
+                <SenderIdentitySelect draftId={m.id} channel={m.channel} currentIdentityId={m.sender_identity_id} />
                 <div className="mt-3 flex flex-wrap gap-2"><DraftActions prospectId={m.prospect_id} channel={m.channel} body={m.content}/></div>
               </article>
             );

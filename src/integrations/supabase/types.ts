@@ -2113,6 +2113,7 @@ export type Database = {
           id: string
           org_id: string
           request_id: string
+          sender_identity_id: string | null
           snapshot: Json
           source_id: string
           space_id: string
@@ -2127,6 +2128,7 @@ export type Database = {
           id?: string
           org_id: string
           request_id: string
+          sender_identity_id?: string | null
           snapshot: Json
           source_id: string
           space_id: string
@@ -2141,6 +2143,7 @@ export type Database = {
           id?: string
           org_id?: string
           request_id?: string
+          sender_identity_id?: string | null
           snapshot?: Json
           source_id?: string
           space_id?: string
@@ -2158,6 +2161,13 @@ export type Database = {
             columns: ["request_id"]
             isOneToOne: false
             referencedRelation: "client_share_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_share_items_sender_identity_id_fkey"
+            columns: ["sender_identity_id"]
+            isOneToOne: false
+            referencedRelation: "sender_identities"
             referencedColumns: ["id"]
           },
           {
@@ -4045,6 +4055,7 @@ export type Database = {
           id: string
           org_id: string | null
           prospect_id: string
+          sender_identity_id: string | null
           space_id: string | null
           tone: string | null
           updated_at: string
@@ -4060,6 +4071,7 @@ export type Database = {
           id?: string
           org_id?: string | null
           prospect_id: string
+          sender_identity_id?: string | null
           space_id?: string | null
           tone?: string | null
           updated_at?: string
@@ -4075,6 +4087,7 @@ export type Database = {
           id?: string
           org_id?: string | null
           prospect_id?: string
+          sender_identity_id?: string | null
           space_id?: string | null
           tone?: string | null
           updated_at?: string
@@ -4095,6 +4108,13 @@ export type Database = {
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_sender_identity_id_fkey"
+            columns: ["sender_identity_id"]
+            isOneToOne: false
+            referencedRelation: "sender_identities"
             referencedColumns: ["id"]
           },
           {
@@ -4364,6 +4384,7 @@ export type Database = {
           kind: string
           org_id: string | null
           prospect_id: string
+          sender_identity_id: string | null
           space_id: string | null
           user_id: string
         }
@@ -4376,6 +4397,7 @@ export type Database = {
           kind: string
           org_id?: string | null
           prospect_id: string
+          sender_identity_id?: string | null
           space_id?: string | null
           user_id: string
         }
@@ -4388,6 +4410,7 @@ export type Database = {
           kind?: string
           org_id?: string | null
           prospect_id?: string
+          sender_identity_id?: string | null
           space_id?: string | null
           user_id?: string
         }
@@ -4404,6 +4427,13 @@ export type Database = {
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_activities_sender_identity_id_fkey"
+            columns: ["sender_identity_id"]
+            isOneToOne: false
+            referencedRelation: "sender_identities"
             referencedColumns: ["id"]
           },
           {
@@ -4775,6 +4805,72 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sender_identities: {
+        Row: {
+          created_at: string
+          daily_send_cap: number
+          domain_verified: boolean
+          from_email: string
+          from_name: string
+          id: string
+          org_id: string | null
+          physical_address: string | null
+          reply_to: string | null
+          signature: string
+          space_id: string | null
+          updated_at: string
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          daily_send_cap?: number
+          domain_verified?: boolean
+          from_email: string
+          from_name: string
+          id?: string
+          org_id?: string | null
+          physical_address?: string | null
+          reply_to?: string | null
+          signature?: string
+          space_id?: string | null
+          updated_at?: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          daily_send_cap?: number
+          domain_verified?: boolean
+          from_email?: string
+          from_name?: string
+          id?: string
+          org_id?: string | null
+          physical_address?: string | null
+          reply_to?: string | null
+          signature?: string
+          space_id?: string | null
+          updated_at?: string
+          user_id?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sender_identities_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sender_identities_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
             referencedColumns: ["id"]
           },
         ]
@@ -6724,6 +6820,10 @@ export type Database = {
         Returns: string
       }
       client_report_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
+      client_sender_identity_command: {
         Args: { _action: string; _data: Json }
         Returns: Json
       }

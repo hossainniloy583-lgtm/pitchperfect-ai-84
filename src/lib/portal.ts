@@ -11,4 +11,4 @@ export function portalFunctionAllowed(filename: string, name: string): boolean {
   return filename.endsWith("portal.functions.ts") && ["getPortalAccess", "getPortalHome", "decideClientShare", "sendPortalChat"].includes(name);
 }
 
-export type SharedSnapshot = { company?: string; website?: string; industry?: string; location?: string; fitScore?: number; reason?: string; channel?: string; subject?: string; body?: string; contacts?: { name: string; email: string | null }[] };
+export type SharedSnapshot = { company?: string; website?: string; industry?: string; location?: string; fitScore?: number; reason?: string; channel?: string; subject?: string; body?: string; contacts?: { name: string; email: string | null }[]; sender?: { id: string; fromName: string; fromEmail: string; replyTo: string | null; signature: string; physicalAddress: string | null; verified: boolean } | null };

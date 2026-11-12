@@ -617,6 +617,20 @@
       "when": 1794481422861,
       "tag": "0087_a4a_personal_playbook_owner_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1794485725239,
+      "tag": "0088_a4b_client_sending_identities",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1794485883147,
+      "tag": "0089_a4b_sender_snapshot_binding_fix",
+      "breakpoints": true
     }
   ]
 }

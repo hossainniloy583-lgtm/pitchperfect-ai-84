@@ -35,20 +35,24 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
     const { resolveScope, prospectInScope, applyScope, scopedInsertValues } = await import("./rover-scope.server");
     const r = await resolveScope(context, data.scope, "edit");
     const prospect = (await prospectInScope(r, data.prospectId, "id,status")) as { id: string; status: string };
+    let senderIdentityId: string | null = null;
     if (data.kind === "sent") {
       if (!data.channel) throw new Error("Choose a draft channel before marking it sent.");
       const { sendBlocked } = await import("./claim-check");
-      const { data: msg } = await applyScope(r.read.from("outreach_messages").select("id,content,verification").eq("prospect_id", data.prospectId).eq("channel", data.channel), r.scope, context.userId).maybeSingle();
+      const { data: msg } = await applyScope(r.read.from("outreach_messages").select("id,content,verification,sender_identity_id").eq("prospect_id", data.prospectId).eq("channel", data.channel), r.scope, context.userId).maybeSingle();
       if (sendBlocked((msg as { verification?: unknown } | null)?.verification as never)) throw new Error("CLAIMS_UNVERIFIED: This draft contains claims Rover can't back up. Edit the flagged sentences, save, then mark it sent.");
       if (!msg) throw new Error("Draft not found.");
-      const m = msg as { id: string; content: string };
+      const m = msg as { id: string; content: string; sender_identity_id: string | null };
       // Same hash-bound Court gate in every scope (client drafts use the agency rulebook).
       const vs = await import("./verify/verify.server");
       await vs.assertSendable(context.userId, "outreach_message", m.id, m.content, () => vs.verifyOutreach(context.userId, data.prospectId, data.channel ?? "", true, false, r.scope), r.scope);
+      const { assertDraftSendIdentity } = await import("./sender-identities.server");
+      await assertDraftSendIdentity(context.supabase, context.userId, r.scope, m.id);
+      senderIdentityId = m.sender_identity_id;
     }
     const { error } = await r.write.from("prospect_activities").insert({
       ...scopedInsertValues(r.scope, context.userId), prospect_id: data.prospectId, kind: data.kind,
-      channel: data.channel ?? null, detail: data.detail ?? null, due_at: data.dueAt ?? null,
+      channel: data.channel ?? null, detail: data.detail ?? null, due_at: data.dueAt ?? null, sender_identity_id: senderIdentityId,
     });
     if (error) throw new Error("Could not save activity.");
     const status = data.kind === "sent" && ["New", "Reviewed", "Ready to Contact"].includes(prospect.status) ? "Contacted" : data.kind === "reply" ? "Replied" : data.kind === "meeting" ? "Meeting Booked" : null;
