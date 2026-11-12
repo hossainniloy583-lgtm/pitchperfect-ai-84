@@ -4381,26 +4381,38 @@ export type Database = {
       }
       org_settings: {
         Row: {
+          audit_retention_days: number
           link_previews: boolean
+          notification_retention_days: number
           org_id: string
+          report_link_retention_days: number
           require_guest_2fa: boolean
           require_staff_2fa: boolean
+          sync_log_retention_days: number
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          audit_retention_days?: number
           link_previews?: boolean
+          notification_retention_days?: number
           org_id: string
+          report_link_retention_days?: number
           require_guest_2fa?: boolean
           require_staff_2fa?: boolean
+          sync_log_retention_days?: number
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          audit_retention_days?: number
           link_previews?: boolean
+          notification_retention_days?: number
           org_id?: string
+          report_link_retention_days?: number
           require_guest_2fa?: boolean
           require_staff_2fa?: boolean
+          sync_log_retention_days?: number
           updated_at?: string
           updated_by?: string | null
         }
@@ -7437,6 +7449,10 @@ export type Database = {
       }
       org_mfa_required: { Args: { _org: string }; Returns: boolean }
       org_mfa_satisfied: { Args: { _org: string }; Returns: boolean }
+      org_retention_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
       org_security_command: {
         Args: { _action: string; _data: Json }
         Returns: Json
@@ -7519,6 +7535,11 @@ export type Database = {
       rover_scope_role: {
         Args: { _org: string; _space: string }
         Returns: string
+      }
+      run_org_retention: { Args: { _batch?: number }; Returns: Json }
+      run_org_retention_scoped: {
+        Args: { _batch: number; _only_org: string }
+        Returns: Json
       }
       save_team_prospect: {
         Args: {

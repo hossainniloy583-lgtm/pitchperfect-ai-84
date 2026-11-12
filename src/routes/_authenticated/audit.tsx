@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { exportOrgAudit, listOrgAudit } from "@/lib/audit.functions";
 import { listWorkspaceOrgs } from "@/lib/workspaces.functions";
+import { RetentionPanel } from "@/components/retention-panel";
 
 export const Route = createFileRoute("/_authenticated/audit")({
   head: () => ({ meta: [
@@ -55,6 +56,7 @@ function AuditPage() {
     </div>
     <div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Up to 500 events. No message bodies, drafts, notes or contact details.</p><Button onClick={download} disabled={!orgId || busy}><Download />Export CSV</Button></div>
     {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
+    {orgId && <RetentionPanel orgId={orgId} />}
     <div className="overflow-x-auto border border-border"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-secondary text-xs text-muted-foreground"><tr><th className="p-3">Time</th><th className="p-3">Actor</th><th className="p-3">Action</th><th className="p-3">Target</th><th className="p-3">Client</th><th className="p-3">Metadata</th></tr></thead><tbody>{rows?.map(row => <tr key={`${row.created_at}-${row.action}-${row.target_id}`} className="border-t border-border align-top"><td className="p-3 whitespace-nowrap">{new Date(row.created_at).toLocaleString()}</td><td className="max-w-36 truncate p-3 font-mono text-xs" title={row.actor_id ?? "System"}>{row.actor_id ?? "System"}</td><td className="p-3">{row.action}</td><td className="p-3"><span>{row.target_type}</span><span className="block max-w-40 truncate font-mono text-xs text-muted-foreground">{row.target_id}</span></td><td className="max-w-36 truncate p-3 font-mono text-xs">{row.space_id ?? "Org-wide"}</td><td className="max-w-64 truncate p-3 font-mono text-xs" title={JSON.stringify(row.metadata)}>{JSON.stringify(row.metadata)}</td></tr>)}</tbody></table>{rows?.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No matching audit events.</p>}</div>
   </AppShell>;
 }

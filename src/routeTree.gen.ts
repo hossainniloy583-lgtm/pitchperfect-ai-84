@@ -43,6 +43,7 @@ import { Route as ApiPublicAgentsRunnerRouteImport } from './routes/api/public/a
 import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
 import { Route as ApiPublicDeskRunnerRouteImport } from './routes/api/public/desk-runner'
 import { Route as ApiPublicInboxDueRunnerRouteImport } from './routes/api/public/inbox-due-runner'
+import { Route as ApiPublicRetentionRunnerRouteImport } from './routes/api/public/retention-runner'
 import { Route as ApiPublicRoutinesRunnerRouteImport } from './routes/api/public/routines-runner'
 import { Route as ApiPublicTeamBackgroundRouteImport } from './routes/api/public/team-background'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
@@ -221,6 +222,12 @@ const ApiPublicInboxDueRunnerRoute = ApiPublicInboxDueRunnerRouteImport.update({
   path: '/api/public/inbox-due-runner',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRetentionRunnerRoute =
+  ApiPublicRetentionRunnerRouteImport.update({
+    id: '/api/public/retention-runner',
+    path: '/api/public/retention-runner',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRoutinesRunnerRoute = ApiPublicRoutinesRunnerRouteImport.update({
   id: '/api/public/routines-runner',
   path: '/api/public/routines-runner',
@@ -282,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/inbox-due-runner': typeof ApiPublicInboxDueRunnerRoute
+  '/api/public/retention-runner': typeof ApiPublicRetentionRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -322,6 +330,7 @@ export interface FileRoutesByTo {
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/inbox-due-runner': typeof ApiPublicInboxDueRunnerRoute
+  '/api/public/retention-runner': typeof ApiPublicRetentionRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -364,6 +373,7 @@ export interface FileRoutesById {
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/inbox-due-runner': typeof ApiPublicInboxDueRunnerRoute
+  '/api/public/retention-runner': typeof ApiPublicRetentionRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
@@ -406,6 +416,7 @@ export interface FileRouteTypes {
     | '/api/public/demo'
     | '/api/public/desk-runner'
     | '/api/public/inbox-due-runner'
+    | '/api/public/retention-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
     | '/api/public/telegram'
@@ -446,6 +457,7 @@ export interface FileRouteTypes {
     | '/api/public/demo'
     | '/api/public/desk-runner'
     | '/api/public/inbox-due-runner'
+    | '/api/public/retention-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
     | '/api/public/telegram'
@@ -487,6 +499,7 @@ export interface FileRouteTypes {
     | '/api/public/demo'
     | '/api/public/desk-runner'
     | '/api/public/inbox-due-runner'
+    | '/api/public/retention-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
     | '/api/public/telegram'
@@ -513,6 +526,7 @@ export interface RootRouteChildren {
   ApiPublicDemoRoute: typeof ApiPublicDemoRoute
   ApiPublicDeskRunnerRoute: typeof ApiPublicDeskRunnerRoute
   ApiPublicInboxDueRunnerRoute: typeof ApiPublicInboxDueRunnerRoute
+  ApiPublicRetentionRunnerRoute: typeof ApiPublicRetentionRunnerRoute
   ApiPublicRoutinesRunnerRoute: typeof ApiPublicRoutinesRunnerRoute
   ApiPublicTeamBackgroundRoute: typeof ApiPublicTeamBackgroundRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
@@ -759,6 +773,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicInboxDueRunnerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/retention-runner': {
+      id: '/api/public/retention-runner'
+      path: '/api/public/retention-runner'
+      fullPath: '/api/public/retention-runner'
+      preLoaderRoute: typeof ApiPublicRetentionRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/routines-runner': {
       id: '/api/public/routines-runner'
       path: '/api/public/routines-runner'
@@ -861,6 +882,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDemoRoute: ApiPublicDemoRoute,
   ApiPublicDeskRunnerRoute: ApiPublicDeskRunnerRoute,
   ApiPublicInboxDueRunnerRoute: ApiPublicInboxDueRunnerRoute,
+  ApiPublicRetentionRunnerRoute: ApiPublicRetentionRunnerRoute,
   ApiPublicRoutinesRunnerRoute: ApiPublicRoutinesRunnerRoute,
   ApiPublicTeamBackgroundRoute: ApiPublicTeamBackgroundRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,

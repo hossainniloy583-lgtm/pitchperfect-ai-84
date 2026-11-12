@@ -673,6 +673,20 @@
       "when": 1794491928083,
       "tag": "0095_a5a_suppression_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1794492591634,
+      "tag": "0096_a5a_org_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1794492641718,
+      "tag": "0097_a5a_retention_scoped_test_boundary",
+      "breakpoints": true
     }
   ]
 }
