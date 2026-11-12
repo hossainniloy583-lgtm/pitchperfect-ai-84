@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { getMfaGate, getOrgSecurity, saveOrgMfaRequirement } from "@/lib/security.functions";
+import { getMfaGate, getOrgSecurity, getOrgSso, saveOrgMfaRequirement, saveOrgSso } from "@/lib/security.functions";
 import { listWorkspaceOrgs } from "@/lib/workspaces.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,13 +16,18 @@ export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
   const [orgId, setOrgId] = useState<string>("");
   useEffect(() => { if (!orgId) setOrgId(gate?.orgId ?? orgs?.[0]?.id ?? ""); }, [gate, orgs, orgId]);
   const { data: security, refetch: refetchSecurity } = useQuery({ queryKey: ["org-security", orgId], queryFn: () => getOrgSecurity({ data: { orgId } }), enabled: Boolean(orgId) });
+  const { data: sso, refetch: refetchSso } = useQuery({ queryKey: ["org-sso", orgId], queryFn: () => getOrgSso({ data: { orgId } }), enabled: Boolean(orgId) });
   const [factorId, setFactorId] = useState<string | null>(null);
   const [enrollment, setEnrollment] = useState<{ id: string; secret: string; qr: string } | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [staff, setStaff] = useState(false);
   const [guests, setGuests] = useState(false);
+  const [domains, setDomains] = useState("");
+  const [autoJoin, setAutoJoin] = useState(false);
+  const [ssoOnly, setSsoOnly] = useState(false);
   useEffect(() => { setStaff(security?.requireStaff2fa ?? false); setGuests(security?.requireGuest2fa ?? false); }, [security]);
+  useEffect(() => { setDomains(sso?.allowedDomains.join(", ") ?? ""); setAutoJoin(sso?.autoJoin ?? false); setSsoOnly(sso?.ssoOnlyStaff ?? false); }, [sso]);
 
   const refreshFactors = useCallback(async () => {
     const { data, error } = await supabase.auth.mfa.listFactors();
@@ -71,6 +76,12 @@ export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
     await queryClient.invalidateQueries({ queryKey: ["mfa-gate"] });
     await refetchSecurity();
   });
+  const saveSso = () => run(async () => {
+    if (!orgId) return;
+    await saveOrgSso({ data: { orgId, allowedDomains: domains.split(/[\s,]+/).filter(Boolean), autoJoin, ssoOnlyStaff: ssoOnly } });
+    toast.success("Organization SSO policy saved");
+    await refetchSso();
+  });
 
   return <div className="max-w-3xl space-y-6">
     {enforced && <div role="alert" className="border border-warning bg-warning/10 p-4 text-sm"><strong>Two-factor verification required.</strong><p className="mt-1 text-muted-foreground">Enroll and verify an authenticator to continue to this organization. Personal-only use is not restricted.</p></div>}
@@ -92,6 +103,14 @@ export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
       <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={staff} onChange={event => setStaff(event.target.checked)} disabled={!security || !["owner", "admin"].includes(security.role)} />Require 2FA for all staff</label>
       <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={guests} onChange={event => setGuests(event.target.checked)} disabled={!security || !["owner", "admin"].includes(security.role)} />Also require 2FA for client guests</label>
       {security && ["owner", "admin"].includes(security.role) && <Button onClick={saveRequirement} disabled={busy}>Save 2FA requirement</Button>}
+    </section>}
+    {orgs && orgs.length > 0 && <section className="surface space-y-4 p-5 sm:p-6">
+      <div><h2 className="font-semibold">Single sign-on</h2><p className="mt-1 text-sm text-muted-foreground">Google and Microsoft sign-in are available. <strong>SAML SSO: available on request.</strong></p></div>
+      <div><Label htmlFor="sso-domains">Allowed email domains</Label><Input id="sso-domains" value={domains} onChange={event => setDomains(event.target.value)} placeholder="agency.com, client.com" disabled={!sso || !["owner", "admin"].includes(sso.role)} /><p className="mt-1 text-xs text-muted-foreground">Comma-separated, up to 20 domains. Auto-join creates a member with no client access until assigned.</p></div>
+      <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={autoJoin} onChange={event => setAutoJoin(event.target.checked)} disabled={!sso || !["owner", "admin"].includes(sso.role)} />Auto-join matching Google/Microsoft users as members</label>
+      <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={ssoOnly} onChange={event => setSsoOnly(event.target.checked)} disabled={!sso || !["owner", "admin"].includes(sso.role)} />Only allow SSO sign-in for staff</label>
+      {sso?.required && !sso.satisfied && <p role="alert" className="text-sm text-warning">This session used a password. Organization data is blocked until you sign in with Google, Microsoft or SAML.</p>}
+      {sso && ["owner", "admin"].includes(sso.role) && <Button onClick={saveSso} disabled={busy}>Save SSO policy</Button>}
     </section>}
   </div>;
 }

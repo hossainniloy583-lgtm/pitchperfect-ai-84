@@ -4464,6 +4464,7 @@ export type Database = {
       }
       org_settings: {
         Row: {
+          allowed_email_domains: string[]
           audit_retention_days: number
           link_previews: boolean
           notification_retention_days: number
@@ -4471,11 +4472,14 @@ export type Database = {
           report_link_retention_days: number
           require_guest_2fa: boolean
           require_staff_2fa: boolean
+          sso_auto_join: boolean
+          sso_only_staff: boolean
           sync_log_retention_days: number
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          allowed_email_domains?: string[]
           audit_retention_days?: number
           link_previews?: boolean
           notification_retention_days?: number
@@ -4483,11 +4487,14 @@ export type Database = {
           report_link_retention_days?: number
           require_guest_2fa?: boolean
           require_staff_2fa?: boolean
+          sso_auto_join?: boolean
+          sso_only_staff?: boolean
           sync_log_retention_days?: number
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          allowed_email_domains?: string[]
           audit_retention_days?: number
           link_previews?: boolean
           notification_retention_days?: number
@@ -4495,6 +4502,8 @@ export type Database = {
           report_link_retention_days?: number
           require_guest_2fa?: boolean
           require_staff_2fa?: boolean
+          sso_auto_join?: boolean
+          sso_only_staff?: boolean
           sync_log_retention_days?: number
           updated_at?: string
           updated_by?: string | null
@@ -7689,6 +7698,7 @@ export type Database = {
         Returns: boolean
       }
       inbox_visible: { Args: { _id: string; _type: string }; Returns: boolean }
+      join_org_by_email_domain: { Args: never; Returns: Json }
       knowledge_ids_valid: { Args: { _ids: string[] }; Returns: boolean }
       knowledge_reserve_org_source: {
         Args: {
@@ -7746,6 +7756,10 @@ export type Database = {
         }[]
       }
       org_api_key_authenticate: { Args: { _hash: string }; Returns: Json }
+      org_domain_join: {
+        Args: { _email: string; _methods: Json; _user: string }
+        Returns: Json
+      }
       org_knowledge_admin: { Args: { _org: string }; Returns: boolean }
       org_knowledge_file_readable: { Args: { _name: string }; Returns: boolean }
       org_knowledge_readable: {
@@ -7762,6 +7776,9 @@ export type Database = {
         Args: { _action: string; _data: Json }
         Returns: Json
       }
+      org_sso_command: { Args: { _action: string; _data: Json }; Returns: Json }
+      org_sso_required: { Args: { _org: string }; Returns: boolean }
+      org_sso_satisfied: { Args: { _org: string }; Returns: boolean }
       portal_internal_access: { Args: never; Returns: boolean }
       portal_request_status: { Args: { _id: string }; Returns: undefined }
       portal_space_readable: {

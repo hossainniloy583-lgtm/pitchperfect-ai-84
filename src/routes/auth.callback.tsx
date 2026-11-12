@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/brand";
+import { completeSignInPolicy } from "@/lib/security.functions";
 
 export const Route = createFileRoute("/auth/callback")({
   ssr: false,
@@ -29,16 +30,21 @@ function CallbackPage() {
       done = true;
       navigate({ to, replace: true });
     };
+    const finish = async () => {
+      const policy = await completeSignInPolicy();
+      if (!policy.allowed) { await supabase.auth.signOut(); go("/login"); return; }
+      go("/dashboard");
+    };
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) go("/dashboard");
+      if (session) void finish();
     });
 
     let tries = 0;
     const timer = window.setInterval(async () => {
       tries += 1;
       const { data } = await supabase.auth.getSession();
-      if (data.session) go("/dashboard");
+      if (data.session) await finish();
       else if (tries > 20) go("/login");
     }, 500);
 

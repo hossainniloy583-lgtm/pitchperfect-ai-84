@@ -3,6 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { completeSignInPolicy } from "@/lib/security.functions";
 
 export function GoogleButton() {
   const navigate = useNavigate();
@@ -19,6 +21,8 @@ export function GoogleButton() {
       return;
     }
     if (result.redirected) return;
+    const policy = await completeSignInPolicy();
+    if (!policy.allowed) { await supabase.auth.signOut(); setLoading(false); toast.error(policy.reason ?? "SSO sign-in required"); return; }
     navigate({ to: "/dashboard" });
   }
 

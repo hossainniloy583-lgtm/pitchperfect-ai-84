@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleButton } from "@/components/google-button";
+import { MicrosoftButton } from "@/components/microsoft-button";
 import { getHostAgencyBranding } from "@/lib/agency-domains.functions";
+import { completeSignInPolicy } from "@/lib/security.functions";
 
 export const Route = createFileRoute("/login")({
   loader: () => getHostAgencyBranding({ data: {} }),
@@ -32,9 +34,21 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  async function finishSignIn() {
+    const policy = await completeSignInPolicy();
+    if (!policy.allowed) {
+      await supabase.auth.signOut();
+      setLoading(false);
+      toast.error(policy.reason ?? "Your organization requires SSO sign-in.");
+      return;
+    }
+    toast.success("Welcome back");
+    navigate({ to: "/dashboard" });
+  }
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard" });
+      if (data.session) void finishSignIn();
     });
   }, [navigate]);
 
@@ -47,8 +61,7 @@ function LoginPage() {
       toast.error("We couldn't sign you in", { description: "Check your email and password." });
       return;
     }
-    toast.success("Welcome back");
-    navigate({ to: "/dashboard" });
+    await finishSignIn();
   }
 
   return (
@@ -104,7 +117,7 @@ function LoginPage() {
         <span className="text-xs text-muted-foreground">or</span>
         <span className="h-px flex-1 bg-border" />
       </div>
-      <GoogleButton />
+      <div className="space-y-3"><GoogleButton /><MicrosoftButton /></div>
     </AuthShell>
   );
 }

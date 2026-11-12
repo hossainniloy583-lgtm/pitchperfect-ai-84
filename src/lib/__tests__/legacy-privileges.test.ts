@@ -42,6 +42,8 @@ const AUTHENTICATED_RPCS = [
   "agency_domain_command",
   // Agency A5a: caller-status plus owner/admin MFA policy changes; enabling requires an AAL2 session.
   "org_security_command", "audit_org_export", "suppression_command", "org_retention_command",
+  // Agency A5b: owner/admin SSO policy plus OAuth-only exact-domain auto-join (never assigns a client).
+  "org_sso_command", "join_org_by_email_domain",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.
@@ -60,6 +62,8 @@ const POLICY_HELPERS = [
   "rover_scope_readable", "rover_scope_role",
   // Agency A5a: organization membership-aware AAL checks used by scoped policies and the global function guard.
   "org_mfa_required", "org_mfa_satisfied",
+  // Agency A5b: organization membership-aware OAuth/SAML-only staff checks.
+  "org_sso_required", "org_sso_satisfied",
   // Agency A1b: org Verifier rulebook read policies (caller's own non-guest org role only)
   "rover_org_staff",
   "portal_space_readable",
