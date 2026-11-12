@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX a2_weekly_brief_org_week ON public.agency_weekly_briefs(org_id,week_start);

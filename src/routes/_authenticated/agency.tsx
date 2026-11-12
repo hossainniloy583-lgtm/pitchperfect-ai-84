@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PersonAvatar } from "@/components/person-avatar";
+import { AgencyBillingPanel, AgencyOverviewPanel, ClientAllowancesPanel } from "@/components/agency-a2-panels";
 
 export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({ meta: [
@@ -60,6 +61,7 @@ function ClientsPage() {
   const [orgId, setOrgId] = useState<string>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"active" | "archived" | "all">("active");
+  const [tab, setTab] = useState<"overview" | "clients" | "billing">("overview");
   const [createOpen, setCreateOpen] = useState(false);
   const [brandingOpen, setBrandingOpen] = useState(false);
   const [settings, setSettings] = useState<Client | null>(null);
@@ -75,7 +77,14 @@ function ClientsPage() {
   if (isLoading || !data) return <Skeleton className="h-96 w-full" />;
   if (!data.orgs.length) return <SoloAgency data={data} onCreated={openAccount} />;
   if (!org) return null;
+  const activeTab = org.role === "member" && tab !== "clients" ? "clients" : tab;
   return <div className="space-y-6">
+    <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Agency views">
+      {["owner", "admin", "manager"].includes(org.role) && <Button variant={activeTab === "overview" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "overview"} onClick={() => setTab("overview")}>Overview</Button>}
+      <Button variant={activeTab === "clients" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "clients"} onClick={() => setTab("clients")}>Clients</Button>
+      {["owner", "admin"].includes(org.role) && <Button variant={activeTab === "billing" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "billing"} onClick={() => setTab("billing")}>Rebilling</Button>}
+    </div>
+    {activeTab === "overview" ? <AgencyOverviewPanel orgId={org.id} role={org.role} clientSources={org.clients} /> : activeTab === "billing" ? <AgencyBillingPanel orgId={org.id} clients={org.clients} /> : <>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <Select value={org.id} onValueChange={setOrgId}><SelectTrigger aria-label="Agency" className="sm:w-72"><SelectValue /></SelectTrigger><SelectContent>{data.orgs.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select>
       <div className="relative min-w-0 flex-1"><Search className="absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Search clients" placeholder="Search clients" className="pl-9" value={query} onChange={e => setQuery(e.target.value)} /></div>
@@ -85,6 +94,7 @@ function ClientsPage() {
     </div>
     <p className="rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">The old Agency task board is retired. Client tasks now live in <Link to="/workspace" search={{ org: org.id, tab: "tasks" }} className="font-medium text-primary hover:underline">Workspace → Tasks</Link>.</p>
     {!clients.length ? <div className="surface px-6 py-16 text-center"><Briefcase className="mx-auto size-7 text-muted-foreground" /><h2 className="mt-3 font-semibold">No clients here</h2><p className="mt-1 text-sm text-muted-foreground">Create a client or change your search and archive filter.</p></div> : <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{clients.map(client => <ClientCard key={client.id} client={client} org={org} onSettings={() => setSettings(client)} />)}</div>}
+    </>}
     <ClientForm open={createOpen} onOpenChange={setCreateOpen} org={org} onSaved={async id => { await refresh(); setCreateOpen(false); await openAccount(org.id, id); }} />
     <AgencyBranding open={brandingOpen} onOpenChange={setBrandingOpen} org={org} onSaved={refresh} />
     {settings && <ClientSettings key={settings.id} client={settings} org={org} data={data} onClose={() => setSettings(null)} onChanged={refresh} onOpenAccount={openAccount} />}
@@ -128,6 +138,7 @@ function ClientSettings({ client, org, data, onClose, onChanged, onOpenAccount }
     {client.archivedAt ? <Button onClick={async () => { try { await setClientArchived({ data: { orgId: org.id, spaceId: client.id, archived: false } }); await onChanged(); onClose(); toast.success("Client restored"); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not restore"); } }}>Restore client</Button> : <>
       <div className="grid gap-3 sm:grid-cols-2"><Field label="Client name" htmlFor="settings-name"><Input id="settings-name" value={name} onChange={e => setName(e.target.value)} /></Field><Field label="Colour" htmlFor="settings-color"><Input id="settings-color" type="color" className="h-10 p-1" value={color} onChange={e => setColor(e.target.value)} /></Field></div>
       <Field label="Monthly meeting target" htmlFor="settings-target"><Input id="settings-target" type="number" min={0} max={10000} value={target} onChange={e => setTarget(e.target.value)} /></Field><LogoPicker file={file} setFile={setFile} existing={client.logoUrl} />
+      {canEditAgencyBranding(org.role) && <ClientAllowancesPanel orgId={org.id} spaceId={client.id} />}
       <section><h3 className="text-sm font-medium">Assigned staff</h3><p className="mt-1 text-xs text-muted-foreground">Only non-guest agency members can be assigned. Changes affect access immediately.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{org.staff.map(person => <label key={person.id} className="flex items-center gap-2 rounded-lg border border-border p-2 text-sm"><Checkbox checked={assigned.has(person.id)} onCheckedChange={checked => setAssigned(old => { const next = new Set(old); if (checked) next.add(person.id); else next.delete(person.id); return next; })} /><PersonAvatar name={person.name} url={person.avatarUrl} size="xs" /><span className="min-w-0 flex-1 truncate">{person.name}</span><span className="text-xs capitalize text-muted-foreground">{person.role}</span></label>)}</div></section>
       <Button disabled={busy || !name.trim()} onClick={save}>{busy ? "Saving…" : "Save client settings"}</Button>
       <section className="border-t border-border pt-4"><h3 className="text-sm font-medium">Bring your Personal work</h3><div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={() => setMoveOpen(true)}>Move my prospects here</Button><Button variant="outline" onClick={() => copy("offers")}><Copy className="size-4" />Offers</Button><Button variant="outline" onClick={() => copy("proof")}><Copy className="size-4" />Proof</Button>{canEditAgencyBranding(org.role) && <Button variant="outline" onClick={() => copy("knowledge")}><Copy className="size-4" />Knowledge</Button>}</div></section>

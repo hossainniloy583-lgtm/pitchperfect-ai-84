@@ -14,6 +14,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      agency_billing_settings: {
+        Row: {
+          analysis_unit_cost: number | null
+          currency: string
+          lead_reveal_unit_cost: number | null
+          org_id: string
+          outreach_unit_cost: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          analysis_unit_cost?: number | null
+          currency?: string
+          lead_reveal_unit_cost?: number | null
+          org_id: string
+          outreach_unit_cost?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          analysis_unit_cost?: number | null
+          currency?: string
+          lead_reveal_unit_cost?: number | null
+          org_id?: string
+          outreach_unit_cost?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_billing_settings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agency_tasks: {
         Row: {
           assignee: string | null
@@ -71,6 +109,99 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "client_workspaces"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_usage_alerts: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          notified_at: string | null
+          org_id: string
+          period: string
+          quota_limit: number
+          space_id: string | null
+          threshold: number
+          used: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          notified_at?: string | null
+          org_id: string
+          period: string
+          quota_limit: number
+          space_id?: string | null
+          threshold: number
+          used: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          notified_at?: string | null
+          org_id?: string
+          period?: string
+          quota_limit?: number
+          space_id?: string | null
+          threshold?: number
+          used?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_usage_alerts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agency_usage_alerts_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_weekly_briefs: {
+        Row: {
+          created_at: string
+          message_id: string | null
+          org_id: string
+          user_id: string
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          message_id?: string | null
+          org_id: string
+          user_id: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          message_id?: string | null
+          org_id?: string
+          user_id?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_weekly_briefs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agency_weekly_briefs_org_id_user_id_fkey"
+            columns: ["org_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["org_id", "user_id"]
           },
         ]
       }
@@ -1533,6 +1664,107 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "channels"
             referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      client_allowances: {
+        Row: {
+          alert_at_pct: number
+          kind: string
+          monthly_limit: number | null
+          org_id: string
+          space_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          alert_at_pct?: number
+          kind: string
+          monthly_limit?: number | null
+          org_id: string
+          space_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          alert_at_pct?: number
+          kind?: string
+          monthly_limit?: number | null
+          org_id?: string
+          space_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_allowances_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_allowances_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+          {
+            foreignKeyName: "client_allowances_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_retainers: {
+        Row: {
+          currency: string | null
+          monthly_retainer: number | null
+          org_id: string
+          space_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          currency?: string | null
+          monthly_retainer?: number | null
+          org_id: string
+          space_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          currency?: string | null
+          monthly_retainer?: number | null
+          org_id?: string
+          space_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_retainers_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_retainers_org_id_space_id_fkey"
+            columns: ["org_id", "space_id"]
+            isOneToOne: true
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+          {
+            foreignKeyName: "client_retainers_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -5135,51 +5367,75 @@ export type Database = {
       }
       usage_ledger: {
         Row: {
+          acted_by: string | null
           billing_period: string
           created_at: string
           effective_tier: string
           id: string
           idempotency_key: string
           kind: string
+          org_id: string | null
           quantity: number
           quota_limit: number
           reason: string | null
           ref_id: string | null
           settled_at: string | null
+          space_id: string | null
           status: string
           user_id: string
         }
         Insert: {
+          acted_by?: string | null
           billing_period: string
           created_at?: string
           effective_tier: string
           id?: string
           idempotency_key: string
           kind: string
+          org_id?: string | null
           quantity?: number
           quota_limit: number
           reason?: string | null
           ref_id?: string | null
           settled_at?: string | null
+          space_id?: string | null
           status?: string
           user_id: string
         }
         Update: {
+          acted_by?: string | null
           billing_period?: string
           created_at?: string
           effective_tier?: string
           id?: string
           idempotency_key?: string
           kind?: string
+          org_id?: string | null
           quantity?: number
           quota_limit?: number
           reason?: string | null
           ref_id?: string | null
           settled_at?: string | null
+          space_id?: string | null
           status?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "usage_ledger_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usage_ledger_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       usage_periods: {
         Row: {
@@ -5836,6 +6092,11 @@ export type Database = {
         Args: { _key: string; _seconds: number; _token: string }
         Returns: boolean
       }
+      agency_overview: { Args: { _org: string }; Returns: Json }
+      agency_overview_as: {
+        Args: { _org: string; _viewer: string }
+        Returns: Json
+      }
       agent_assign_command: {
         Args: { _action: string; _data: Json }
         Returns: Json
@@ -6013,9 +6274,28 @@ export type Database = {
       }
       profile_avatar_readable: { Args: { _path: string }; Returns: boolean }
       profile_command: { Args: { _action: string; _data: Json }; Returns: Json }
+      queue_agency_usage_alerts: {
+        Args: { _ledger_id: string }
+        Returns: undefined
+      }
       redeem_telegram_link: {
         Args: { _chat: string; _hash: string; _username: string }
         Returns: string
+      }
+      reserve_agency_usage: {
+        Args: {
+          _actor_id: string
+          _key: string
+          _kind: string
+          _org_id: string
+          _owner_id: string
+          _period: string
+          _pool_limit: number
+          _ref?: string
+          _space_id: string
+          _tier: string
+        }
+        Returns: Json
       }
       reserve_agent_step: {
         Args: {

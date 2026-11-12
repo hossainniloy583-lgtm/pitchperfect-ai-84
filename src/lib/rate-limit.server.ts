@@ -34,6 +34,8 @@ export const LIMITS = {
   knowledge_ask: { limit: 30, windowSeconds: 60 * 60 },
   // Team knowledge: publishing to and suggesting for a workspace org, per user per hour
   org_knowledge: { limit: 60, windowSeconds: 60 * 60 },
+  agency_brief: { limit: 3, windowSeconds: 60 * 60 * 24 },
+  agency_export: { limit: 10, windowSeconds: 60 * 60 },
   // Ordinary authenticated writes
   write: { limit: 120, windowSeconds: 60 },
   heavy_write: { limit: 40, windowSeconds: 60 },

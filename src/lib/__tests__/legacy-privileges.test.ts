@@ -26,6 +26,8 @@ const AUTHENTICATED_RPCS = [
   "create_workspace_invite", "create_workspace_org", "create_workspace_space", "doc_command", "inbox_command",
   "profile_command", "revoke_workspace_invite", "search_rate_check", "set_channel_notify", "work_command",
   "work_file_command",
+  // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
+  "agency_overview",
   // Agency A1a: caller-checked move tool and house account (role checks run inside, as auth.uid())
   "rover_house_space", "rover_move_to_client", "rover_move_to_personal",
 ];
@@ -120,7 +122,7 @@ describe.skipIf(!live)("live function privileges", () => {
   });
 
   it("chat_moderator and internal helpers stay service-only", () => {
-    const rows = query(`select p.proname ${FUNCS} and p.proname in ('has_role','chat_moderator','consume_rate_limit','reserve_usage','settle_usage','inbox_notify','agent_task_command','rover_move_set_scope','rover_scope_guard')
+    const rows = query(`select p.proname ${FUNCS} and p.proname in ('has_role','chat_moderator','consume_rate_limit','reserve_usage','reserve_agency_usage','settle_usage','queue_agency_usage_alerts','inbox_notify','agent_task_command','rover_move_set_scope','rover_scope_guard')
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')`);
     expect(rows).toEqual([]);
   });

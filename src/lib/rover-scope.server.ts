@@ -62,14 +62,15 @@ export async function prospectInScope(r: Resolved, prospectId: string, columns =
   return data as unknown as Record<string, unknown> & { id: string };
 }
 
-/**
- * The single credit seam. A1: every scope consumes the acting user's own plan credits exactly as today.
- * (A2 swaps the client branch to the org pool here, and only here.)
- */
+/** The single credit seam: Personal uses the actor's plan; every org scope uses the org owner's pool. */
 export async function chargeUsage<T>(scope: Scope, userId: string, kind: UsageKind, key: string, ref: string | null, work: () => Promise<{ charge: boolean; value: T }>): Promise<T> {
-  const { chargeOnce } = await import("./usage.server");
-  void scope; // same key in every scope: moving a prospect never makes an operation billable twice
-  return chargeOnce(userId, kind, key, ref, work);
+  const usage = await import("./usage.server");
+  if (scope.kind === "personal") return usage.chargeOnce(userId, kind, key, ref, work);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: org, error } = await supabaseAdmin.from("orgs").select("created_by").eq("id", scope.orgId).single();
+  if (error || !org?.created_by) throw new usage.UsageError("ledger");
+  // The idempotency key stays unchanged across scopes: moving a prospect never makes one operation billable twice.
+  return usage.chargeAgencyOnce({ actorId: userId, ownerId: org.created_by, orgId: scope.orgId, spaceId: scope.spaceId }, kind, key, ref, work);
 }
 
 /**

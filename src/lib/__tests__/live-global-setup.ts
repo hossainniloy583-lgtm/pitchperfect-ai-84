@@ -12,6 +12,12 @@ export default async function liveGlobalSetup() {
     const { data: fixtures, error } = await admin.from("orgs").select("id").ilike("name", "%fixture%").gte("created_at", runStartedAt);
     if (error) throw error;
     const ids = (fixtures ?? []).map(org => org.id);
-    if (ids.length) await cleanupWorkFixtureOrgs(admin, ids);
+    if (ids.length) {
+      // Rover parent rows do not all cascade through organizations; remove them before workspace cleanup.
+      await admin.from("usage_ledger").delete().in("org_id", ids);
+      await admin.from("agent_missions").delete().in("org_id", ids);
+      await admin.from("prospects").delete().in("org_id", ids);
+      await cleanupWorkFixtureOrgs(admin, ids);
+    }
   };
 }

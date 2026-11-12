@@ -7,8 +7,8 @@ const uuid = z.string().uuid();
 const channel = z.string().trim().min(1).max(40);
 const requestId = z.string().max(1000).optional();
 
-// Agency A1: optional `scope`. Client scope = that client's prospect, offers, proof and org knowledge only;
-// never the acting user's personal AI context. Credits: the acting user's own plan (chargeUsage seam).
+// Agency A1/A2: optional `scope`. Client scope = that client's prospect, offers, proof and org knowledge only;
+// never the acting user's personal AI context. Credits: Personal = actor; org scopes = owner's agency pool.
 
 export const analyzeProspect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -36,8 +36,9 @@ export async function ensureUsage(userId: string) {
 }
 
 export class UsageError extends Error {
-  constructor(public code: "over_limit" | "in_progress" | "already_charged" | "ledger") {
-    super(code);
+  constructor(public code: "over_limit" | "client_over_limit" | "pool_over_limit" | "in_progress" | "already_charged" | "ledger", message?: string) {
+    super(message ?? (code === "client_over_limit" ? "This client's monthly allowance is used up. Ask an admin to raise the allowance."
+      : code === "pool_over_limit" ? "The agency pool is used up. Ask the agency owner to review the plan quota." : code));
   }
 }
 
@@ -89,6 +90,75 @@ export async function chargeOnce<T>(
     return out.value;
   } catch (e) {
     await db.rpc("settle_usage", { _id: r.id, _status: "failed", _reason: e instanceof Error ? e.message.slice(0, 200) : "error" });
+    throw e;
+  }
+}
+
+export type AgencyCharge = { actorId: string; ownerId: string; orgId: string; spaceId: string };
+
+/** Deliver deduped threshold alerts as Rover DMs; the resulting inbox rows contain only the message subject id. */
+export async function deliverAgencyUsageAlerts(ledgerId: string) {
+  const db = await admin();
+  const { data: ledger } = await db.from("usage_ledger").select("org_id").eq("id", ledgerId).maybeSingle();
+  if (!ledger?.org_id) return;
+  const { data: alerts } = await db.from("agency_usage_alerts").select("*").eq("org_id", ledger.org_id).is("notified_at", null).order("created_at").limit(20);
+  if (!alerts?.length) return;
+  const [{ ensureRoverDm }, { data: members }, { data: spaces }] = await Promise.all([
+    import("./workspace-brief.server"),
+    db.from("members").select("user_id").eq("org_id", ledger.org_id).in("role", ["owner", "admin"]),
+    db.from("spaces").select("id,name").eq("org_id", ledger.org_id),
+  ]);
+  for (const alert of alerts) {
+    const client = alert.space_id ? (spaces ?? []).find(s => s.id === alert.space_id)?.name ?? "This client" : "Agency pool";
+    const label = alert.kind === "analysis" ? "analyses" : alert.kind === "lead_reveal" ? "lead reveals" : "outreach rewrites";
+    for (const member of members ?? []) {
+      const channelId = await ensureRoverDm(db, alert.org_id, member.user_id);
+      const body = `**${client} usage alert**\n${alert.used} of ${alert.quota_limit} monthly ${label} used (${alert.threshold}%).${alert.threshold === 100 ? " New work is blocked until the limit is raised or the next period starts." : " Review the allowance before the limit is reached."}`;
+      const { error } = await db.from("messages").insert({ org_id: alert.org_id, channel_id: channelId, author_id: null, author_kind: "agent", agent_id: "rover", body });
+      if (error) throw new Error("Usage alert could not be delivered.");
+    }
+    await db.from("agency_usage_alerts").update({ notified_at: new Date().toISOString() }).eq("id", alert.id);
+  }
+}
+
+/** Atomic client allowance + org-owner pool reservation, with the same retry/settle/refund lifecycle as Personal. */
+export async function chargeAgencyOnce<T>(
+  charge: AgencyCharge,
+  kind: UsageKind,
+  key: string,
+  ref: string | null,
+  work: () => Promise<{ charge: boolean; value: T }>,
+): Promise<T> {
+  const db = await admin();
+  const usage = await ensureUsage(charge.ownerId);
+  const limit = quotaFor(usage.tier, kind);
+  let r: { ok: boolean; id?: string; status: string; replay?: boolean } | null = null;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const { data: res, error } = await db.rpc("reserve_agency_usage", {
+      _actor_id: charge.actorId, _owner_id: charge.ownerId, _org_id: charge.orgId, _space_id: charge.spaceId,
+      _kind: kind, _key: attempt === 1 ? key : `${key}#${attempt}`, _period: usage.billing_period,
+      _pool_limit: limit as number, _tier: usage.tier, ...(ref ? { _ref: ref } : {}),
+    });
+    if (error || !res) { console.error("reserve_agency_usage failed", error); throw new UsageError("ledger"); }
+    r = res as { ok: boolean; id?: string; status: string; replay?: boolean };
+    if (r.replay && r.status === "failed") continue;
+    break;
+  }
+  if (!r || (r.replay && r.status === "failed")) throw new UsageError("ledger");
+  const label = kind === "analysis" ? "analyses" : kind === "lead_reveal" ? "lead reveals" : "outreach rewrites";
+  if (!r.ok && r.status === "client_over_limit") throw new UsageError("client_over_limit", `This client's monthly ${label} are used up. Ask an admin to raise the allowance.`);
+  if (!r.ok && r.status === "over_limit") throw new UsageError("pool_over_limit", `The agency pool's monthly ${label} are used up. Ask the agency owner to review the plan quota.`);
+  if (r.replay && r.status === "succeeded") throw new UsageError("already_charged");
+  if (r.replay) throw new UsageError("in_progress");
+  if (!r.id) throw new UsageError("ledger");
+  const ledgerId = r.id;
+  try {
+    const out = await work();
+    await db.rpc("settle_usage", out.charge ? { _id: ledgerId, _status: "succeeded" } : { _id: ledgerId, _status: "failed", _reason: "no billable outcome" });
+    if (out.charge) await deliverAgencyUsageAlerts(ledgerId).catch(() => undefined);
+    return out.value;
+  } catch (e) {
+    await db.rpc("settle_usage", { _id: ledgerId, _status: "failed", _reason: e instanceof Error ? e.message.slice(0, 200) : "error" });
     throw e;
   }
 }

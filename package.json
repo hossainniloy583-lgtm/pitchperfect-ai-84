@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:live:chat-work": "vitest run --project live src/lib/__tests__/chat-live.test.ts src/lib/__tests__/work-live.test.ts src/lib/__tests__/connect-live.test.ts src/lib/channels/isolation.test.ts",
     "test:live:docs-inbox-knowledge": "vitest run --project live src/lib/__tests__/docs-live.test.ts src/lib/__tests__/inbox-live.test.ts src/lib/__tests__/knowledge-live.test.ts src/lib/__tests__/knowledge-k2-live.test.ts src/lib/__tests__/knowledge-k3-live.test.ts src/lib/__tests__/knowledge-team-sources-live.test.ts",
-    "test:live:agency-scope": "vitest run --project live src/lib/__tests__/agency-a1b-live.test.ts src/lib/__tests__/agency-a1c-live.test.ts src/lib/__tests__/agency-scope-live.test.ts src/lib/__tests__/legacy-privileges.test.ts",
+    "test:live:agency-scope": "vitest run --project live src/lib/__tests__/agency-a1b-live.test.ts src/lib/__tests__/agency-a1c-live.test.ts src/lib/__tests__/agency-a2-live.test.ts src/lib/__tests__/agency-scope-live.test.ts src/lib/__tests__/legacy-privileges.test.ts",
     "test:live:court-team": "vitest run --project live src/lib/__tests__/routines-live.test.ts src/lib/__tests__/rover-live.test.ts src/lib/agents/__tests__/ownership.test.ts src/lib/verify/__tests__/isolation.test.ts src/lib/verify/__tests__/proof-isolation.test.ts",
     "format:check": "prettier --check ."
   },

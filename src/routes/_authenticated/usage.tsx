@@ -9,6 +9,7 @@ import { PLANS } from "@/lib/prospectiq";
 import { listProspects } from "@/lib/prospects.functions";
 import { getUsageReport } from "@/lib/usage.functions";
 import { useAccountScope } from "@/lib/account-scope";
+import { getAgencyOverview } from "@/lib/agency-a2.functions";
 
 export const Route = createFileRoute("/_authenticated/usage")({
   head: () => ({
@@ -39,6 +40,10 @@ function UsagePage() {
   const fmt = (x?: { remaining: number | null; limit: number | null }) => (!x ? "—" : x.limit === null ? "Unlimited" : `${x.remaining} / ${x.limit}`);
   const analyzed = (prospects ?? []).filter((p) => p.opportunity_score != null).length;
   const { hasOrgs, account } = useAccountScope();
+  const { data: agency } = useQuery({ queryKey: ["agency-overview", account?.orgId], queryFn: () => getAgencyOverview({ data: { orgId: account!.orgId } }), enabled: Boolean(account?.orgId) });
+  const agencyData = agency as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const currentClient = agencyData?.clients?.find((c: any) => c.spaceId === account?.spaceId); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const clientAnalysis = currentClient?.credits?.find((c: any) => c.kind === "analysis"); // eslint-disable-line @typescript-eslint/no-explicit-any
 
   return (
     <AppShell title="Usage" subtitle="Your plan and monthly credit balances">
@@ -55,12 +60,11 @@ function UsagePage() {
       )}
       {hasOrgs && (
         <div role="note" className="surface mb-4 p-4 text-sm">
-          <p className="font-medium">Credits are yours in every account</p>
-          <p className="mt-1 text-muted-foreground">
-            Work you do in a client account{account ? ` like ${account.name}` : ""} uses your own plan credits, the same as Personal. Shared agency credit pools are coming in a later update.
-          </p>
+          <p className="font-medium">{account ? "Agency pool and client allowance" : "Personal credits stay with you"}</p>
+          {account && agencyData?.pool ? <p className="mt-1 text-muted-foreground">Agency pool: {agencyData.pool.analyses} of {agencyData.pool.quotas.analysis ?? "∞"} analyses used · This client: {clientAnalysis?.used ?? 0} of {clientAnalysis?.limit ?? "no limit"}. Work here is charged to the agency owner's plan, not your own.</p> : <p className="mt-1 text-muted-foreground">Personal work uses your own plan. Work inside a client or “Our agency” uses that agency owner's pool and any client allowance.</p>}
         </div>
       )}
+      {account && agencyData && ["owner", "admin"].includes(agencyData.role) && <details className="surface mb-4 p-4 text-sm"><summary className="cursor-pointer font-medium">Per-client credit breakdown</summary><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-left"><thead className="text-xs text-muted-foreground"><tr><th className="py-2">Client</th><th>Analyses</th><th>Reveals</th><th>Outreach</th></tr></thead><tbody>{agencyData.clients.map((c: any) => <tr key={c.spaceId} className="border-t border-border"><td className="py-2 font-medium">{c.name}</td>{(["analysis", "lead_reveal", "outreach"] as const).map(kind => { const u = c.credits.find((x: any) => x.kind === kind); return <td key={kind}>{u?.used ?? 0} / {u?.limit ?? "No limit"}</td>; })}</tr>)}</tbody></table></div></details>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="AI analyses remaining" value={`${Math.max(limit - used, 0)} / ${limit}`} hint={`${plan} plan · 1 per successful analysis`} icon={<Gauge className="size-4" />} />
         <Stat label="Lead reveals remaining" value={fmt(reveal)} hint="1 per successful contact reveal" icon={<Users className="size-4" />} />
