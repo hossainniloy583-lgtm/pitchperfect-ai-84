@@ -9,7 +9,7 @@ async function manager(context: { supabase: any; userId: string }, data: { orgId
   await orgGuard(context, data.orgId, ["owner", "admin", "manager"]);
 }
 
-export const getHubSpotClient = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator(scopeSchema).handler(async ({ data, context }) => {
+export const getHubSpotClient = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(scopeSchema).handler(async ({ data, context }) => {
   await manager(context, data);
   const [{ data: connection }, { data: mappings }, { data: logs }] = await Promise.all([
     context.supabase.from("hubspot_connections").select("space_id,portal_label,status,sync_enabled,last_scheduled_at").eq("space_id", data.spaceId).maybeSingle(),
