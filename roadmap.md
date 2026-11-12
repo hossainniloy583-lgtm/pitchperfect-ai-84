@@ -1,5 +1,13 @@
 # Roadmap
 
+## Agency A5b — API, SSO, security pack and Telegram
+- [ ] 1. Org API keys, scoped read-only v1 endpoints, signed outbound webhooks, delivery runner and API docs; tests and commit
+- [ ] 2. Per-org SAML SSO where supported, SSO-only staff enforcement and safe domain auto-join; tests and commit
+- [ ] 3. Settings-derived Security page and downloadable procurement PDF; tests and commit
+- [ ] 4. Personal/org Telegram opt-in, one-time linking and body-free agency alerts; mocked tests and commit
+- [ ] Fixture browser checks at 1280/390, cleanup in finally, zero fixtures
+- [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
+
 ## Agency A5a — enterprise trust
 - [x] Preview HTTP 200; missed court/team live group rerun with session: 5 passed, 0 skipped
 - [x] 1. Built-in TOTP enrollment, org AAL2 requirements, server middleware/RPC enforcement and owner lockout prevention; tests passed

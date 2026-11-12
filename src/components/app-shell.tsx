@@ -30,6 +30,7 @@ import { setIdentityOverrides } from "@/lib/agents/identity";
 import { listCompletionNotices } from "@/lib/agents.functions";
 import { getAgencyData } from "@/lib/agency.functions";
 import { AccountGate, AccountSwitcher } from "@/lib/account-scope";
+import { readCurrentAccount } from "@/lib/account-current";
 import { listWorkspaceOrgs } from "@/lib/workspaces.functions";
 import { hasFeature, type Feature } from "@/lib/plans";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,13 +87,18 @@ const tools = [
 
 export function AppShell(props: { children: ReactNode; title?: string; subtitle?: string; actions?: ReactNode }) {
   const pathname = useRouterState({ select: state => state.location.pathname });
-  const mfa = useQuery({ queryKey: ["mfa-gate"], queryFn: () => getMfaGate(), staleTime: 0 });
-  const { data, isPending, error } = useQuery({ queryKey: ["portal-access"], queryFn: () => getPortalAccess(), staleTime: 0 });
-  if (isPending || mfa.isPending) return <div className="app-theme min-h-screen bg-background" />;
+  const requestedOrgId = readCurrentAccount()?.orgId ?? null;
+  const mfa = useQuery({ queryKey: ["mfa-gate", requestedOrgId], queryFn: () => getMfaGate({ data: { orgId: requestedOrgId ?? undefined } }), staleTime: 0 });
+  const enrollmentRequired = Boolean(mfa.data?.required && !mfa.data.aal2);
+  const { data, isPending, error } = useQuery({ queryKey: ["portal-access"], queryFn: () => getPortalAccess(), staleTime: 0, enabled: !enrollmentRequired });
+  if (mfa.isPending || mfa.isRefetching) return <div className="app-theme min-h-screen bg-background" />;
   if (mfa.error) return <div className="app-theme min-h-screen bg-background p-6 text-foreground">Security status is unavailable. Please refresh.</div>;
-  if (mfa.data.required && !mfa.data.aal2 && pathname !== "/settings") return <Navigate to="/settings" search={{ tab: "security" }} replace />;
-  if (error) return <div className="app-theme min-h-screen bg-background p-6 text-foreground">Workspace access is unavailable. Please refresh.</div>;
-  if (data.guest) return <Navigate to="/portal" replace />;
+  // Do not wait on org-scoped access queries that the server deliberately rejects at AAL1.
+  if (enrollmentRequired && pathname !== "/settings") return <Navigate to="/settings" search={{ tab: "security" }} replace />;
+  if (enrollmentRequired) return <div className="app-theme min-h-screen bg-background px-4 py-8 text-foreground sm:px-6"><main className="mx-auto max-w-3xl"><h1 className="mb-1 text-2xl font-semibold">Security</h1><p className="mb-6 text-sm text-muted-foreground">Two-factor verification required</p>{props.children}</main></div>;
+  if (!enrollmentRequired && isPending) return <div className="app-theme min-h-screen bg-background" />;
+  if (!enrollmentRequired && error) return <div className="app-theme min-h-screen bg-background p-6 text-foreground">Workspace access is unavailable. Please refresh.</div>;
+  if (data?.guest) return <Navigate to="/portal" replace />;
   return <InternalAppShell {...props} />;
 }
 

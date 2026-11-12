@@ -7,15 +7,16 @@ export type OrgSecurityStatus = {
   orgId: string; role: string; requireStaff2fa: boolean; requireGuest2fa: boolean; required: boolean; aal2: boolean;
 };
 
-export const getMfaGate = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+export const getMfaGate = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ orgId: z.string().uuid().optional() }).parse(input ?? {})).handler(async ({ data: input, context }) => {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
   const { ACCOUNT_HEADER, decodeAccountHeader } = await import("./account-current");
   const account = decodeAccountHeader(getRequestHeader(ACCOUNT_HEADER));
+  const orgId = input.orgId ?? account?.orgId ?? null;
   const aal2 = context.claims["aal"] === "aal2";
-  if (!account) return { orgId: null, required: false, aal2 };
-  const { data, error } = await context.supabase.rpc("org_security_command", { _action: "status", _data: { orgId: account.orgId } });
+  if (!orgId) return { orgId: null, required: false, aal2 };
+  const { data, error } = await context.supabase.rpc("org_security_command", { _action: "status", _data: { orgId } });
   if (error) throw error;
-  return { orgId: account.orgId, required: Boolean((data as OrgSecurityStatus).required), aal2 };
+  return { orgId, required: Boolean((data as OrgSecurityStatus).required), aal2 };
 });
 
 export const getOrgSecurity = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(orgInput).handler(async ({ data, context }) => {

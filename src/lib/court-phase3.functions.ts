@@ -47,6 +47,11 @@ export const checkDraft = createServerFn({ method: 'POST' }).middleware([require
   const draft = () => applyScope(r.read.from('outreach_messages').select('id,content,client_approval_hash').eq('prospect_id', data.prospectId).eq('channel', data.channel), r.scope, context.userId).maybeSingle();
   const { data: before } = await draft();
   if (!before) throw new Error('Draft not found.');
+  if (data.trigger === 'copy' || data.trigger === 'send' || data.trigger === 'approve') {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { assertProspectNotSuppressed } = await import('./suppression.server');
+    await assertProspectNotSuppressed(supabaseAdmin, r.scope, context.userId, data.prospectId);
+  }
   if (data.expectedBody !== undefined && before.content !== data.expectedBody) throw new Error('Draft changed. Save and review the latest version first.');
   const v = await c.verifyOutreach(context.userId, data.prospectId, data.channel, p.shouldDoubleCheck(book.aiMode ?? 'on_open', data.trigger), false, r.scope);
   const { data: msg } = await draft();

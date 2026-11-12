@@ -16,6 +16,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { getPortalAccess } from "@/lib/portal.functions";
+import { getMfaGate } from "@/lib/security.functions";
+import { ACCOUNT_STORE } from "@/lib/account-current";
 import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
@@ -83,6 +85,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     if (typeof window === "undefined" || location.pathname === "/portal" || location.pathname.startsWith("/report/")) return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) return;
+    const search = location.search as Record<string, unknown>;
+    const clean = (value: unknown) => typeof value === "string" ? value.replace(/^"|"$/g, "") : null;
+    let orgId = clean(search["account_org"]);
+    if (!orgId) {
+      try { orgId = (JSON.parse(window.localStorage.getItem(ACCOUNT_STORE) ?? "null") as { orgId?: string } | null)?.orgId ?? null; } catch { orgId = null; }
+    }
+    const mfa = await getMfaGate({ data: { orgId: orgId ?? undefined } });
+    if (mfa.required && !mfa.aal2) {
+      if (location.pathname === "/settings") return; // Enrollment must remain reachable; portal access is org-scoped.
+      const { redirect } = await import("@tanstack/react-router");
+      throw redirect({ to: "/settings", search: { tab: "security" } });
+    }
     const access = await getPortalAccess();
     if (access.guest) {
       const { redirect } = await import("@tanstack/react-router");

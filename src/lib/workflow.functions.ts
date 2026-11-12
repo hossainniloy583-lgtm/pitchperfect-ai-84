@@ -43,14 +43,15 @@ export const recordProspectActivity = createServerFn({ method: "POST" })
       if (sendBlocked((msg as { verification?: unknown } | null)?.verification as never)) throw new Error("CLAIMS_UNVERIFIED: This draft contains claims Rover can't back up. Edit the flagged sentences, save, then mark it sent.");
       if (!msg) throw new Error("Draft not found.");
       const m = msg as { id: string; content: string; sender_identity_id: string | null };
+      // Suppression is a hard stop before verification, sender checks or any activity write.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { assertProspectNotSuppressed } = await import("./suppression.server");
+      await assertProspectNotSuppressed(supabaseAdmin, r.scope, context.userId, data.prospectId);
       // Same hash-bound Court gate in every scope (client drafts use the agency rulebook).
       const vs = await import("./verify/verify.server");
       await vs.assertSendable(context.userId, "outreach_message", m.id, m.content, () => vs.verifyOutreach(context.userId, data.prospectId, data.channel ?? "", true, false, r.scope), r.scope);
       const { assertDraftSendIdentity } = await import("./sender-identities.server");
       await assertDraftSendIdentity(context.supabase, context.userId, r.scope, m.id);
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { assertProspectNotSuppressed } = await import("./suppression.server");
-      await assertProspectNotSuppressed(supabaseAdmin, r.scope, context.userId, data.prospectId);
       senderIdentityId = m.sender_identity_id;
     }
     const { error } = await r.write.from("prospect_activities").insert({
