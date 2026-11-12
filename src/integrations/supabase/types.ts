@@ -653,13 +653,20 @@ export type Database = {
         Row: {
           applies_to: Json
           archived: boolean
+          assigned_space_id: string | null
+          banned_claims: string[]
+          channel_mix: string[]
           created_at: string
           description: string
+          icp: string
           id: string
           last_used_at: string | null
           name: string
+          offer_angle: string
+          org_id: string | null
           source_mission_id: string | null
           steps: Json
+          tone: string
           updated_at: string
           used_count: number
           user_id: string
@@ -668,13 +675,20 @@ export type Database = {
         Insert: {
           applies_to?: Json
           archived?: boolean
+          assigned_space_id?: string | null
+          banned_claims?: string[]
+          channel_mix?: string[]
           created_at?: string
           description?: string
+          icp?: string
           id?: string
           last_used_at?: string | null
           name: string
+          offer_angle?: string
+          org_id?: string | null
           source_mission_id?: string | null
           steps?: Json
+          tone?: string
           updated_at?: string
           used_count?: number
           user_id: string
@@ -683,19 +697,41 @@ export type Database = {
         Update: {
           applies_to?: Json
           archived?: boolean
+          assigned_space_id?: string | null
+          banned_claims?: string[]
+          channel_mix?: string[]
           created_at?: string
           description?: string
+          icp?: string
           id?: string
           last_used_at?: string | null
           name?: string
+          offer_angle?: string
+          org_id?: string | null
           source_mission_id?: string | null
           steps?: Json
+          tone?: string
           updated_at?: string
           used_count?: number
           user_id?: string
           version?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "agent_playbooks_assigned_space_id_fkey"
+            columns: ["assigned_space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_playbooks_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       agent_routines: {
         Row: {
@@ -3878,34 +3914,49 @@ export type Database = {
       playbook_versions: {
         Row: {
           applies_to: Json
+          banned_claims: string[]
+          channel_mix: string[]
           created_at: string
           description: string
+          icp: string
           id: string
           name: string
+          offer_angle: string
           playbook_id: string
           steps: Json
+          tone: string
           user_id: string
           version: number
         }
         Insert: {
           applies_to: Json
+          banned_claims?: string[]
+          channel_mix?: string[]
           created_at?: string
           description: string
+          icp?: string
           id?: string
           name: string
+          offer_angle?: string
           playbook_id: string
           steps: Json
+          tone?: string
           user_id: string
           version: number
         }
         Update: {
           applies_to?: Json
+          banned_claims?: string[]
+          channel_mix?: string[]
           created_at?: string
           description?: string
+          icp?: string
           id?: string
           name?: string
+          offer_angle?: string
           playbook_id?: string
           steps?: Json
+          tone?: string
           user_id?: string
           version?: number
         }
@@ -6397,6 +6448,10 @@ export type Database = {
       agency_overview: { Args: { _org: string }; Returns: Json }
       agency_overview_as: {
         Args: { _org: string; _viewer: string }
+        Returns: Json
+      }
+      agency_playbook_command: {
+        Args: { _action: string; _data: Json }
         Returns: Json
       }
       agent_assign_command: {

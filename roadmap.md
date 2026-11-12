@@ -1,12 +1,13 @@
 # Roadmap
 
 ## Agency A4a — operations at scale
-- [ ] Part 1: remove work-2a leftovers, expired-fixture teardown, unit + five separate live groups, zero fixtures, commit
-- [ ] Client-scoped org playbooks in analysis, lead finder and outreach with K3 context and Personal isolation
-- [ ] Hash-bound manager/client approval chains with role checks, no self-approval and edit reset
-- [ ] Per-client Team guardrails, caps, budget, kill switch and body-free change audit; org hard locks win
-- [ ] Reply/report SLA targets, count-only risk badges and weekly-brief reasons
-- [ ] Clients Playbook/Approvals/Guardrails tabs, 1280/390 fixture browser flow, cleanup
+- [x] Part 1: teardown committed (23d32f7); 722 unit + 60 live passed, 5 skipped; zero fixtures confirmed by user
+- [ ] 1. Extend org playbooks per client, inject only the assigned playbook with K3 context, isolation/role tests, commit
+- [ ] 2. Optional manager/client approval chains, body-hash binding, edit reset and no self-approval; tests, commit
+- [ ] 3. Per-client Team guardrails, caps, budget, kill switch and body-free audit; org hard locks win; tests, commit
+- [ ] 4. Reply/report SLA targets and count-only risk on Clients and weekly brief; tests, commit
+- [ ] 5. Clients Playbook/Approvals/Guardrails tabs, at-risk badges and 390px layout; commit
+- [ ] Fixture browser flow at 1280/390, cleanup and zero fixture orgs/users
 - [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit
 
 ## Agency A3

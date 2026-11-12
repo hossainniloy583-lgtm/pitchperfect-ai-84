@@ -28,6 +28,8 @@ const AUTHENTICATED_RPCS = [
   "work_file_command",
   "client_portal_command",
   "client_report_command",
+  // Agency A4a: manager-checked client playbook writes; reads stay on caller-scoped table policies.
+  "agency_playbook_command",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.

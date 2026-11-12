@@ -4,12 +4,13 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links"];
+const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "agent_playbooks", "playbook_versions", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links"];
 const TOUCH = new RegExp(`from\\(\\s*["'\`](${CORE.join("|")})["'\`]`);
 const HELPER = /\b(applyScope|scopedInsertValues|resolveScope|prospectInScope)\s*[(<]/;
 
 /** file → why it may touch core tables without the helper. Every entry filters explicitly (org_id IS NULL or an id it already scoped). */
 export const ALLOWLIST: Record<string, string> = {
+  "src/lib/client-playbooks.server.ts": "runtime playbook read is pinned to the already resolved org_id and assigned_space_id, never Personal",
   "src/lib/agents/ai-block.server.ts": "account-level AI pause for the user's own personal missions (org_id IS NULL), service-side",
   "src/lib/agents/learning.server.ts": "weekly learning reads only personal outcomes (org_id IS NULL); client outcomes never feed personal notes",
   "src/lib/agents/workspace-agents.server.ts": "workspace task agents stage approvals on their own workspace mission (not prospect data), already org-checked",

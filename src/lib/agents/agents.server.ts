@@ -312,6 +312,8 @@ export async function buildContext(userId: string, prospectId: string | null, mi
   const { getKnowledgeContext } = await import("../knowledge-context.server");
   // Knowledge K2: the owner's own knowledge in this prospect's scope (company + its client only).
   const knowledge = await getKnowledgeContext({ userId, workspaceId: prospect.workspace_id ?? null, scope, task: "agent", query: [prospect.business_name, prospect.industry, prospect.city, prospect.recommended_service].filter(Boolean).join(" ") });
+  const { clientPlaybookPrompt } = await import("../client-playbooks.server");
+  const playbook = await clientPlaybookPrompt(scope);
   const contacts = (leads.data ?? []).map((l) => ({ ...l, email: l.revealed ? l.email : null }));
   const lines = [
     "=== PROSPECT ===",
@@ -325,6 +327,7 @@ export async function buildContext(userId: string, prospectId: string | null, mi
     "=== CONFIRMED SERVICES (recommend only these) ===",
     clip(svc.data ?? [], 2500),
     knowledge.prompt || "=== BUSINESS KNOWLEDGE ===\nnone confirmed yet",
+    playbook,
     "=== PAST OUTREACH ===",
     clip(out.data ?? [], 1500),
     "=== PIPELINE ACTIVITY ===",
@@ -826,7 +829,9 @@ async function buildAccountContext(userId: string, missionId?: string, account: 
   const queue=buildQueue({prospects,activities:(a.data??[]).filter(x=>ids.has(x.prospect_id)),missions:[],deals:[],analyses:[],signals:(s.data??[]).filter(x=>ids.has(x.prospect_id)) as never,optedOut:new Set()},new Date().toISOString());
   const { getKnowledgeContext } = await import("../knowledge-context.server");
   const knowledge = await getKnowledgeContext({ userId, workspaceId, scope: account, task: "agent", query: "ideal client disqualifiers services" });
-  return {knowledgeIds: knowledge.ids, text: (knowledge.prompt ? `${knowledge.prompt}\n` : "") + fenceUntrusted({scope:account.kind==="client"?"This client account only; personal data and other clients excluded":workspaceId?"Selected client workspace only; other clients excluded":"Company workspace only; other client workspace data excluded",prospects:prospects.map(x=>({...x,citation:`/prospects/${x.id}`})),activity:(a.data??[]).filter(x=>ids.has(x.prospect_id)),signals:(s.data??[]).filter(x=>ids.has(x.prospect_id)),brain:brain.data??[],workDesk:queue,outputs:arts.data??[]}),prospect:{business_name:"Account-wide companies",website:null}};
+  const { clientPlaybookPrompt } = await import("../client-playbooks.server");
+  const playbook = await clientPlaybookPrompt(account);
+  return {knowledgeIds: knowledge.ids, text: (knowledge.prompt ? `${knowledge.prompt}\n` : "") + (playbook ? `${playbook}\n` : "") + fenceUntrusted({scope:account.kind==="client"?"This client account only; personal data and other clients excluded":workspaceId?"Selected client workspace only; other clients excluded":"Company workspace only; other client workspace data excluded",prospects:prospects.map(x=>({...x,citation:`/prospects/${x.id}`})),activity:(a.data??[]).filter(x=>ids.has(x.prospect_id)),signals:(s.data??[]).filter(x=>ids.has(x.prospect_id)),brain:brain.data??[],workDesk:queue,outputs:arts.data??[]}),prospect:{business_name:"Account-wide companies",website:null}};
 }
 
 async function accountCitations(userId:string, scope: Scope = PERSONAL) {

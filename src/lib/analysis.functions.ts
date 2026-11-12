@@ -44,6 +44,8 @@ export const analyzeProspect = createServerFn({ method: "POST" })
     const profile = client && profileRes.data ? { ...profileRes.data, ai_context: {}, scoring_weights: null } : profileRes.data;
     const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
     const knowledge = await getKnowledgeContext({ db: r.read as never, scope: r.scope, userId, workspaceId: prospect.workspace_id ?? null, task: "analysis", query: [prospect.business_name, prospect.industry, prospect.city, prospect.country, prospect.notes].filter(Boolean).join(" ") });
+    const { clientPlaybookPrompt } = await import("./client-playbooks.server");
+    const playbook = await clientPlaybookPrompt(r.scope);
 
     const snapshot = prospect.website ? await fetchSiteSnapshot(prospect.website) : null;
 
@@ -75,7 +77,7 @@ export const analyzeProspect = createServerFn({ method: "POST" })
 
     let report;
     try {
-      const raw = await callAi({ system: ANALYST_SYSTEM_PROMPT, user: knowledge.prompt ? `${prompt}\n\n${knowledge.prompt}` : prompt, json: true });
+      const raw = await callAi({ system: ANALYST_SYSTEM_PROMPT, user: [prompt, knowledge.prompt, playbook].filter(Boolean).join("\n\n"), json: true });
       report = validateReport(extractJson(raw));
       const { filterRecommendations } = await import("./offers");
       const titles = (servicesRes.data ?? []).map((x) => x.service_name);
@@ -213,6 +215,8 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
     const { getKnowledgeContext, recordKnowledgeUse } = await import("./knowledge-context.server");
     const knowledge = await getKnowledgeContext({ db: r.read as never, scope: r.scope, userId, workspaceId: prospect.workspace_id ?? null, task: "outreach", query: [prospect.business_name, prospect.industry, data.channel, data.adjustment, prospect.recommended_service].filter(Boolean).join(" ") });
     const { outreachKnowledgeNote } = await import("./knowledge-context");
+    const { clientPlaybookPrompt } = await import("./client-playbooks.server");
+    const playbook = await clientPlaybookPrompt(r.scope);
 
     const prompt = buildOutreachPrompt({
       channel: data.channel,
@@ -228,7 +232,7 @@ export const regenerateOutreach = createServerFn({ method: "POST" })
       adjustment: data.adjustment ?? null,
        aiContext: profile?.ai_context ?? {},
        serviceDetails: servicesRes.data ?? [],
-    }) + outreachKnowledgeNote(knowledge);
+    }) + outreachKnowledgeNote(knowledge) + (playbook ? `\n\n${playbook}` : "");
 
     let content: string;
     let verification;
