@@ -23,6 +23,7 @@ import { AgencyBillingPanel, AgencyOverviewPanel, ClientAllowancesPanel } from "
 import { ClientReportsPanel } from "@/components/client-reports-panel";
 import { ClientOperationsPanel } from "@/components/client-operations";
 import { getAgencyServiceRisks } from "@/lib/agency-sla.functions";
+import { AgencyDomainCard } from "@/components/agency-domain-card";
 
 export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({ meta: [
@@ -93,6 +94,7 @@ function ClientsPage() {
       {["owner", "admin"].includes(org.role) && <Button variant={activeTab === "billing" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "billing"} onClick={() => setTab("billing")}>Rebilling</Button>}
     </div>
     {activeTab === "reports" ? <ClientReportsPanel key={org.id} orgId={org.id} role={org.role} clients={org.clients.filter(c => !c.archivedAt)} /> : activeTab === "overview" ? <AgencyOverviewPanel orgId={org.id} role={org.role} clientSources={org.clients} /> : activeTab === "billing" ? <AgencyBillingPanel orgId={org.id} clients={org.clients} /> : <>
+    {["owner", "admin"].includes(org.role) && <AgencyDomainCard orgId={org.id} />}
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <Select value={org.id} onValueChange={setOrgId}><SelectTrigger aria-label="Agency" className="sm:w-72"><SelectValue /></SelectTrigger><SelectContent>{data.orgs.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select>
       <div className="relative min-w-0 flex-1"><Search className="absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Search clients" placeholder="Search clients" className="pl-9" value={query} onChange={e => setQuery(e.target.value)} /></div>

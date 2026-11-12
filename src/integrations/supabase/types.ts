@@ -52,6 +52,53 @@ export type Database = {
           },
         ]
       }
+      agency_portal_domains: {
+        Row: {
+          created_at: string
+          created_by: string
+          domain: string
+          failure_reason: string | null
+          last_checked_at: string | null
+          org_id: string
+          status: string
+          updated_at: string
+          verification_token: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          domain: string
+          failure_reason?: string | null
+          last_checked_at?: string | null
+          org_id: string
+          status?: string
+          updated_at?: string
+          verification_token: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          domain?: string
+          failure_reason?: string | null
+          last_checked_at?: string | null
+          org_id?: string
+          status?: string
+          updated_at?: string
+          verification_token?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_portal_domains_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agency_tasks: {
         Row: {
           assignee: string | null
@@ -7027,6 +7074,10 @@ export type Database = {
         Returns: boolean
       }
       agency_client_cards: { Args: never; Returns: Json }
+      agency_domain_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
       agency_overview: { Args: { _org: string }; Returns: Json }
       agency_overview_as: {
         Args: { _org: string; _viewer: string }

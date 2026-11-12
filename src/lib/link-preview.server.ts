@@ -19,6 +19,14 @@ export const dohResolve: Resolver = async (host, signal) => {
   return [...a, ...aaaa];
 };
 
+/** TXT lookups for domain ownership use the same Workers-safe DNS-over-HTTPS provider. */
+export const dohTxtResolve = async (host: string, signal?: AbortSignal) => {
+  const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=TXT`, { headers: { accept: "application/dns-json" }, ...(signal ? { signal } : {}) });
+  if (!res.ok) throw new Error("dns_failed");
+  const body = await res.json() as { Answer?: { type: number; data: string }[] };
+  return (body.Answer ?? []).filter(answer => answer.type === 16).map(answer => answer.data);
+};
+
 const clean = (value: string | undefined, max: number) => {
   const text = (value ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
   return text ? text.slice(0, max) : null;

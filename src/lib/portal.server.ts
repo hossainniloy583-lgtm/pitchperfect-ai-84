@@ -2,8 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { resolveReportBranding } from "./agency-clients";
 import { applyScope } from "./rover-scope";
+import { brandingForHost } from "./agency-domains.server";
 
-export async function loadPortalHome(db: SupabaseClient<Database>, userId: string) {
+export async function loadPortalHome(db: SupabaseClient<Database>, userId: string, host?: string) {
   const { data: memberships, error } = await db.from("members").select("org_id,role").eq("user_id", userId).eq("role", "guest");
   if (error) throw new Error("Portal access unavailable.");
   const orgIds = (memberships ?? []).map(m => m.org_id);
@@ -42,5 +43,6 @@ export async function loadPortalHome(db: SupabaseClient<Database>, userId: strin
   const { data: messages } = channel ? await db.from("messages").select("id,body,author_id,created_at").eq("channel_id", channel.id).is("deleted_at", null).is("parent_id", null).order("created_at", { ascending: false }).limit(50) : { data: [] };
   const { loadClientReports } = await import("./client-reports.server");
   const reports = await loadClientReports(db, userId, space.org_id, space.id);
-  return { space, agencyName: agency?.name ?? "Agency", agencyLogo, branding, reports, requests: requests.data ?? [], items: items.data ?? [], tasks: tasks.data ?? [], docs: docs.data ?? [], channel: channel ?? null, messages: (messages ?? []).reverse() };
+  const hostBrand = await brandingForHost(admin, host, space.org_id);
+  return { space, agencyName: hostBrand?.name ?? agency?.name ?? "Agency", agencyLogo: hostBrand ? hostBrand.logoUrl : agencyLogo, branding, reports, requests: requests.data ?? [], items: items.data ?? [], tasks: tasks.data ?? [], docs: docs.data ?? [], channel: channel ?? null, messages: (messages ?? []).reverse() };
 }

@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleButton } from "@/components/google-button";
+import { getHostAgencyBranding } from "@/lib/agency-domains.functions";
 
 export const Route = createFileRoute("/login")({
+  loader: () => getHostAgencyBranding({ data: {} }),
   head: () => ({
     meta: [
       { title: "Sign in — Rover" },
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const hostBranding = Route.useLoaderData();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,6 +53,7 @@ function LoginPage() {
 
   return (
     <AuthShell
+      branding={hostBranding}
       title="Sign in"
       subtitle="Pick up where you left off with your prospects."
       footer={

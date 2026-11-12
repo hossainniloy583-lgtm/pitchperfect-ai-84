@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { guestOnly } from "./portal";
@@ -11,7 +12,7 @@ export const getPortalAccess = createServerFn({ method: "GET" }).middleware([req
 
 export const getPortalHome = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { loadPortalHome } = await import("./portal.server");
-  return loadPortalHome(context.supabase, context.userId);
+  return loadPortalHome(context.supabase, context.userId, getRequestHeader("host"));
 });
 
 const share = z.object({ orgId: z.string().uuid(), spaceId: z.string().uuid(), kind: z.enum(["leads", "drafts"]), ids: z.array(z.string().uuid()).min(1).max(500), includeContacts: z.boolean().default(false) });
