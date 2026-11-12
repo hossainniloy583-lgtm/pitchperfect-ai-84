@@ -38,6 +38,7 @@ const AUTHENTICATED_RPCS = [
   "client_sla_command", "agency_sla_cards",
   // Agency A4b: scoped sender profiles and identity assignment; domain verification stays server-owned.
   "client_sender_identity_command",
+  "hubspot_client_command",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Clients page: one caller-scoped aggregate, no per-client RPC loop or unscoped rows.

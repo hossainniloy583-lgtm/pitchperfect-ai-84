@@ -3,7 +3,7 @@
 ## Agency A4b — sending, HubSpot and portal domains
 - [x] Missed A4a court/team live group: 5 passed, 0 skipped
 - [x] 1. Client sending identities, scoped selection, verified-domain send gate and identity-bound approvals; tests, commit
-- [ ] 2. Per-client HubSpot OAuth/token vault, opt-in one-way push, mappings, idempotent manual/scheduled sync and logs; mocked tests, commit
+- [x] 2. Per-client HubSpot OAuth/token vault, opt-in one-way push, mappings, idempotent manual/scheduled sync and logs; mocked tests, commit
 - [ ] 3. Agency portal custom domain TXT verification and host branding; mocked tests, commit
 - [ ] Fixture browser flow at 1280/390, cleanup and zero fixture orgs/users
 - [ ] Final clean type/build, unit + five live groups without intervening edits, zero fixtures, commit

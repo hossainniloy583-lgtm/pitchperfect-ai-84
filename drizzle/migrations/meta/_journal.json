@@ -631,6 +631,13 @@
       "when": 1794485883147,
       "tag": "0089_a4b_sender_snapshot_binding_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1794486167388,
+      "tag": "0090_a4b_client_hubspot_sync",
+      "breakpoints": true
     }
   ]
 }

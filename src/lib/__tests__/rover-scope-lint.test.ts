@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "agent_playbooks", "playbook_versions", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links", "sender_identities"];
+const CORE = ["prospects", "analyses", "outreach_messages", "prospect_notes", "prospect_activities", "deals", "contacts", "leads", "lead_search_jobs", "lead_chats", "offers", "proof_items", "signals", "signal_monitors", "desk_alerts", "verifications", "agent_missions", "agent_tasks", "agent_messages", "agent_artifacts", "import_runs", "agent_routines", "agent_playbooks", "playbook_versions", "client_share_requests", "client_share_items", "client_reports", "client_report_schedules", "report_links", "sender_identities", "hubspot_connections", "hubspot_sync_mappings", "hubspot_sync_logs"];
 const TOUCH = new RegExp(`from\\(\\s*["'\`](${CORE.join("|")})["'\`]`);
 const HELPER = /\b(applyScope|scopedInsertValues|resolveScope|prospectInScope)\s*[(<]/;
 
@@ -18,6 +18,9 @@ export const ALLOWLIST: Record<string, string> = {
   "src/lib/channels/telegram.server.ts": "Telegram stays Personal by design; every query filters org_id IS NULL",
   "src/lib/rover-chat.server.ts": "workspace @Rover stages an approval task on its own workspace mission after the ladder/role check",
   "src/lib/workspace-brief.server.ts": "personal brief: personal artifacts (org_id IS NULL) plus client counts per space the recipient can open; counts only, no details",
+  "src/lib/hubspot.functions.ts": "every HubSpot settings/read function first calls requireAgencyManager for the exact org and space",
+  "src/lib/hubspot-sync.server.ts": "service-side push starts from an atomically claimed org/space and every CRM read is pinned to both",
+  "src/lib/hubspot-oauth.server.ts": "OAuth state and disconnect are service-only and pinned to the verified state or manager-checked exact space",
 };
 
 function walk(dir: string, out: string[] = []): string[] {

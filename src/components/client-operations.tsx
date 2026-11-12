@@ -14,18 +14,19 @@ import { Textarea } from "./ui/textarea";
 import { Checkbox } from "./ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ClientSendersTab } from "./client-senders";
+import { ClientHubSpotTab } from "./client-hubspot";
 
 type Scope = { orgId: string; spaceId: string };
-type Tab = "playbook" | "senders" | "approvals" | "guardrails";
+type Tab = "playbook" | "senders" | "hubspot" | "approvals" | "guardrails";
 type ClientPlaybook = { id: string; assigned_space_id: string | null; name: string; version: number };
 
 export function ClientOperationsPanel({ orgId, spaceId }: Scope) {
   const [tab, setTab] = useState<Tab>("playbook");
   return <section className="border-t border-border pt-4">
     <div className="flex flex-wrap gap-1" role="tablist" aria-label="Client operations">
-      {(["playbook", "senders", "approvals", "guardrails"] as const).map(value => <Button key={value} size="sm" role="tab" aria-selected={tab === value} variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>{value === "playbook" ? "Playbook" : value === "senders" ? "Senders" : value === "approvals" ? "Approvals" : "Guardrails"}</Button>)}
+      {(["playbook", "senders", "hubspot", "approvals", "guardrails"] as const).map(value => <Button key={value} size="sm" role="tab" aria-selected={tab === value} variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>{value === "playbook" ? "Playbook" : value === "senders" ? "Senders" : value === "hubspot" ? "HubSpot" : value === "approvals" ? "Approvals" : "Guardrails"}</Button>)}
     </div>
-    <div className="mt-4">{tab === "playbook" ? <PlaybookTab orgId={orgId} spaceId={spaceId} /> : tab === "senders" ? <ClientSendersTab orgId={orgId} spaceId={spaceId} /> : tab === "approvals" ? <ApprovalsTab orgId={orgId} spaceId={spaceId} /> : <GuardrailsTab orgId={orgId} spaceId={spaceId} />}</div>
+    <div className="mt-4">{tab === "playbook" ? <PlaybookTab orgId={orgId} spaceId={spaceId} /> : tab === "senders" ? <ClientSendersTab orgId={orgId} spaceId={spaceId} /> : tab === "hubspot" ? <ClientHubSpotTab orgId={orgId} spaceId={spaceId} /> : tab === "approvals" ? <ApprovalsTab orgId={orgId} spaceId={spaceId} /> : <GuardrailsTab orgId={orgId} spaceId={spaceId} />}</div>
   </section>;
 }
 

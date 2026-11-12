@@ -45,6 +45,7 @@ import { Route as ApiPublicInboxDueRunnerRouteImport } from './routes/api/public
 import { Route as ApiPublicRoutinesRunnerRouteImport } from './routes/api/public/routines-runner'
 import { Route as ApiPublicTeamBackgroundRouteImport } from './routes/api/public/team-background'
 import { Route as ApiPublicTelegramRouteImport } from './routes/api/public/telegram'
+import { Route as ApiPublicHubspotCallbackRouteImport } from './routes/api/public/hubspot/callback'
 import { Route as AuthenticatedProspectsIdAgentsMissionIdRouteImport } from './routes/_authenticated/prospects_.$id.agents.$missionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -229,6 +230,12 @@ const ApiPublicTelegramRoute = ApiPublicTelegramRouteImport.update({
   path: '/api/public/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHubspotCallbackRoute =
+  ApiPublicHubspotCallbackRouteImport.update({
+    id: '/api/public/hubspot/callback',
+    path: '/api/public/hubspot/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedProspectsIdAgentsMissionIdRoute =
   AuthenticatedProspectsIdAgentsMissionIdRouteImport.update({
     id: '/prospects_/$id/agents/$missionId',
@@ -272,6 +279,7 @@ export interface FileRoutesByFullPath {
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
+  '/api/public/hubspot/callback': typeof ApiPublicHubspotCallbackRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRoutesByTo {
@@ -310,6 +318,7 @@ export interface FileRoutesByTo {
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
+  '/api/public/hubspot/callback': typeof ApiPublicHubspotCallbackRoute
   '/prospects/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRoutesById {
@@ -350,6 +359,7 @@ export interface FileRoutesById {
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
   '/api/public/telegram': typeof ApiPublicTelegramRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
+  '/api/public/hubspot/callback': typeof ApiPublicHubspotCallbackRoute
   '/_authenticated/prospects_/$id/agents/$missionId': typeof AuthenticatedProspectsIdAgentsMissionIdRoute
 }
 export interface FileRouteTypes {
@@ -390,6 +400,7 @@ export interface FileRouteTypes {
     | '/api/public/team-background'
     | '/api/public/telegram'
     | '/prospects/'
+    | '/api/public/hubspot/callback'
     | '/prospects/$id/agents/$missionId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -428,6 +439,7 @@ export interface FileRouteTypes {
     | '/api/public/team-background'
     | '/api/public/telegram'
     | '/prospects'
+    | '/api/public/hubspot/callback'
     | '/prospects/$id/agents/$missionId'
   id:
     | '__root__'
@@ -467,6 +479,7 @@ export interface FileRouteTypes {
     | '/api/public/team-background'
     | '/api/public/telegram'
     | '/_authenticated/prospects/'
+    | '/api/public/hubspot/callback'
     | '/_authenticated/prospects_/$id/agents/$missionId'
   fileRoutesById: FileRoutesById
 }
@@ -491,6 +504,7 @@ export interface RootRouteChildren {
   ApiPublicRoutinesRunnerRoute: typeof ApiPublicRoutinesRunnerRoute
   ApiPublicTeamBackgroundRoute: typeof ApiPublicTeamBackgroundRoute
   ApiPublicTelegramRoute: typeof ApiPublicTelegramRoute
+  ApiPublicHubspotCallbackRoute: typeof ApiPublicHubspotCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -747,6 +761,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hubspot/callback': {
+      id: '/api/public/hubspot/callback'
+      path: '/api/public/hubspot/callback'
+      fullPath: '/api/public/hubspot/callback'
+      preLoaderRoute: typeof ApiPublicHubspotCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/prospects_/$id/agents/$missionId': {
       id: '/_authenticated/prospects_/$id/agents/$missionId'
       path: '/prospects/$id/agents/$missionId'
@@ -822,6 +843,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRoutinesRunnerRoute: ApiPublicRoutinesRunnerRoute,
   ApiPublicTeamBackgroundRoute: ApiPublicTeamBackgroundRoute,
   ApiPublicTelegramRoute: ApiPublicTelegramRoute,
+  ApiPublicHubspotCallbackRoute: ApiPublicHubspotCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

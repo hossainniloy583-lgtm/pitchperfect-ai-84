@@ -2925,6 +2925,297 @@ export type Database = {
         }
         Relationships: []
       }
+      hubspot_connections: {
+        Row: {
+          connected_by: string | null
+          created_at: string
+          last_scheduled_at: string | null
+          lease_expires_at: string | null
+          org_id: string
+          portal_id: string | null
+          portal_label: string | null
+          space_id: string
+          status: string
+          sync_enabled: boolean
+          updated_at: string
+        }
+        Insert: {
+          connected_by?: string | null
+          created_at?: string
+          last_scheduled_at?: string | null
+          lease_expires_at?: string | null
+          org_id: string
+          portal_id?: string | null
+          portal_label?: string | null
+          space_id: string
+          status?: string
+          sync_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          connected_by?: string | null
+          created_at?: string
+          last_scheduled_at?: string | null
+          lease_expires_at?: string | null
+          org_id?: string
+          portal_id?: string | null
+          portal_label?: string | null
+          space_id?: string
+          status?: string
+          sync_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hubspot_connections_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hubspot_connections_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: true
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hubspot_credentials: {
+        Row: {
+          access_token: string
+          expires_at: string
+          org_id: string
+          refresh_token: string
+          space_id: string
+          updated_at: string
+        }
+        Insert: {
+          access_token: string
+          expires_at: string
+          org_id: string
+          refresh_token: string
+          space_id: string
+          updated_at?: string
+        }
+        Update: {
+          access_token?: string
+          expires_at?: string
+          org_id?: string
+          refresh_token?: string
+          space_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hubspot_credentials_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hubspot_credentials_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: true
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hubspot_external_ids: {
+        Row: {
+          entity_kind: string
+          external_id: string
+          local_id: string
+          org_id: string
+          payload_hash: string
+          space_id: string
+          synced_at: string
+        }
+        Insert: {
+          entity_kind: string
+          external_id: string
+          local_id: string
+          org_id: string
+          payload_hash: string
+          space_id: string
+          synced_at?: string
+        }
+        Update: {
+          entity_kind?: string
+          external_id?: string
+          local_id?: string
+          org_id?: string
+          payload_hash?: string
+          space_id?: string
+          synced_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hubspot_external_ids_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hubspot_external_ids_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hubspot_oauth_states: {
+        Row: {
+          created_at: string
+          expires_at: string
+          org_id: string
+          space_id: string
+          state_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          org_id: string
+          space_id: string
+          state_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          org_id?: string
+          space_id?: string
+          state_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hubspot_oauth_states_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hubspot_oauth_states_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hubspot_sync_logs: {
+        Row: {
+          company_count: number
+          contact_count: number
+          created_at: string
+          deal_count: number
+          error_count: number
+          errors: string[]
+          finished_at: string | null
+          id: string
+          org_id: string
+          space_id: string
+          status: string
+          trigger_kind: string
+        }
+        Insert: {
+          company_count?: number
+          contact_count?: number
+          created_at?: string
+          deal_count?: number
+          error_count?: number
+          errors?: string[]
+          finished_at?: string | null
+          id?: string
+          org_id: string
+          space_id: string
+          status?: string
+          trigger_kind: string
+        }
+        Update: {
+          company_count?: number
+          contact_count?: number
+          created_at?: string
+          deal_count?: number
+          error_count?: number
+          errors?: string[]
+          finished_at?: string | null
+          id?: string
+          org_id?: string
+          space_id?: string
+          status?: string
+          trigger_kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hubspot_sync_logs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hubspot_sync_logs_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hubspot_sync_mappings: {
+        Row: {
+          hubspot_stage: string
+          org_id: string
+          outcome: string
+          space_id: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          hubspot_stage: string
+          org_id: string
+          outcome: string
+          space_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          hubspot_stage?: string
+          org_id?: string
+          outcome?: string
+          space_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hubspot_sync_mappings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hubspot_sync_mappings_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       import_runs: {
         Row: {
           created: number
@@ -6893,6 +7184,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      hubspot_client_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
       }
       inbox_command: { Args: { _action: string; _data: Json }; Returns: Json }
       inbox_due_reminders: { Args: { _limit?: number }; Returns: number }
