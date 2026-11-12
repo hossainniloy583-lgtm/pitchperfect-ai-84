@@ -61,3 +61,23 @@ export async function chargeUsage<T>(scope: Scope, userId: string, kind: UsageKi
   void scope; // same key in every scope: moving a prospect never makes an operation billable twice
   return chargeOnce(userId, kind, key, ref, work);
 }
+
+/**
+ * Background work (crons, runners) has no caller session: before acting in a client account, re-check that the
+ * person who created the work is still staff on that client (never a guest) and the client is not archived.
+ * Personal work is always allowed. Fails closed on any error.
+ */
+export async function creatorStillOnClient(scope: Scope, userId: string): Promise<boolean> {
+  if (scope.kind !== "client") return true;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as Db;
+    const [{ data: ok, error }, { data: space }] = await Promise.all([
+      db.rpc("work_person_access", { _org: scope.orgId, _space: scope.spaceId, _user: userId, _allow_guest: false }),
+      db.from("spaces").select("archived_at").eq("id", scope.spaceId).eq("org_id", scope.orgId).maybeSingle(),
+    ]);
+    return !error && ok === true && Boolean(space) && !(space as { archived_at: string | null }).archived_at;
+  } catch {
+    return false;
+  }
+}

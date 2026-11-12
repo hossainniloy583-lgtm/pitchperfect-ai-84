@@ -61,8 +61,14 @@ export const savePlaybook = createServerFn({ method: "POST" }).middleware([requi
 export const savePlaybookFromMission = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((d) => z.object({ mission_id: z.string().uuid(), name: z.string().trim().min(1).max(NAME_MAX), description: z.string().trim().max(DESCRIPTION_MAX).optional() }).parse(d)).handler(async ({ data, context }) => {
   const { enforceRateLimit } = await import("./rate-limit.server");
   await enforceRateLimit(context.userId, "write");
-  const { data: mission } = await context.supabase.from("agent_missions").select("id,title,plan,status").eq("id", data.mission_id).eq("user_id", context.userId).is("org_id", null).maybeSingle();
-  if (!mission) throw new Error("Mission not found.");
+  // Playbooks are the user's own reusable method. The mission is read inside the current account (Personal or a
+  // client the caller can open); only its plan steps come back, as a draft the user reviews before saving.
+  const { resolveScope, applyScope } = await import("./rover-scope.server");
+  const r = await resolveScope(context, undefined, "read");
+  const { data: mission } = await applyScope(r.read.from("agent_missions").select("id,title,plan,status,user_id").eq("id", data.mission_id), r.scope, context.userId).maybeSingle();
+  if (!mission) throw new Error("Mission not found in this account.");
+  // In a client account only missions you started become your playbooks: a colleague's plan is theirs to reuse.
+  if (mission.user_id !== context.userId) throw new Error("Only missions you started can become your playbooks.");
   if (mission.status !== "completed") throw new Error("Only completed missions can become playbooks.");
   const steps = stepsFromPlan(mission.plan as { steps?: { agent: string; instruction: string }[] });
   if (!steps.length) throw new Error("This mission's plan has no reusable steps.");

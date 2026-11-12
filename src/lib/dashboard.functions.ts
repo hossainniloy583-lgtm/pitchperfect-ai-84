@@ -17,11 +17,16 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     return { rangeDays: parsed.rangeDays as RangeDays, workspaceId: parsed.workspaceId ?? null };
   })
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    let pq = supabase
+    const { userId } = context;
+    // Agency A1b: the Dashboard shows the current account (Personal or one client). Plan usage stays the acting user's.
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, undefined, "read");
+    const supabase = r.read;
+    const own = <Q,>(q: Q) => applyScope(q, r.scope, userId);
+    if (data.workspaceId && r.scope.kind === "client") throw new Error("Client accounts don't use legacy client workspaces.");
+    let pq = own(supabase
       .from("prospects")
-      .select("id, created_at, updated_at, status, opportunity_score, stage_changed_at, industry, country, recommended_service")
-      .eq("user_id", userId).is("org_id", null);
+      .select("id, created_at, updated_at, status, opportunity_score, stage_changed_at, industry, country, recommended_service"));
     if (data.workspaceId) pq = pq.eq("workspace_id", data.workspaceId);
     const { data: prospectRows, error } = await pq;
     if (error) throw new Error("Could not load your analytics.");
@@ -29,11 +34,11 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     const ids = new Set(prospects.map((p) => p.id));
 
     const [actsRes, analysesRes, missionsRes, usageRes, identitiesRes] = await Promise.all([
-      supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at").eq("user_id", userId).is("org_id", null).in("kind", ["contact", "sent", "outreach", "stage", "reply"]),
-      supabase.from("analyses").select("prospect_id, created_at").eq("user_id", userId).is("org_id", null).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
-      supabase.from("agent_missions").select("id, prospect_id").eq("user_id", userId).is("org_id", null).neq("kind", "court"),
-      supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
-      supabase.from("agent_identity_overrides").select("agent_id,display_name,role_label,enabled").eq("user_id", userId),
+      own(supabase.from("prospect_activities").select("prospect_id, kind, channel, detail, created_at")).in("kind", ["contact", "sent", "outreach", "stage", "reply"]),
+      own(supabase.from("analyses").select("prospect_id, created_at")).gte("created_at", new Date(Date.now() - 85 * DAY).toISOString()),
+      own(supabase.from("agent_missions").select("id, prospect_id")).neq("kind", "court"),
+      context.supabase.from("usage_periods").select("analyses_used, analysis_limit, lead_reveals_used, lead_reveal_limit, outreach_used, billing_period").eq("user_id", userId).eq("billing_period", new Date().toISOString().slice(0, 7)).maybeSingle(),
+      context.supabase.from("agent_identity_overrides").select("agent_id,display_name,role_label,enabled").eq("user_id", userId),
     ]);
     if ([actsRes, analysesRes, missionsRes, usageRes, identitiesRes].some((r) => r.error)) throw new Error("Could not load your analytics. Please retry.");
     const acts = ((actsRes.data ?? []) as DashActivity[]).filter((a) => ids.has(a.prospect_id));
@@ -89,8 +94,8 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     let teamWork = { agents: [] as { agent: string; name: string; tasks: number }[], checked: 0, sentBack: 0 };
     if (missionIds.length) {
       const [tasksRes, artsRes] = await Promise.all([
-        supabase.from("agent_tasks").select("agent, mission_id").eq("user_id", userId).is("org_id", null).eq("status", "completed").in("mission_id", missionIds.slice(0, 500)),
-        supabase.from("agent_artifacts").select("verdict, status").eq("user_id", userId).is("org_id", null).in("mission_id", missionIds.slice(0, 500)),
+        own(supabase.from("agent_tasks").select("agent, mission_id")).eq("status", "completed").in("mission_id", missionIds.slice(0, 500)),
+        own(supabase.from("agent_artifacts").select("verdict, status")).in("mission_id", missionIds.slice(0, 500)),
       ]);
       const per = new Map<string, number>();
       for (const t of tasksRes.data ?? []) per.set(t.agent, (per.get(t.agent) ?? 0) + 1);

@@ -9,6 +9,14 @@ async function assertWorkspace(supabase: { from: (t: string) => any }, userId: s
   if (!data) throw new Error("Client not found.");
 }
 
+/** Agency A1b: the Offers editor works in the current account (Personal or one client). Client writes run on the
+ * service client only after resolveScope's role check; legacy client workspaces are Personal-only. */
+async function scoped(context: { supabase: unknown; userId: string }, action: "read" | "create" | "edit" | "delete") {
+  const m = await import("./rover-scope.server");
+  const r = await m.resolveScope(context, undefined, action);
+  return { r, own: <Q,>(q: Q) => m.applyScope(q, r.scope, context.userId), cols: () => m.scopedInsertValues(r.scope, context.userId) };
+}
+
 async function adminDb() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
@@ -18,11 +26,13 @@ export const listOffers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
+    const { r, own } = await scoped(context, "read");
+    const client = r.scope.kind === "client";
     const [offers, ws] = await Promise.all([
-      supabase.from("offers").select("id,lineage_id,version,status,title,workspace_id,template_id,fields,updated_at").eq("user_id", userId).is("org_id", null).eq("is_current", true).neq("status", "archived").order("created_at"),
-      supabase.from("client_workspaces").select("id,name,color").eq("user_id", userId).order("created_at"),
+      own(r.read.from("offers").select("id,lineage_id,version,status,title,workspace_id,template_id,fields,updated_at")).eq("is_current", true).neq("status", "archived").order("created_at"),
+      client ? Promise.resolve({ data: [] }) : supabase.from("client_workspaces").select("id,name,color").eq("user_id", userId).order("created_at"),
     ]);
-    return { offers: offers.data ?? [], workspaces: ws.data ?? [] };
+    return { offers: (offers.data ?? []) as { id: string; lineage_id: string; version: number; status: string; title: string; workspace_id: string | null; template_id: string | null; fields: unknown; updated_at: string }[], workspaces: (ws.data ?? []) as { id: string; name: string; color: string | null }[], client };
   });
 
 const saveInput = z.object({
@@ -42,6 +52,8 @@ export const saveOffer = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(userId, "write");
+    const { r, own, cols } = await scoped(context, data.lineage_id ? "edit" : "create");
+    if (data.workspace_id && r.scope.kind === "client") throw new Error("Client accounts don't use legacy client workspaces.");
     await assertWorkspace(supabase, userId, data.workspace_id);
     const template = data.template_id && OFFER_TEMPLATES.some((t) => t.id === data.template_id) ? data.template_id : null;
     const db = await adminDb();
@@ -50,16 +62,16 @@ export const saveOffer = createServerFn({ method: "POST" })
     let lineage: string | undefined;
     let prevStatus = "draft";
     if (data.lineage_id) {
-      const { data: cur } = await db.from("offers").select("id,version,status").eq("lineage_id", data.lineage_id).eq("user_id", userId).is("org_id", null).eq("is_current", true).maybeSingle();
+      const { data: cur } = await own(db.from("offers").select("id,version,status").eq("lineage_id", data.lineage_id)).eq("is_current", true).maybeSingle();
       if (!cur) throw new Error("Offer not found.");
-      await db.from("offers").update({ is_current: false }).eq("id", cur.id).eq("user_id", userId).is("org_id", null);
+      await own(db.from("offers").update({ is_current: false }).eq("id", cur.id));
       version = cur.version + 1;
       lineage = data.lineage_id;
       prevStatus = cur.status;
     }
     const status = data.confirm ? "confirmed" : prevStatus === "confirmed" ? "confirmed" : "draft";
     const { error } = await db.from("offers").insert({
-      user_id: userId,
+      ...cols(),
       workspace_id: data.workspace_id,
       title: data.title,
       fields: fields as never,
@@ -78,8 +90,9 @@ export const setOfferStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "write");
+    const { own } = await scoped(context, data.status === "archived" ? "delete" : "edit");
     const db = await adminDb();
-    const { error } = await db.from("offers").update({ status: data.status }).eq("lineage_id", data.lineage_id).eq("user_id", context.userId).is("org_id", null).eq("is_current", true);
+    const { error } = await own(db.from("offers").update({ status: data.status }).eq("lineage_id", data.lineage_id)).eq("is_current", true);
     if (error) throw new Error("Could not update this offer.");
     return { ok: true };
   });
