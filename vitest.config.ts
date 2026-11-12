@@ -20,7 +20,7 @@ export default defineConfig(async (env) =>
         {
           extends: true,
           // One fork, one file at a time: they share the signed-in test user (agent pause, rate limits, briefs).
-          test: { name: "live", include: LIVE_TESTS, pool: "forks", poolOptions: { forks: { singleFork: true } }, fileParallelism: false, testTimeout: 300_000, hookTimeout: 120_000 },
+          test: { name: "live", include: LIVE_TESTS, globalSetup: ["src/lib/__tests__/live-global-setup.ts"], pool: "forks", poolOptions: { forks: { singleFork: true } }, fileParallelism: false, testTimeout: 300_000, hookTimeout: 120_000 },
         },
       ],
     },

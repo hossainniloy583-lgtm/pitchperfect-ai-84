@@ -214,3 +214,7 @@
 - [x] Client/agency/profile PDF branding fallback; retire the Agency task board
 - [x] Client-space Rover tab and scoped read-only @Rover answers with receipts
 - [x] Role/upload/move/branding/Rover/cleanup tests, clean typecheck/build, fixture browser checks and full suite
+
+## A1c follow-up: live-suite reliability
+- [x] Remove the two work-2a leftovers through the shared work-test cleanup and add run-scoped global fixture teardown
+- [x] Run all four live-test groups without intervening edits; confirm clean typecheck/build and zero fixture orgs

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { cleanupWorkFixtureOrgs } from "./work-test-cleanup";
 const sessionPath = `${homedir()}/.cache/lovable-auth/session.json`;
 const session = process.env["LOVABLE_BROWSER_SUPABASE_SESSION_JSON"] || (existsSync(sessionPath) ? JSON.stringify(JSON.parse(readFileSync(sessionPath, "utf8")).session) : undefined);
 it.skipIf(!session)("live work role, guest, comments, assignment, files, isolation and message conversion", async () => {
@@ -103,14 +104,11 @@ it.skipIf(!session)("live work role, guest, comments, assignment, files, isolati
       ok(await admin.from("rate_limits").delete().eq("subject", subject));
     }
   } finally {
-    if (objects.length) ok(await admin.storage.from("workspace-files").remove(objects));
-    // Delete assignments while their task still exists: the existing DELETE
-    // activity trigger requires a live parent (organization cascade does not).
-    const fixtureTasks = (await admin.from("tasks").select("id").in("org_id", [org, foreign])).data ?? [];
-    if (fixtureTasks.length) ok(await admin.from("task_assignees").delete().in("task_id", fixtureTasks.map(t => t.id)));
-    ok(await admin.from("orgs").delete().in("id", [org, foreign]));
-    expect((await admin.from("orgs").select("id").in("id", [org, foreign])).data).toEqual([]);
-    ok(await admin.from("rate_limits").delete().like("subject", `work-fixture:${org}:%`));
+    try {
+      await cleanupWorkFixtureOrgs(admin, [org, foreign], objects);
+    } finally {
+      ok(await admin.from("rate_limits").delete().like("subject", `work-fixture:${org}:%`));
+    }
   }
 }, 120000);
 it.skipIf(!session)("live getTasks counts subtasks without a tasks self-embed", async () => {
@@ -147,9 +145,6 @@ it.skipIf(!session)("live getTasks counts subtasks without a tasks self-embed", 
     const after = await loadTaskPage(client, { orgId: org, spaceId: space, listId: list.id, parentId: null, limit: 100 });
     expect(after.rows.find(r => r.id === pid)?.subtask_count).toBe(1);
   } finally {
-    const fixtureTasks = (await admin.from("tasks").select("id").eq("org_id", org)).data ?? [];
-    if (fixtureTasks.length) ok(await admin.from("task_assignees").delete().in("task_id", fixtureTasks.map(t => t.id)));
-    ok(await admin.from("orgs").delete().eq("id", org));
-    expect((await admin.from("orgs").select("id").eq("id", org)).data).toEqual([]);
+    await cleanupWorkFixtureOrgs(admin, [org]);
   }
 }, 120000);
