@@ -21,7 +21,7 @@ export const getDashboardAnalytics = createServerFn({ method: "POST" })
     // Agency A1b: the Dashboard shows the current account (Personal or one client). Plan usage stays the acting user's.
     const { resolveScope, applyScope } = await import("./rover-scope.server");
     const r = await resolveScope(context, undefined, "read");
-    const supabase = r.read;
+    const supabase = context.supabase; // read scope: resolveScope returns this same caller RLS client
     const own = <Q,>(q: Q) => applyScope(q, r.scope, userId);
     if (data.workspaceId && r.scope.kind === "client") throw new Error("Client accounts don't use legacy client workspaces.");
     let pq = own(supabase

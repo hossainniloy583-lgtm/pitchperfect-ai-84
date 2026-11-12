@@ -1,6 +1,7 @@
 import {createServerFn} from "@tanstack/react-start";
 import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
 import {z} from "zod";
+import type {TablesInsert} from "@/integrations/supabase/types";
 import {EVENT_KINDS,nextRun,canActivate,routineLimit} from "./routines";
 import {AGENTS} from "./agents/registry";
 import {localDate,safeTimeZone} from "./desk";
@@ -14,10 +15,10 @@ async function scoped(context:{supabase:unknown;userId:string},action:"read"|"cr
 export const getRoutines=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const {r:s,own}=await scoped(context,"read");const personal=s.scope.kind==="personal";
  const {agentSettings}=await import("./agents/guardrails.server");const settings=await agentSettings(context.userId);const day=localDate(new Date().toISOString(),settings.timezone);
- const [r,brief,ent,workspaces]=await Promise.all([own(s.read.from("agent_routines").select("*")).order("created_at"),personal?context.supabase.from("daily_briefs").select("*").eq("user_id",context.userId).eq("brief_date",day).maybeSingle():Promise.resolve({data:null,error:null}),(await import("./entitlements.server")).getEntitlement(context.supabase,context.userId),personal?context.supabase.from("client_workspaces").select("id,name").eq("user_id",context.userId):Promise.resolve({data:[],error:null})]);
+ const [r,brief,ent,workspaces]=await Promise.all([own(context.supabase.from("agent_routines").select("*")).order("created_at"),personal?context.supabase.from("daily_briefs").select("*").eq("user_id",context.userId).eq("brief_date",day).maybeSingle():Promise.resolve({data:null,error:null}),(await import("./entitlements.server")).getEntitlement(context.supabase,context.userId),personal?context.supabase.from("client_workspaces").select("id,name").eq("user_id",context.userId):Promise.resolve({data:[],error:null})]);
  if(r.error||brief.error||workspaces.error)throw new Error("Could not load routines.");
  const routineIds=((r.data??[]) as {id:string}[]).map(x=>x.id);
- const runs=routineIds.length?await s.read.from("routine_runs").select("*").in("routine_id",routineIds).order("started_at",{ascending:false}).limit(200):{data:[],error:null};if(runs.error)throw new Error("Could not load routines.");
+ const runs=routineIds.length?await context.supabase.from("routine_runs").select("*").in("routine_id",routineIds).order("started_at",{ascending:false}).limit(200):{data:[],error:null};if(runs.error)throw new Error("Could not load routines.");
  const {data:cfg}=await context.supabase.from("desk_settings").select("brief_time").eq("user_id",context.userId).maybeSingle();
  return {routines:r.data??[],runs:runs.data??[],brief:brief.data,settings,day,limit:routineLimit(ent.plan),brief_time:cfg?.brief_time??"08:30",workspaces:workspaces.data??[],eventsAvailable:personal};
 });
@@ -32,7 +33,7 @@ export const saveRoutine=createServerFn({method:"POST"}).middleware([requireSupa
  const {getEntitlement}=await import("./entitlements.server");const ent=await getEntitlement(context.supabase,context.userId);const {data:active}=await db.from("agent_routines").select("id").eq("user_id",context.userId).eq("status","active");if(data.status==="active"&&!canActivate(ent.plan,(active??[]).filter(x=>x.id!==data.id).length))throw new Error(`Your plan allows ${routineLimit(ent.plan)} active routines.`);
  const {agentSettings}=await import("./agents/guardrails.server");const settings=await agentSettings(context.userId);
  if(data.playbook_id){const {data:pb}=await context.supabase.from("agent_playbooks").select("id").eq("id",data.playbook_id).eq("user_id",context.userId).eq("archived",false).maybeSingle();if(!pb)throw new Error("Playbook not found.");}
- const patch={...cols(),name:data.name,agent_id:data.agent_id,instruction:data.instruction,trigger_kind:data.trigger_kind,schedule:data.schedule??{},event_kind:data.event_kind??null,scope:data.scope??{},max_runs_per_day:data.max_runs_per_day,status:data.status,playbook_id:data.playbook_id??null,...(data.status==="active"?{consecutive_failures:0,last_result:null}:{}),next_run_at:data.trigger_kind==="schedule"&&data.schedule?nextRun(data.schedule,settings.timezone,new Date().toISOString()):null};
+ const patch:TablesInsert<"agent_routines">={...cols(),name:data.name,agent_id:data.agent_id,instruction:data.instruction,trigger_kind:data.trigger_kind,schedule:data.schedule??{},event_kind:data.event_kind??null,scope:data.scope??{},max_runs_per_day:data.max_runs_per_day,status:data.status,playbook_id:data.playbook_id??null,...(data.status==="active"?{consecutive_failures:0,last_result:null}:{}),next_run_at:data.trigger_kind==="schedule"&&data.schedule?nextRun(data.schedule,settings.timezone,new Date().toISOString()):null};
  const result=data.id?await own(db.from("agent_routines").update(patch).eq("id",data.id)).select("id").single():await db.from("agent_routines").insert(patch).select("id").single();if(result.error)throw new Error("Could not save routine. Check your active routine plan limit.");return result.data as {id:string};
 });
 export const runRoutineNow=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>{const {enforceRateLimit}=await import("./rate-limit.server");await enforceRateLimit(context.userId,"agent_mission");const {r:s,own}=await scoped(context,"create");const {data:r}=await own(s.read.from("agent_routines").select("*").eq("id",data.id)).maybeSingle();if(!r)throw new Error("Routine not found in this account.");if(r.status!=="active")throw new Error("Turn this routine on before running it.");const {startRoutine}=await import("./routines.server");return startRoutine(r,`manual:${crypto.randomUUID()}`);});

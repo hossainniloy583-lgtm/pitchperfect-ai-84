@@ -12,7 +12,7 @@ export const getTeamHQ=createServerFn({method:"POST"}).middleware([requireSupaba
   // Agency A1b: Team HQ shows the current account's missions (Personal or one client). Children without their own
   // scope columns (approvals, traces) are joined to their mission and filtered by that mission's account.
   const {resolveScope,applyScope}=await import("./rover-scope.server");
-  const r=await resolveScope(context,undefined,"read");const sb=r.read,scope=r.scope;
+  const r=await resolveScope(context,undefined,"read");const sb=context.supabase,scope=r.scope; // read scope: the caller RLS client, typed
   const own=<Q,>(q:Q)=>applyScope(q,scope,uid);
   const byMission=<Q,>(q:Q):Q=>{const x=q as unknown as {eq:(c:string,v:string)=>unknown;is:(c:string,v:null)=>unknown};return (scope.kind==="client"?(x.eq("agent_missions.org_id",scope.orgId) as typeof x).eq("agent_missions.space_id",scope.spaceId):x.is("agent_missions.org_id",null)) as unknown as Q;};
   const {agentSettings}=await import("./agents/guardrails.server");

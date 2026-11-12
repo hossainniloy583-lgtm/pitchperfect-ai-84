@@ -16,13 +16,7 @@ export const ALLOWLIST: Record<string, string> = {
   "src/lib/brain.functions.ts": "Agent Studio busy count over the caller's personal tasks only (org_id IS NULL)",
   "src/lib/channels/telegram.server.ts": "Telegram stays Personal by design; every query filters org_id IS NULL",
   "src/lib/rover-chat.server.ts": "workspace @Rover stages an approval task on its own workspace mission after the ladder/role check",
-  "src/lib/playbooks.functions.ts": "TODO A1b: save-as-playbook reads a personal mission only (org_id IS NULL)",
-  "src/lib/team.functions.ts": "TODO A1b: Team HQ lists personal missions only (org_id IS NULL)",
   "src/lib/workspace-brief.server.ts": "TODO A1b: personal brief counts personal approvals only (org_id IS NULL)",
-  "src/lib/dashboard.functions.ts": "TODO A1b: Dashboard shows personal numbers only (org_id IS NULL)",
-  "src/lib/offers.functions.ts": "TODO A1b: Offers editor edits personal offers only (org_id IS NULL)",
-  "src/lib/routines.functions.ts": "TODO A1b: routines are created personal-only; reads are owner-filtered",
-  "src/lib/routines.server.ts": "TODO A1b: service runner; prospect/brief reads filter org_id IS NULL, routines are personal-only",
 };
 
 function walk(dir: string, out: string[] = []): string[] {

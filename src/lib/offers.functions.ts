@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
 import { cleanFields, OFFER_TEMPLATES } from "./offers";
 
 async function assertWorkspace(supabase: { from: (t: string) => any }, userId: string, ws: string | null) { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -29,10 +30,10 @@ export const listOffers = createServerFn({ method: "GET" })
     const { r, own } = await scoped(context, "read");
     const client = r.scope.kind === "client";
     const [offers, ws] = await Promise.all([
-      own(r.read.from("offers").select("id,lineage_id,version,status,title,workspace_id,template_id,fields,updated_at")).eq("is_current", true).neq("status", "archived").order("created_at"),
+      own(supabase.from("offers").select("id,lineage_id,version,status,title,workspace_id,template_id,fields,updated_at")).eq("is_current", true).neq("status", "archived").order("created_at"),
       client ? Promise.resolve({ data: [] }) : supabase.from("client_workspaces").select("id,name,color").eq("user_id", userId).order("created_at"),
     ]);
-    return { offers: (offers.data ?? []) as { id: string; lineage_id: string; version: number; status: string; title: string; workspace_id: string | null; template_id: string | null; fields: unknown; updated_at: string }[], workspaces: (ws.data ?? []) as { id: string; name: string; color: string | null }[], client };
+    return { offers: (offers.data ?? []) as { id: string; lineage_id: string; version: number; status: string; title: string; workspace_id: string | null; template_id: string | null; fields: Json; updated_at: string }[], workspaces: (ws.data ?? []) as { id: string; name: string; color: string | null }[], client };
   });
 
 const saveInput = z.object({
