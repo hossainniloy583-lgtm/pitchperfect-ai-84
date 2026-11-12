@@ -21,7 +21,7 @@ export async function syncClaimedHubSpot(admin: Admin, run: Run, config: HubSpot
     const { data: credential } = await admin.from("hubspot_credentials").select("*").eq("space_id", run.spaceId).single();
     if (!credential) throw new Error("HubSpot credentials are missing");
     const mock = isMockHubSpotPortal(connection.portal_id);
-    let accessToken = await openToken(credential.access_token, config.encryptionKey);
+    let accessToken = mock ? "mock-access" : await openToken(credential.access_token, config.encryptionKey);
     if (!mock && Date.parse(credential.expires_at) < Date.now() + 60_000) {
       const refreshed = await refreshHubSpotToken(await openToken(credential.refresh_token, config.encryptionKey), config);
       accessToken = refreshed.access_token;

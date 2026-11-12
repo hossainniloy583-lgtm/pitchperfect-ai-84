@@ -10,14 +10,14 @@ async function encryptionKey(secret: string) {
   return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 export async function sealToken(value: string, secret?: string) {
-  if (!secret) return value;
+  if (!secret) throw new Error("HubSpot: not configured (encryption key missing)");
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(secret), new TextEncoder().encode(value));
   return `v1:${bytesToBase64(iv)}:${bytesToBase64(new Uint8Array(encrypted))}`;
 }
 export async function openToken(value: string, secret?: string) {
-  if (!value.startsWith("v1:")) return value;
-  if (!secret) throw new Error("HubSpot token encryption key is missing");
+  if (!secret) throw new Error("HubSpot: not configured (encryption key missing)");
+  if (!value.startsWith("v1:")) throw new Error("HubSpot tokens are not encrypted; reconnect HubSpot");
   const [, iv, payload] = value.split(":");
   if (!iv || !payload) throw new Error("Invalid encrypted HubSpot token");
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(iv) }, await encryptionKey(secret), base64ToBytes(payload));

@@ -16,13 +16,14 @@ export const getHubSpotClient = createServerFn({ method: "GET" }).middleware([re
     context.supabase.from("hubspot_sync_mappings").select("outcome,hubspot_stage").eq("space_id", data.spaceId),
     context.supabase.from("hubspot_sync_logs").select("id,trigger_kind,status,company_count,contact_count,deal_count,error_count,errors,created_at,finished_at").eq("space_id", data.spaceId).order("created_at", { ascending: false }).limit(10),
   ]);
-  return { configured: Boolean(process.env["HUBSPOT_CLIENT_ID"] && process.env["HUBSPOT_CLIENT_SECRET"]), connection, mappings: mappings ?? [], logs: logs ?? [] };
+  return { configured: Boolean(process.env["HUBSPOT_CLIENT_ID"] && process.env["HUBSPOT_CLIENT_SECRET"] && process.env["HUBSPOT_TOKEN_ENCRYPTION_KEY"]), encryptionConfigured: Boolean(process.env["HUBSPOT_TOKEN_ENCRYPTION_KEY"]), connection, mappings: mappings ?? [], logs: logs ?? [] };
 });
 
 export const startHubSpotOAuth = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(scopeSchema).handler(async ({ data, context }) => {
   await manager(context, data);
   const clientId = process.env["HUBSPOT_CLIENT_ID"], clientSecret = process.env["HUBSPOT_CLIENT_SECRET"];
   if (!clientId || !clientSecret) return { configured: false as const, url: null };
+  if (!process.env["HUBSPOT_TOKEN_ENCRYPTION_KEY"]) return { configured: false as const, url: null };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const raw = new Uint8Array(32); crypto.getRandomValues(raw);
   const state = btoa(Array.from(raw, b => String.fromCharCode(b)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");

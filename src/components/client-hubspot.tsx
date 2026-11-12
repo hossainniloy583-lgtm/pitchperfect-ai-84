@@ -25,7 +25,7 @@ export function ClientHubSpotTab({ orgId, spaceId }: { orgId: string; spaceId: s
   const connected = data?.connection?.status === "connected";
   return <div className="space-y-6">
     <div><h3 className="font-semibold">HubSpot sync</h3><p className="text-sm text-muted-foreground">Opt-in, one-way push for this client only: prospects to companies, contacts to contacts, and deals with your stage mappings.</p></div>
-    {!data?.configured && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">HubSpot: not configured (app credentials missing)</p>}
+    {!data?.configured && <div className="space-y-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm"><p>HubSpot: not configured (app credentials missing)</p>{data?.encryptionConfigured === false && <p>HubSpot: not configured (encryption key missing)</p>}</div>}
     <div className="flex flex-wrap items-center gap-3">
       <Badge variant={connected ? "default" : "secondary"}>{connected ? "Connected" : "Not connected"}</Badge>
       {data?.connection?.portal_label && <span className="text-sm">{data.connection.portal_label}</span>}

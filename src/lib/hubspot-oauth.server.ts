@@ -5,6 +5,7 @@ import { isMockHubSpotPortal } from "./hubspot";
 
 type Admin = SupabaseClient<Database>;
 export async function completeHubSpotOAuth(admin: Admin, code: string, state: string, redirectUri: string, config: HubSpotConfig) {
+  if (!config.encryptionKey) throw new Error("HubSpot: not configured (encryption key missing)");
   const stateHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(state));
   const hash = Array.from(new Uint8Array(stateHash), b => b.toString(16).padStart(2, "0")).join("");
   const { data: saved } = await admin.from("hubspot_oauth_states").update({ used_at: new Date().toISOString() }).eq("state_hash", hash).is("used_at", null).gt("expires_at", new Date().toISOString()).select("org_id,space_id").maybeSingle();

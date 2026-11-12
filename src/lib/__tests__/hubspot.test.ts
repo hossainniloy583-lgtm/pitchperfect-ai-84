@@ -26,7 +26,9 @@ describe("HubSpot client boundaries", () => {
     expect(sealed).not.toContain("refresh-secret");
     expect(sealed.startsWith("v1:")).toBe(true);
     await expect(openToken(sealed, "test-encryption-key")).resolves.toBe("refresh-secret");
-    await expect(openToken(sealed)).rejects.toThrow("encryption key is missing");
+    await expect(openToken(sealed)).rejects.toThrow("HubSpot: not configured (encryption key missing)");
+    await expect(sealToken("must-not-be-plaintext")).rejects.toThrow("HubSpot: not configured (encryption key missing)");
+    await expect(openToken("legacy-plaintext", "test-encryption-key")).rejects.toThrow("not encrypted");
   });
 
   it("mocks OAuth exchange and refresh without exposing app credentials in URLs", async () => {
