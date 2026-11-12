@@ -5,6 +5,8 @@
 - [x] Snapshot-only guest portal, branding fallback, shared docs/tasks/chat; guest shell redirect and server endpoint/core read restrictions
 - [x] Staff share lead/draft snapshots; hash-bound guest decisions, internal rejection notes and staff notices; fixture browser 1280/390
 - [ ] Report snapshots, draft-only scheduling, PDF and revocable public links
+- [ ] Harden explicit snapshot item RLS and test direct foreign/unshared guest reads
+- [ ] Final unit + four live groups with no edits between; report browser flow and fixture cleanup
 - [x] Priority security tests and approval browser checks; fixture cleanup required after final suites
 - [ ] Reports-dependent browser steps: create/share monthly report, guest PDF, public link/revoke (blocked on report implementation)
 

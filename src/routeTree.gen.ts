@@ -34,6 +34,7 @@ import { Route as AuthenticatedUsageRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedVerifierRouteImport } from './routes/_authenticated/verifier'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as ReportTokenRouteImport } from './routes/report.$token'
 import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authenticated/prospects.index'
 import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
 import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authenticated/prospects.new'
@@ -170,6 +171,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportTokenRoute = ReportTokenRouteImport.update({
+  id: '/report/$token',
+  path: '/report/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProspectsIndexRoute =
   AuthenticatedProspectsIndexRouteImport.update({
     id: '/prospects/',
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/verifier': typeof AuthenticatedVerifierRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/report/$token': typeof ReportTokenRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
@@ -292,6 +299,7 @@ export interface FileRoutesByTo {
   '/verifier': typeof AuthenticatedVerifierRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/report/$token': typeof ReportTokenRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
@@ -331,6 +339,7 @@ export interface FileRoutesById {
   '/_authenticated/verifier': typeof AuthenticatedVerifierRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/report/$token': typeof ReportTokenRoute
   '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
@@ -370,6 +379,7 @@ export interface FileRouteTypes {
     | '/verifier'
     | '/workspace'
     | '/auth/callback'
+    | '/report/$token'
     | '/prospects/$id'
     | '/prospects/new'
     | '/api/public/agents-runner'
@@ -407,6 +417,7 @@ export interface FileRouteTypes {
     | '/verifier'
     | '/workspace'
     | '/auth/callback'
+    | '/report/$token'
     | '/prospects/$id'
     | '/prospects/new'
     | '/api/public/agents-runner'
@@ -445,6 +456,7 @@ export interface FileRouteTypes {
     | '/_authenticated/verifier'
     | '/_authenticated/workspace'
     | '/auth/callback'
+    | '/report/$token'
     | '/_authenticated/prospects/$id'
     | '/_authenticated/prospects/new'
     | '/api/public/agents-runner'
@@ -471,6 +483,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ReportTokenRoute: typeof ReportTokenRoute
   ApiPublicAgentsRunnerRoute: typeof ApiPublicAgentsRunnerRoute
   ApiPublicDemoRoute: typeof ApiPublicDemoRoute
   ApiPublicDeskRunnerRoute: typeof ApiPublicDeskRunnerRoute
@@ -657,6 +670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/report/$token': {
+      id: '/report/$token'
+      path: '/report/$token'
+      fullPath: '/report/$token'
+      preLoaderRoute: typeof ReportTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/prospects/': {
       id: '/_authenticated/prospects/'
       path: '/prospects'
@@ -794,6 +814,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ReportTokenRoute: ReportTokenRoute,
   ApiPublicAgentsRunnerRoute: ApiPublicAgentsRunnerRoute,
   ApiPublicDemoRoute: ApiPublicDemoRoute,
   ApiPublicDeskRunnerRoute: ApiPublicDeskRunnerRoute,

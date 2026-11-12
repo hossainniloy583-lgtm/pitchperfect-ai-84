@@ -43,6 +43,12 @@ it.skipIf(!configured)("A3 snapshots: staff share, guest isolation, hash binding
     ok(await share("leads", [pa])); ok(await share("drafts", [d1, d2]));
     const hidden = await admin.from("client_share_requests").insert({ org_id: org, space_id: A, created_by: owner, kind: "leads", title: "UNSHARED" }).select("id").single(); ok(hidden);
     const foreign = await admin.from("client_share_requests").insert({ org_id: org, space_id: B, created_by: owner, kind: "leads", title: "FOREIGN", shared_at: new Date().toISOString() }).select("id").single(); ok(foreign);
+    if (!hidden.data || !foreign.data) throw new Error("Isolation request fixtures missing");
+    const unsharedItem = crypto.randomUUID(), foreignItem = crypto.randomUUID();
+    ok(await admin.from("client_share_items").insert([{ id: unsharedItem, request_id: hidden.data.id, org_id: org, space_id: A, source_id: pa, snapshot: { company: "UNSHARED ITEM" } }, { id: foreignItem, request_id: foreign.data.id, org_id: org, space_id: B, source_id: pb, snapshot: { company: "FOREIGN ITEM" } }]));
+    for (const id of [unsharedItem, foreignItem]) {
+      const direct = await client.from("client_share_items").select("*").eq("id", id); ok(direct); expect(direct.data).toEqual([]);
+    }
     for (const table of ["prospects", "analyses", "outreach_messages", "contacts", "prospect_notes", "prospect_activities", "deals", "leads", "verifications"] as const) {
       const result = await client.from(table).select("id").eq("org_id", org); ok(result); expect(result.data).toEqual([]);
     }

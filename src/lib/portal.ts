@@ -7,6 +7,7 @@ export function validDecision(decision: string, comment: string): boolean {
 }
 
 export function portalFunctionAllowed(filename: string, name: string): boolean {
+  if (filename.endsWith("client-reports.functions.ts") && name === "readPublicReport") return true;
   return filename.endsWith("portal.functions.ts") && ["getPortalAccess", "getPortalHome", "decideClientShare", "sendPortalChat"].includes(name);
 }
 

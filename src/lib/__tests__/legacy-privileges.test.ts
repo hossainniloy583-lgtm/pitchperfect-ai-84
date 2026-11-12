@@ -27,6 +27,7 @@ const AUTHENTICATED_RPCS = [
   "profile_command", "revoke_workspace_invite", "search_rate_check", "set_channel_notify", "work_command",
   "work_file_command",
   "client_portal_command",
+  "client_report_command",
   // Agency A2: count-only aggregate; the function checks the caller's org/space role and returns no row bodies.
   "agency_overview",
   // Agency A1a: caller-checked move tool and house account (role checks run inside, as auth.uid())
@@ -97,6 +98,13 @@ describe.skipIf(!live)("live table privileges (every public table)", () => {
 });
 
 describe.skipIf(!live)("live function privileges", () => {
+  it("portal report tables are SELECT-only and report tokens/builders are service-only", () => {
+    for (const table of ["client_share_items", "client_reports", "client_report_schedules", "report_links"]) {
+      expect(query(`select x from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) x where has_table_privilege('authenticated','public.${table}',x)`)).toEqual([["SELECT"]]);
+      expect(query(`select has_table_privilege('anon','public.${table}','SELECT,INSERT,UPDATE,DELETE')`)).toEqual([["f"]]);
+    }
+    expect(query(`select p.proname ${FUNCS} and p.proname in ('client_report_build','read_report_link','read_report_link_at') and has_function_privilege('authenticated',p.oid,'EXECUTE')`)).toEqual([]);
+  });
   it("no SECURITY DEFINER function is executable by anon or lacks a fixed search_path", () => {
     const rows = query(`select p.proname, has_function_privilege('anon', p.oid, 'EXECUTE'),
       coalesce(array_to_string(p.proconfig, ','), '') ${FUNCS} and p.prosecdef`);

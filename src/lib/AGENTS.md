@@ -2,3 +2,4 @@
 - Client approvals run in one role-checked snapshot RPC, lock source drafts and bind the exact Court body hash; draft edits invalidate approvals.
 - Guest-only accounts are restricted by global function middleware to the portal endpoints, independently of navigation guards.
 - Rate-limit tests inject a fixed clock through a service-only seam; production always supplies database now() and keeps existing limits.
+- Reports freeze aggregate snapshots; schedules insert drafts only under a lease, public hash lookups project only counts, and browser PDFs use authorized branding.

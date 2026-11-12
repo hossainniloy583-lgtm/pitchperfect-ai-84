@@ -1719,6 +1719,118 @@ export type Database = {
           },
         ]
       }
+      client_report_schedules: {
+        Row: {
+          cadence: string
+          created_by: string
+          id: string
+          next_due_at: string
+          org_id: string
+          space_id: string
+          timezone: string
+        }
+        Insert: {
+          cadence: string
+          created_by: string
+          id?: string
+          next_due_at?: string
+          org_id: string
+          space_id: string
+          timezone?: string
+        }
+        Update: {
+          cadence?: string
+          created_by?: string
+          id?: string
+          next_due_at?: string
+          org_id?: string
+          space_id?: string
+          timezone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_report_schedules_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_report_schedules_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: true
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_reports: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          notice_task_id: string | null
+          org_id: string
+          period_end: string
+          period_kind: string
+          period_start: string
+          schedule_key: string | null
+          shared_at: string | null
+          snapshot: Json
+          space_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          notice_task_id?: string | null
+          org_id: string
+          period_end: string
+          period_kind: string
+          period_start: string
+          schedule_key?: string | null
+          shared_at?: string | null
+          snapshot: Json
+          space_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          notice_task_id?: string | null
+          org_id?: string
+          period_end?: string
+          period_kind?: string
+          period_start?: string
+          schedule_key?: string | null
+          shared_at?: string | null
+          snapshot?: Json
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_reports_notice_task_id_fkey"
+            columns: ["notice_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_reports_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_reports_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_retainers: {
         Row: {
           currency: string | null
@@ -4273,6 +4385,64 @@ export type Database = {
         }
         Relationships: []
       }
+      report_links: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          org_id: string
+          report_id: string
+          revoked_at: string | null
+          space_id: string
+          token_hash: string
+          views: number
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          org_id: string
+          report_id: string
+          revoked_at?: string | null
+          space_id: string
+          token_hash: string
+          views?: number
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          org_id?: string
+          report_id?: string
+          revoked_at?: string | null
+          space_id?: string
+          token_hash?: string
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_links_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_links_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "client_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_links_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       routine_runs: {
         Row: {
           chain_depth: number
@@ -6271,6 +6441,24 @@ export type Database = {
         Args: { _action: string; _data: Json }
         Returns: Json
       }
+      client_report_build: {
+        Args: {
+          _actor: string
+          _end: string
+          _highlights: string
+          _key?: string
+          _kind: string
+          _meetings: boolean
+          _org: string
+          _space: string
+          _start: string
+        }
+        Returns: string
+      }
+      client_report_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
       connect_command: { Args: { _action: string; _data: Json }; Returns: Json }
       consume_rate_limit: {
         Args: {
@@ -6428,6 +6616,11 @@ export type Database = {
       queue_agency_usage_alerts: {
         Args: { _ledger_id: string }
         Returns: undefined
+      }
+      read_report_link: { Args: { _hash: string }; Returns: Json }
+      read_report_link_at: {
+        Args: { _at: string; _hash: string }
+        Returns: Json
       }
       redeem_telegram_link: {
         Args: { _chat: string; _hash: string; _username: string }

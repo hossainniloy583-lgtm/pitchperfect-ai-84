@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PersonAvatar } from "@/components/person-avatar";
 import { AgencyBillingPanel, AgencyOverviewPanel, ClientAllowancesPanel } from "@/components/agency-a2-panels";
+import { ClientReportsPanel } from "@/components/client-reports-panel";
 
 export const Route = createFileRoute("/_authenticated/agency")({
   head: () => ({ meta: [
@@ -61,7 +62,7 @@ function ClientsPage() {
   const [orgId, setOrgId] = useState<string>();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"active" | "archived" | "all">("active");
-  const [tab, setTab] = useState<"overview" | "clients" | "billing">("overview");
+  const [tab, setTab] = useState<"overview" | "clients" | "billing" | "reports">("overview");
   const [createOpen, setCreateOpen] = useState(false);
   const [brandingOpen, setBrandingOpen] = useState(false);
   const [settings, setSettings] = useState<Client | null>(null);
@@ -78,14 +79,15 @@ function ClientsPage() {
   if (isLoading || !data) return <Skeleton className="h-96 w-full" />;
   if (!data.orgs.length) return <SoloAgency data={data} onCreated={openAccount} />;
   if (!org) return null;
-  const activeTab = org.role === "member" && tab !== "clients" ? "clients" : tab;
+  const activeTab = org.role === "member" && !["clients", "reports"].includes(tab) ? "clients" : tab;
   return <div className="space-y-6">
     <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Agency views">
       {["owner", "admin", "manager"].includes(org.role) && <Button variant={activeTab === "overview" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "overview"} onClick={() => setTab("overview")}>Overview</Button>}
       <Button variant={activeTab === "clients" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "clients"} onClick={() => setTab("clients")}>Clients</Button>
+      <Button variant={activeTab === "reports" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "reports"} onClick={() => setTab("reports")}>Reports</Button>
       {["owner", "admin"].includes(org.role) && <Button variant={activeTab === "billing" ? "default" : "ghost"} role="tab" aria-selected={activeTab === "billing"} onClick={() => setTab("billing")}>Rebilling</Button>}
     </div>
-    {activeTab === "overview" ? <AgencyOverviewPanel orgId={org.id} role={org.role} clientSources={org.clients} /> : activeTab === "billing" ? <AgencyBillingPanel orgId={org.id} clients={org.clients} /> : <>
+    {activeTab === "reports" ? <ClientReportsPanel key={org.id} orgId={org.id} role={org.role} clients={org.clients.filter(c => !c.archivedAt)} /> : activeTab === "overview" ? <AgencyOverviewPanel orgId={org.id} role={org.role} clientSources={org.clients} /> : activeTab === "billing" ? <AgencyBillingPanel orgId={org.id} clients={org.clients} /> : <>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <Select value={org.id} onValueChange={setOrgId}><SelectTrigger aria-label="Agency" className="sm:w-72"><SelectValue /></SelectTrigger><SelectContent>{data.orgs.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent></Select>
       <div className="relative min-w-0 flex-1"><Search className="absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Search clients" placeholder="Search clients" className="pl-9" value={query} onChange={e => setQuery(e.target.value)} /></div>

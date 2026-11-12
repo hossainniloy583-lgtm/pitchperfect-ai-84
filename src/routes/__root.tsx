@@ -80,7 +80,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ location }) => {
-    if (typeof window === "undefined" || location.pathname === "/portal") return;
+    if (typeof window === "undefined" || location.pathname === "/portal" || location.pathname.startsWith("/report/")) return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) return;
     const access = await getPortalAccess();

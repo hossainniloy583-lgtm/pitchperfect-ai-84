@@ -4,4 +4,5 @@ export const Route=createFileRoute("/api/public/routines-runner")({server:{handl
 // Workspace briefs ride the same cron-secured schedule; a failure there never blocks routines.
 const {runWorkspaceBriefs}=await import("@/lib/workspace-brief.server");const workspaceBriefs=await runWorkspaceBriefs().catch(()=>({sent:0,error:true}));
 const {runWeeklyAgencyBriefs}=await import("@/lib/agency-weekly.server");const agencyWeeklyBriefs=await runWeeklyAgencyBriefs().catch(()=>({sent:0,error:true}));
-return Response.json({ok:true,routines,briefs,workspaceBriefs,agencyWeeklyBriefs});}}}});
+const {runClientReportDrafts}=await import("@/lib/client-reports.server");const clientReports=await runClientReportDrafts().catch(()=>({drafted:0,error:true}));
+return Response.json({ok:true,routines,briefs,workspaceBriefs,agencyWeeklyBriefs,clientReports});}}}});

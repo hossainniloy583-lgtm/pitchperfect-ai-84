@@ -40,5 +40,7 @@ export async function loadPortalHome(db: SupabaseClient<Database>, userId: strin
   const branding = resolveReportBranding({ name: space.name, color: space.brand_color, logoUrl: clientLogo }, { name: agency?.name, color: agency?.brand_color, logoUrl: agencyLogo }, { name: profile?.agency_name, color: profile?.brand_color, logoUrl: profile?.brand_logo_url });
   const channel = channels.data?.[0];
   const { data: messages } = channel ? await db.from("messages").select("id,body,author_id,created_at").eq("channel_id", channel.id).is("deleted_at", null).is("parent_id", null).order("created_at", { ascending: false }).limit(50) : { data: [] };
-  return { space, agencyName: agency?.name ?? "Agency", agencyLogo, branding, requests: requests.data ?? [], items: items.data ?? [], tasks: tasks.data ?? [], docs: docs.data ?? [], channel: channel ?? null, messages: (messages ?? []).reverse() };
+  const { loadClientReports } = await import("./client-reports.server");
+  const reports = await loadClientReports(db, userId, space.org_id, space.id);
+  return { space, agencyName: agency?.name ?? "Agency", agencyLogo, branding, reports, requests: requests.data ?? [], items: items.data ?? [], tasks: tasks.data ?? [], docs: docs.data ?? [], channel: channel ?? null, messages: (messages ?? []).reverse() };
 }
