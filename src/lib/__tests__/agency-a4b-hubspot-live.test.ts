@@ -53,6 +53,13 @@ describe.skipIf(!session)("agency A4b HubSpot mocked sync (fixtures only)", () =
     await syncClaimedHubSpot(admin, await claim());
     const repeated = (await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org)).data;
     expect(repeated).toEqual(ids);
+    const { sha256 } = await import("../hubspot-api.server");
+    ok(await admin.from("suppression_entries").insert([
+      { user_id: uid, org_id: org, space_id: null, kind: "domain", value_hash: await sha256("a.example.com"), display: "a.example.com", created_by: uid },
+      { user_id: uid, org_id: org, space_id: A, kind: "email", value_hash: await sha256("alice@fixture.example"), display: "a***@fixture.example", created_by: uid },
+    ]));
+    expect(await syncClaimedHubSpot(admin, await claim())).toMatchObject({ company_count: 0, contact_count: 0, deal_count: 0, error_count: 0 });
+    expect((await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org)).data).toEqual(ids);
     const logs = (await client.from("hubspot_sync_logs").select("*").eq("space_id", A)).data;
     expect(logs!.some((log: { status: string }) => log.status === "success")).toBe(true);
     expect(JSON.stringify(logs)).not.toContain("alice@fixture.example");

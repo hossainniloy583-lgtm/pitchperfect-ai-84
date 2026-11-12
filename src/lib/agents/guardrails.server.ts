@@ -44,6 +44,10 @@ export async function enforceAction(userId: string, missionId: string, agent: st
   const settings=await agentSettings(userId);
   const client = await clientGuardrails(userId, missionId, action, opts.aiStep ?? false, opts.audit ?? {});
   const audit=client?.audit??opts.audit??{};
+  if(action==="send_message"){
+    const {data:mission}=await sb.from("agent_missions").select("prospect_id,org_id,space_id").eq("id",missionId).eq("user_id",userId).maybeSingle();
+    if(mission?.prospect_id){try{const {assertProspectNotSuppressed}=await import("../suppression.server");const scope=mission.org_id&&mission.space_id?{kind:"client" as const,orgId:mission.org_id,spaceId:mission.space_id}:{kind:"personal" as const};await assertProspectNotSuppressed(sb,scope,userId,mission.prospect_id);}catch{await auditAction(userId,missionId,agent,action,"blocked","suppressed",opts.taskId,audit);throw new GuardrailStop("blocked_by_lock","suppressed");}}
+  }
   if(settings.blocked){await auditAction(userId,missionId,agent,action,"blocked","ai_access_paused",opts.taskId,audit);throw new GuardrailStop("paused",settings.blockReason??"ai_access_paused");}
   let approval: Parameters<typeof decideAction>[0]["approval"];
   if(opts.taskId) {

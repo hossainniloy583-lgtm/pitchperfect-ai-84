@@ -127,6 +127,11 @@ export async function artifactActionForUser(context: ActionContext, data: any) {
     if (["approve","mark_sent","reveal"].includes(data.action)) {
       if (!isApprovalCurrent(art.approval_version,data.version)) throw new Error("Review the latest output version first.");
       const { prospectOptedOut }=await import("../agents/guardrails.server");
+      if (["outreach","follow_up"].includes(art.kind) && m.prospect_id) {
+        const { assertNotSuppressed, assertProspectNotSuppressed } = await import("../suppression.server");
+        await assertProspectNotSuppressed(db, r.scope, userId, m.prospect_id);
+        if (d.contact?.["email"]) await assertNotSuppressed(db, r.scope, userId, { email: d.contact["email"] });
+      }
       if (["outreach","follow_up"].includes(art.kind) && await prospectOptedOut(userId,m.prospect_id,r.scope)) throw new Error("This prospect is opted out or do-not-contact.");
     }
     if (["approve","mark_sent"].includes(data.action) && art.status === "pending" || data.action === "mark_sent") {
@@ -237,6 +242,7 @@ export async function decideAgentActionForUser(context: ActionContext, data: any
       else await db.from("agent_tasks").update({instruction:data.body.slice(0,1500)}).eq("id",a.task_id).eq("mission_id",a.mission_id);
     }
   }else{
+    if(data.action==="approve"&&a.action_type==="send_message"&&missionRow.prospect_id){const {assertProspectNotSuppressed}=await import("../suppression.server");await assertProspectNotSuppressed(db,r.scope,context.userId,missionRow.prospect_id);}
     const {data:changed,error}=await db.from("agent_action_approvals").update({status:data.action==="approve"?"approved":"rejected"}).eq("id",a.id).eq("version",a.version).eq("status","pending").select("id");if(error||!changed?.length)throw new Error("Approval changed.");
     if(data.action==="reject"&&a.task_id){await db.from("agent_tasks").update({status:"skipped"}).eq("id",a.task_id).eq("mission_id",a.mission_id);if(data.reason?.trim()){const {learnFromRejection}=await import("../agents/learning.server");const {data:taskRow}=await db.from("agent_tasks").select("agent").eq("id",a.task_id).maybeSingle();await learnFromRejection(context.userId,a.mission_id,taskRow?.agent??"writer",data.reason,null,missionRow?.prospect_id??null);}}
     await db.from("agent_missions").update({status:"running"}).eq("id",a.mission_id).eq("status","waiting_approval");

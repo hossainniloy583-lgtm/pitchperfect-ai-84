@@ -5743,6 +5743,57 @@ export type Database = {
         }
         Relationships: []
       }
+      suppression_entries: {
+        Row: {
+          created_at: string
+          created_by: string
+          display: string
+          id: string
+          kind: string
+          org_id: string | null
+          space_id: string | null
+          user_id: string
+          value_hash: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          display: string
+          id?: string
+          kind: string
+          org_id?: string | null
+          space_id?: string | null
+          user_id: string
+          value_hash: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          display?: string
+          id?: string
+          kind?: string
+          org_id?: string | null
+          space_id?: string | null
+          user_id?: string
+          value_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suppression_entries_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suppression_entries_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_activity: {
         Row: {
           actor_id: string | null
@@ -7503,6 +7554,24 @@ export type Database = {
           _extra: Json
           _key: string
           _prospect: string
+          _user: string
+        }
+        Returns: string
+      }
+      suppression_assert_prospect: {
+        Args: { _org: string; _prospect: string; _space: string; _user: string }
+        Returns: undefined
+      }
+      suppression_command: {
+        Args: { _action: string; _data: Json }
+        Returns: Json
+      }
+      suppression_match: {
+        Args: {
+          _domain: string
+          _email: string
+          _org: string
+          _space: string
           _user: string
         }
         Returns: string

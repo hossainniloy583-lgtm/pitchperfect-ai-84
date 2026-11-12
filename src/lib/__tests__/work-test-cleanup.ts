@@ -4,7 +4,7 @@ import type { Database } from "@/integrations/supabase/types";
 type OrgOwnedTable =
   | "agent_tasks" | "agent_messages" | "agent_artifacts" | "agent_missions" | "agent_routines"
   | "hubspot_sync_logs" | "hubspot_external_ids" | "hubspot_oauth_states" | "hubspot_sync_mappings" | "hubspot_credentials" | "hubspot_connections"
-  | "sender_identities" | "agency_portal_domains" | "org_audit_events"
+  | "sender_identities" | "agency_portal_domains" | "suppression_entries" | "org_audit_events"
   | "verifications" | "proof_items" | "signals" | "signal_monitors" | "desk_alerts" | "offers"
   | "lead_chats" | "leads" | "lead_search_jobs" | "import_runs" | "outreach_messages"
   | "prospect_activities" | "prospect_notes" | "deals" | "contacts" | "analyses" | "prospects";
@@ -14,7 +14,7 @@ type OrgOwnedTable =
 const ORG_CLEANUP_ORDER: OrgOwnedTable[] = [
   "agent_tasks", "agent_messages", "agent_artifacts", "agent_missions", "agent_routines",
   "hubspot_sync_logs", "hubspot_external_ids", "hubspot_oauth_states", "hubspot_sync_mappings", "hubspot_credentials", "hubspot_connections",
-  "sender_identities", "agency_portal_domains",
+  "sender_identities", "agency_portal_domains", "suppression_entries",
   "verifications", "proof_items", "signals", "signal_monitors", "desk_alerts", "offers",
   "lead_chats", "leads", "lead_search_jobs", "import_runs", "outreach_messages",
   "prospect_activities", "prospect_notes", "deals", "contacts", "analyses", "prospects",

@@ -24,6 +24,9 @@ export const sendClientShare = createServerFn({ method: "POST" }).middleware([re
     for (const id of data.ids) {
       const { data: draft } = await applyScope(r.read.from("outreach_messages").select("id,content,channel,prospect_id").eq("id", id), r.scope, context.userId).maybeSingle();
       if (!draft) throw new Error("Draft not in this client.");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { assertProspectNotSuppressed } = await import("./suppression.server");
+      await assertProspectNotSuppressed(supabaseAdmin, r.scope, context.userId, draft.prospect_id);
       await assertSendable(context.userId, "outreach_message", id, draft.content, () => verifyOutput({ userId: context.userId, sourceKind: "outreach_message", sourceId: id, prospectId: draft.prospect_id, missionId: null, body: draft.content, kind: draft.channel, scope: r.scope }), r.scope);
     }
   }

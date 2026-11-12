@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { isMockHubSpotPortal, safeHubSpotError, splitContactName } from "./hubspot";
 import { openToken, pushHubSpotEntity, refreshHubSpotToken, sealToken, sha256, type HubSpotConfig } from "./hubspot-api.server";
+import { assertProspectNotSuppressed, suppressionReason } from "./suppression.server";
 
 type Admin = SupabaseClient<Database>;
 type Run = { id: string; orgId: string; spaceId: string };
@@ -30,7 +31,7 @@ export async function syncClaimedHubSpot(admin: Admin, run: Run, config: HubSpot
     const [{ data: prospects }, { data: contacts }, { data: deals }, { data: mappings }, { data: existing }] = await Promise.all([
       admin.from("prospects").select("id,business_name,website").eq("org_id", run.orgId).eq("space_id", run.spaceId).limit(100),
       admin.from("contacts").select("id,full_name,email,phone,title").eq("org_id", run.orgId).eq("space_id", run.spaceId).limit(100),
-      admin.from("deals").select("id,title,value,outcome").eq("org_id", run.orgId).eq("space_id", run.spaceId).limit(100),
+      admin.from("deals").select("id,title,value,outcome,prospect_id").eq("org_id", run.orgId).eq("space_id", run.spaceId).limit(100),
       admin.from("hubspot_sync_mappings").select("outcome,hubspot_stage").eq("space_id", run.spaceId),
       admin.from("hubspot_external_ids").select("entity_kind,local_id,external_id").eq("space_id", run.spaceId),
     ]);
@@ -44,15 +45,22 @@ export async function syncClaimedHubSpot(admin: Admin, run: Run, config: HubSpot
       const { error } = await admin.from("hubspot_external_ids").upsert({ org_id: run.orgId, space_id: run.spaceId, entity_kind: kind, local_id: localId, external_id: id, payload_hash: hash, synced_at: new Date().toISOString() }, { onConflict: "space_id,entity_kind,local_id" });
       if (error) throw error;
     };
+    const scope = { kind: "client" as const, orgId: run.orgId, spaceId: run.spaceId };
     for (const row of prospects ?? []) {
+      if (await suppressionReason(admin, scope, "", { domain: row.website })) continue;
       try { await push("company", row.id, { name: row.business_name, domain: row.website ? new URL(row.website.startsWith("http") ? row.website : `https://${row.website}`).hostname : undefined }); counts.company_count++; }
       catch (e) { counts.error_count++; counts.errors.push(e instanceof Error ? e.message.slice(0, 120) : "Company sync failed"); }
     }
     for (const row of contacts ?? []) {
+      if (await suppressionReason(admin, scope, "", { email: row.email })) continue;
       try { await push("contact", row.id, { ...splitContactName(row.full_name), email: row.email ?? undefined, phone: row.phone ?? undefined, jobtitle: row.title ?? undefined }); counts.contact_count++; }
       catch (e) { counts.error_count++; counts.errors.push(e instanceof Error ? e.message.slice(0, 120) : "Contact sync failed"); }
     }
     for (const row of deals ?? []) {
+      if (row.prospect_id) {
+        try { await assertProspectNotSuppressed(admin, scope, "", row.prospect_id); }
+        catch (error) { if (error instanceof Error && error.message.startsWith("Suppressed:")) continue; throw error; }
+      }
       try {
         const stage = stages.get(row.outcome);
         if (!stage) throw new Error(`No HubSpot stage mapping for ${row.outcome}`);

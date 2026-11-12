@@ -33,7 +33,10 @@ export const getLeadChat = createServerFn({ method: "GET" })
     if (!chat.data) throw new Error("Chat not found");
     // Never send contact details for leads that have not been revealed.
     const safe = (leads.data ?? []).map((l) => (l.revealed ? l : { ...l, email: null, phone: null, email_status: null }));
-    return { chat: chat.data, messages: chat.data ? msgs.data ?? [] : [], leads: safe };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { annotateSuppressions } = await import("./suppression.server");
+    const annotated = await annotateSuppressions(supabaseAdmin, r.scope, context.userId, safe);
+    return { chat: chat.data, messages: chat.data ? msgs.data ?? [] : [], leads: annotated };
   });
 
 export const deleteLeadChat = createServerFn({ method: "POST" })

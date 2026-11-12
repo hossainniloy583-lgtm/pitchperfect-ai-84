@@ -22,6 +22,7 @@ import { updateProfile, updateServices, saveAgencyContext } from "@/lib/profile.
 import { cn } from "@/lib/utils";
 import { OffersPanel } from "@/components/offers-panel";
 import { SecurityPanel } from "@/components/security-panel";
+import { SuppressionPanel } from "@/components/suppression-panel";
 import { getMfaGate } from "@/lib/security.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -36,8 +37,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: "profile" | "services" | "offers" | "ai" | "context" | "billing" | "security" } =>
-    ["profile", "services", "offers", "ai", "context", "billing", "security"].includes(String(s["tab"])) ? { tab: s["tab"] as "profile" } : {},
+  validateSearch: (s: Record<string, unknown>): { tab?: "profile" | "services" | "offers" | "ai" | "context" | "billing" | "security" | "suppression" } =>
+    ["profile", "services", "offers", "ai", "context", "billing", "security", "suppression"].includes(String(s["tab"])) ? { tab: s["tab"] as "profile" } : {},
   component: SettingsPage,
 });
 
@@ -130,6 +131,7 @@ function SettingsPage() {
           <TabsTrigger value="context">Agency AI context</TabsTrigger>
           <TabsTrigger value="billing">Billing</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
+          <TabsTrigger value="suppression">Suppression</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
@@ -283,6 +285,7 @@ function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="security"><SecurityPanel /></TabsContent>
+        <TabsContent value="suppression"><div className="surface max-w-3xl p-5 sm:p-6"><SuppressionPanel /></div></TabsContent>
 
         <TabsContent value="billing">
           <div className="surface max-w-2xl p-6">

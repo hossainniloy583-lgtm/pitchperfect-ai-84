@@ -31,7 +31,7 @@ describe("shared fixture organization cleanup", () => {
     for (const table of [
       "agent_tasks", "agent_messages", "agent_artifacts", "agent_missions",
       "hubspot_connections", "hubspot_credentials", "hubspot_external_ids", "hubspot_oauth_states", "hubspot_sync_logs", "hubspot_sync_mappings",
-      "sender_identities", "agency_portal_domains",
+      "sender_identities", "agency_portal_domains", "suppression_entries",
     ]) expect(tables).toContain(table);
     expect(tables.indexOf("agent_step_reservations")).toBeLessThan(tables.indexOf("agent_missions"));
     expect(tables.indexOf("agent_missions")).toBeLessThan(tables.indexOf("orgs"));

@@ -518,6 +518,7 @@ function LeadTable({
               </td>
               <td className="p-2">
                 <Badge variant={READINESS[st].ready ? "secondary" : "outline"} className="mb-1 px-1 text-[10px]">{READINESS[st].label}</Badge>
+                {l.suppression_reason && <Badge variant="destructive" className="mb-1 ml-1 px-1 text-[10px]">Suppressed · {l.suppression_reason}</Badge>}
                 {l.revealed ? (
                   <div className="space-y-1 text-xs">
                     {l.email ? (
