@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
+import { Download, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getMfaGate, getOrgSecurity, getOrgSso, saveOrgMfaRequirement, saveOrgSso } from "@/lib/security.functions";
@@ -8,6 +8,9 @@ import { listWorkspaceOrgs } from "@/lib/workspaces.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getSecurityReview, auditSecurityReviewExport } from "@/lib/security-review.functions";
+import { SECURITY_SUBPROCESSORS, securityControls } from "@/lib/security-review";
+import { downloadSecurityReview } from "@/lib/security-review-pdf";
 
 export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
   const queryClient = useQueryClient();
@@ -17,6 +20,8 @@ export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
   useEffect(() => { if (!orgId) setOrgId(gate?.orgId ?? orgs?.[0]?.id ?? ""); }, [gate, orgs, orgId]);
   const { data: security, refetch: refetchSecurity } = useQuery({ queryKey: ["org-security", orgId], queryFn: () => getOrgSecurity({ data: { orgId } }), enabled: Boolean(orgId) });
   const { data: sso, refetch: refetchSso } = useQuery({ queryKey: ["org-sso", orgId], queryFn: () => getOrgSso({ data: { orgId } }), enabled: Boolean(orgId) });
+  const canAdminister = Boolean(security && ["owner", "admin"].includes(security.role));
+  const { data: review } = useQuery({ queryKey: ["security-review", orgId], queryFn: () => getSecurityReview({ data: { orgId } }), enabled: Boolean(orgId) && canAdminister });
   const [factorId, setFactorId] = useState<string | null>(null);
   const [enrollment, setEnrollment] = useState<{ id: string; secret: string; qr: string } | null>(null);
   const [code, setCode] = useState("");
@@ -111,6 +116,16 @@ export function SecurityPanel({ enforced = false }: { enforced?: boolean }) {
       <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={ssoOnly} onChange={event => setSsoOnly(event.target.checked)} disabled={!sso || !["owner", "admin"].includes(sso.role)} />Only allow SSO sign-in for staff</label>
       {sso?.required && !sso.satisfied && <p role="alert" className="text-sm text-warning">This session used a password. Organization data is blocked until you sign in with Google, Microsoft or SAML.</p>}
       {sso && ["owner", "admin"].includes(sso.role) && <Button onClick={saveSso} disabled={busy}>Save SSO policy</Button>}
+    </section>}
+    {canAdminister && <section className="surface space-y-5 p-5 sm:p-6" aria-label="Security review pack">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="font-semibold">Security review pack</h2><p className="mt-1 max-w-xl text-sm text-muted-foreground">A procurement-ready summary generated from this organization’s actual settings. It is not an independent certification.</p></div>
+        <Button variant="outline" disabled={!review || busy} onClick={() => run(async () => { if (!review) return; await auditSecurityReviewExport({ data: { orgId: review.orgId } }); await downloadSecurityReview(review); })}><Download className="size-4" />Download Security overview</Button>
+      </div>
+      {review ? <>
+        <div className="grid gap-3 sm:grid-cols-2">{securityControls(review).map(control => <article key={control.name} className="border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{control.name}</h3><span className="text-xs font-medium text-primary">{control.status}</span></div><p className="mt-2 text-xs leading-5 text-muted-foreground">{control.detail}</p></article>)}</div>
+        <div><h3 className="text-sm font-semibold">Sub-processors and optional integrations</h3><ul className="mt-3 space-y-2 text-xs text-muted-foreground">{SECURITY_SUBPROCESSORS.map(item => <li key={item.name}><strong className="text-foreground">{item.name}:</strong> {item.purpose}.</li>)}</ul></div>
+      </> : <p className="text-sm text-muted-foreground">Loading current controls…</p>}
     </section>}
   </div>;
 }
