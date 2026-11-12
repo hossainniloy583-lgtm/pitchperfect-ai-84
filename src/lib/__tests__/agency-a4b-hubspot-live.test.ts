@@ -48,10 +48,10 @@ describe.skipIf(!session)("agency A4b HubSpot mocked sync (fixtures only)", () =
     };
     const first = await syncClaimedHubSpot(admin, await claim());
     expect(first).toMatchObject({ company_count: 1, contact_count: 1, deal_count: 1, error_count: 0 });
-    const ids = (await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org)).data;
+    const ids = (await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org).order("entity_kind")).data;
     expect(ids).toHaveLength(3); expect(ids!.every((row: { space_id: string }) => row.space_id === A)).toBe(true);
     await syncClaimedHubSpot(admin, await claim());
-    const repeated = (await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org)).data;
+    const repeated = (await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org).order("entity_kind")).data;
     expect(repeated).toEqual(ids);
     const { sha256 } = await import("../hubspot-api.server");
     ok(await admin.from("suppression_entries").insert([
@@ -59,7 +59,7 @@ describe.skipIf(!session)("agency A4b HubSpot mocked sync (fixtures only)", () =
       { user_id: uid, org_id: org, space_id: A, kind: "email", value_hash: await sha256("alice@fixture.example"), display: "a***@fixture.example", created_by: uid },
     ]));
     expect(await syncClaimedHubSpot(admin, await claim())).toMatchObject({ company_count: 0, contact_count: 0, deal_count: 0, error_count: 0 });
-    expect((await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org)).data).toEqual(ids);
+    expect((await admin.from("hubspot_external_ids").select("space_id,entity_kind,local_id,external_id").eq("org_id", org).order("entity_kind")).data).toEqual(ids);
     const logs = (await client.from("hubspot_sync_logs").select("*").eq("space_id", A)).data;
     expect(logs!.some((log: { status: string }) => log.status === "success")).toBe(true);
     expect(JSON.stringify(logs)).not.toContain("alice@fixture.example");

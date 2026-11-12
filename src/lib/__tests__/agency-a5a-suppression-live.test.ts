@@ -40,6 +40,7 @@ describe.skipIf(!session)("A5a suppression isolation and enforcement (fixtures o
     const entries = (await memberClient.from("suppression_entries").select("id,kind,value_hash,display,org_id,space_id").eq("org_id", org)).data ?? [];
     expect(entries).toHaveLength(2);
     const emailEntry = entries.find((row: { kind: string }) => row.kind === "email");
+    if (!emailEntry) throw new Error("email suppression fixture missing");
     expect(emailEntry.display).toBe("p***@client.example");
     expect(emailEntry.value_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(entries)).not.toContain("Person@Client.example");

@@ -46,19 +46,20 @@ export async function syncClaimedHubSpot(admin: Admin, run: Run, config: HubSpot
       if (error) throw error;
     };
     const scope = { kind: "client" as const, orgId: run.orgId, spaceId: run.spaceId };
+    const scopeUser = "00000000-0000-0000-0000-000000000000"; // Org/client matching ignores the user; keep the RPC UUID valid.
     for (const row of prospects ?? []) {
-      if (await suppressionReason(admin, scope, "", { domain: row.website })) continue;
+      if (await suppressionReason(admin, scope, scopeUser, { domain: row.website })) continue;
       try { await push("company", row.id, { name: row.business_name, domain: row.website ? new URL(row.website.startsWith("http") ? row.website : `https://${row.website}`).hostname : undefined }); counts.company_count++; }
       catch (e) { counts.error_count++; counts.errors.push(e instanceof Error ? e.message.slice(0, 120) : "Company sync failed"); }
     }
     for (const row of contacts ?? []) {
-      if (await suppressionReason(admin, scope, "", { email: row.email })) continue;
+      if (await suppressionReason(admin, scope, scopeUser, { email: row.email })) continue;
       try { await push("contact", row.id, { ...splitContactName(row.full_name), email: row.email ?? undefined, phone: row.phone ?? undefined, jobtitle: row.title ?? undefined }); counts.contact_count++; }
       catch (e) { counts.error_count++; counts.errors.push(e instanceof Error ? e.message.slice(0, 120) : "Contact sync failed"); }
     }
     for (const row of deals ?? []) {
       if (row.prospect_id) {
-        try { await assertProspectNotSuppressed(admin, scope, "", row.prospect_id); }
+        try { await assertProspectNotSuppressed(admin, scope, scopeUser, row.prospect_id); }
         catch (error) { if (error instanceof Error && error.message.startsWith("Suppressed:")) continue; throw error; }
       }
       try {
