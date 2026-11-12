@@ -708,6 +708,13 @@
       "when": 1794495734604,
       "tag": "0100_a5b_sso_domain_join_service_worker",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1794496569513,
+      "tag": "0101_a5b_org_telegram_alerts",
+      "breakpoints": true
     }
   ]
 }

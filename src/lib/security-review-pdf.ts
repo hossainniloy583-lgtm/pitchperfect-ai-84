@@ -50,7 +50,14 @@ export async function downloadSecurityReview(review: SecurityReview) {
   paragraph("This overview describes controls implemented in Rover and the settings in force when it was generated. It is not an independent certification or penetration-test report.");
 
   heading("Controls and current settings");
-  for (const control of securityControls(review)) {
+  for (const [index, control] of securityControls(review).entries()) {
+    if (index === 6) {
+      footer();
+      pdf.addPage();
+      page += 1;
+      y = 22;
+      heading("Controls and current settings (continued)");
+    }
     ensure(22);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(10);
