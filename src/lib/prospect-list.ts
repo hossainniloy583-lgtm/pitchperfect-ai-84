@@ -26,6 +26,11 @@ export const prospectListInputSchema = z.object({
 });
 export type ProspectListInput = z.infer<typeof prospectListInputSchema>;
 
+/** All search/filter/sort/view changes start at page one; only pagination may keep an explicit cursor. */
+export function updateProspectSearch<T extends Record<string, unknown>>(previous: T, patch: Record<string, unknown>, keepCursor = false): Record<string, unknown> {
+  return { ...previous, ...patch, ...(keepCursor ? {} : { cursor: undefined }) };
+}
+
 /** Escape LIKE metacharacters so search text is literal; the database adds case-insensitive matching. */
 export function searchPattern(value: string): string | null {
   const q = value.trim().slice(0, 200);

@@ -10,7 +10,9 @@
 - [x] 7. Durable 500-item bulk analyze/assign/tag/stage/move/delete jobs, credit-safe item charging, progress, cancel and secured minute runner
 - [x] 8. Three-tab prospect page, stacked side panel, merged filterable timeline and Team sheet
 - [x] 9. Free starring and first-three-full-reports monthly gate with later summaries and upgrade prompts
-- [ ] Final type/build, unit and every live group; fixture browser 1280/390; zero fixtures
+- [ ] Fix UI search request regression and test the server handler plus cursor reset for every filter
+- [ ] Normalize only existing case/plural industry duplicates; no prospect merges or other real-data changes
+- [ ] Final type/build, unit and every live group; fixture browser 1280/390 with stubbed background analysis; zero fixtures
 
 ## Agency close-out — live worker isolation and final verification (current)
 - [x] Timed all seven enterprise files independently: A5a/A5b files passed in 29–39s; legacy privileges alone reproduced the worker timeout after 21 passing assertions

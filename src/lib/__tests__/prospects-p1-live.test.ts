@@ -4,6 +4,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { cleanupWorkFixtureOrgs } from "./work-test-cleanup";
+import { runListProspectPage } from "../prospect-list.server";
+import { prospectListInputSchema } from "../prospect-list";
 
 const sessionPath = `${homedir()}/.cache/lovable-auth/session.json`;
 const session = process.env["LOVABLE_BROWSER_SUPABASE_SESSION_JSON"] || (existsSync(sessionPath) ? JSON.stringify(JSON.parse(readFileSync(sessionPath, "utf8")).session) : undefined);
@@ -68,6 +70,16 @@ describe.skipIf(!session)("Prospects P1 server list (5,000 fixtures only)", () =
     expect((counts.data as any).total).toBe(2500);
     expect((counts.data as any).stages.New).toBe(2500);
     expect((counts.data as any).industries.Restaurant).toBe(2500);
+  });
+
+  it("returns a search match through the same handler used by listProspectPage", async () => {
+    const result = await runListProspectPage({
+      ...prospectListInputSchema.parse({ q: `${tag} Unique Needle`, sort: "name" }),
+      scope: { orgId: org, spaceId: space },
+    }, { supabase: client, userId: uid });
+    expect(result.total).toBe(1);
+    expect(result.counts.total).toBe(1);
+    expect(result.items.map((row) => row.business_name)).toEqual([`${tag} Unique Needle`]);
   });
 
   it("supports all five keyset sorts", async () => {

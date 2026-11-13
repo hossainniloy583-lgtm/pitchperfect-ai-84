@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { z } from "zod";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookmarkPlus, Download, FileSpreadsheet, Lock, Plus, Search, Sparkles, Star, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PROSPECT_PAGE_SIZE, PROSPECT_SORTS, type ProspectSort } from "@/lib/prospect-list";
+import { PROSPECT_PAGE_SIZE, PROSPECT_SORTS, updateProspectSearch, type ProspectSort } from "@/lib/prospect-list";
 import { BUILT_IN_VIEWS, builtInViewFilters, viewFiltersSchema } from "@/lib/prospect-views";
 import { deleteProspectView, listProspectViews, saveProspectView } from "@/lib/prospect-views.functions";
 import { listWorkspacePeople } from "@/lib/profiles.functions";
@@ -85,7 +85,9 @@ function ProspectsPage() {
   const scope = acct.scope;
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const deferredQ = useDeferredValue(search.q ?? "");
+  const locationSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
+  const navigationPending = useRouterState({ select: (state) => state.isLoading });
+  const searchQuery = typeof locationSearch["q"] === "string" ? locationSearch["q"] : "";
   const [cursorHistory, setCursorHistory] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -101,7 +103,7 @@ function ProspectsPage() {
   const { data: accountFields } = useQuery({ queryKey: ["prospect-fields", scope], queryFn: () => listProspectFields({ data: { scope } }), enabled: acct.ready, retry: false });
   const request = useMemo(() => ({
     scope,
-    q: deferredQ,
+    q: searchQuery,
     stage: search.stage ?? "",
     priority: search.priority ?? "",
     industry: search.industry ?? "",
@@ -119,7 +121,7 @@ function ProspectsPage() {
     noReplyDays: search.noReplyDays ?? null,
     tags: search.tags ? [search.tags] : null,
     custom: tryParseCustomFilter(search.customField ?? "", search.customValue ?? "", accountFields?.definitions ?? []),
-  }), [scope, deferredQ, search, me?.profile?.id, accountFields]);
+  }), [scope, searchQuery, search, me?.profile?.id, accountFields]);
   const baseKey = JSON.stringify({ ...request, cursor: null });
   useEffect(() => { setCursorHistory([]); setSelected(new Set()); }, [baseKey]);
   const { data, isLoading, isFetching, error: loadError } = useQuery({
@@ -149,7 +151,7 @@ function ProspectsPage() {
 
   function update(patch: Record<string, unknown>, keepCursor = false) {
     if (!keepCursor) setCursorHistory([]);
-    void navigate({ to: "/prospects", search: (previous) => ({ ...previous, ...patch, ...(keepCursor ? {} : { cursor: undefined }) }) as never, replace: true });
+    void navigate({ to: "/prospects", search: (previous) => updateProspectSearch(previous, patch, keepCursor) as never, replace: true });
   }
   function goNext() {
     if (!data?.nextCursor) return;
@@ -171,7 +173,7 @@ function ProspectsPage() {
     update({ ...EMPTY_VIEW_FILTERS, ...filters, view: value });
   }
   const currentViewFilters = viewFiltersSchema.parse({
-    q: search.q || undefined, stage: search.stage || undefined, priority: search.priority || undefined,
+    q: searchQuery || undefined, stage: search.stage || undefined, priority: search.priority || undefined,
     industry: search.industry || undefined, starred: search.starred, minScore: search.minScore,
     maxScore: search.maxScore, hasContact: search.hasContact, activityBefore: search.activityBefore,
     activityAfter: search.activityAfter, sort: search.sort ?? "newest", assignee: search.assignee,
@@ -262,7 +264,7 @@ function ProspectsPage() {
   return (
     <AppShell
       title="Prospects"
-      subtitle={`${data?.total ?? 0} businesses in this account · 50 per page`}
+      subtitle={`${isFetching || navigationPending ? "Updating results…" : `${data?.total ?? 0} businesses in this account`} · 50 per page`}
       actions={<>
         {scope && <ClientShareButton orgId={scope.orgId} spaceId={scope.spaceId} ids={[...selected]} kind="leads" />}
         {!acct.scope && <CsvImport enabled={can("sheet_export")} onLocked={() => upsell("CSV import", "Pro")} />}
@@ -311,7 +313,7 @@ function ProspectsPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input aria-label="Search prospects" placeholder="Search by name, city or website" className="h-11 pl-9" value={search.q ?? ""} onChange={(e) => update({ q: e.target.value })} />
+            <Input aria-label="Search prospects" placeholder="Search by name, city or website" className="h-11 pl-9" value={searchQuery} onChange={(e) => update({ q: e.target.value })} />
           </div>
           <Button variant={search.starred ? "default" : "outline"} className="h-11" onClick={() => update({ starred: search.starred ? undefined : true })}><Star className={search.starred ? "size-4 fill-current" : "size-4"} /> Starred · {data?.counts.starred ?? 0}</Button>
           <Select value={search.sort ?? "newest"} onValueChange={(sort) => update({ sort })}>
@@ -342,7 +344,7 @@ function ProspectsPage() {
 
       {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button>{scope && <><Select onValueChange={(value) => assignSelected([value])} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Assign selected"><SelectValue placeholder="Assign to staff" /></SelectTrigger><SelectContent>{staff.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select><Dialog open={roundOpen} onOpenChange={setRoundOpen}><DialogTrigger asChild><Button variant="outline" size="sm" disabled={busy || !staff.length}>Round-robin</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Round-robin assignment</DialogTitle><DialogDescription>Chosen staff receive alternating prospects in database order.</DialogDescription></DialogHeader><div className="space-y-3">{staff.map((person) => <label key={person.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={roundStaff.includes(person.id)} onChange={(event) => setRoundStaff((current) => event.target.checked ? [...current, person.id] : current.filter((id) => id !== person.id))} />{person.name}</label>)}</div><DialogFooter><Button disabled={!roundStaff.length || busy} onClick={() => assignSelected(roundStaff)}>Assign {selected.size} prospects</Button></DialogFooter></DialogContent></Dialog></>}<Select onValueChange={(value) => moveSelected(value as ProspectStatus)} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>{moveTargets.length > 0 && <Select onValueChange={moveAccount} disabled={busy}><SelectTrigger className="h-9 w-56" aria-label="Move selected to account"><SelectValue placeholder="Move to account" /></SelectTrigger><SelectContent>{moveTargets.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select>}<Select onValueChange={tagSelected} disabled={busy || !accountFields?.tags.length}><SelectTrigger className="h-9 w-36" aria-label="Tag selected"><SelectValue placeholder="Add tag" /></SelectTrigger><SelectContent>{(accountFields?.tags ?? []).map((tag) => <SelectItem key={tag.id} value={tag.name}>{tag.name}</SelectItem>)}</SelectContent></Select>{(!scope || ["owner", "admin", "manager"].includes(acct.account?.role ?? "")) && <Button variant="destructive" size="sm" disabled={busy} onClick={deleteSelected}>Delete</Button>}<Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
 
-      {acct.denied || loadError ? <AccountDenied /> : isLoading || !acct.ready ? (
+      {acct.denied || loadError ? <AccountDenied /> : isLoading || isFetching || navigationPending || !acct.ready ? (
         <div className="surface space-y-3 p-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
       ) : rows.length === 0 ? (
         <EmptyState icon={<Users className="size-5" />} title={data?.total ? "No matches" : "No prospects yet"} body={data?.total ? "Try clearing a filter or searching for something else." : "Analyze your first business to discover potential opportunities."} action={<Button asChild><Link to="/prospects/new">Add Prospect</Link></Button>} />
@@ -376,7 +378,7 @@ function ProspectsPage() {
           </table>
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>{data?.total ?? 0} matching prospects · {rows.length} on this page</span>
+          <span>{isFetching || navigationPending ? "Updating matching prospects…" : `${data?.total ?? 0} matching prospects · ${rows.length} on this page`}</span>
           <div className="flex gap-2"><Button variant="outline" size="sm" onClick={goPrevious} disabled={!cursorHistory.length}><ArrowLeft className="size-4" /> Previous</Button><Button variant="outline" size="sm" onClick={goNext} disabled={!data?.nextCursor}>Next <ArrowRight className="size-4" /></Button></div>
         </div>
       </>}

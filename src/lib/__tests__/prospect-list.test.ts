@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cursorForProspect, decodeProspectCursor, encodeProspectCursor, searchPattern } from "../prospect-list";
+import { cursorForProspect, decodeProspectCursor, encodeProspectCursor, searchPattern, updateProspectSearch } from "../prospect-list";
 
 const row = {
   id: "4a3b6f2c-a5b6-4a8f-a8ba-812a8f761111",
@@ -14,6 +14,13 @@ describe("P1 server prospect list", () => {
   it("escapes LIKE wildcards and trims bounded search text", () => {
     expect(searchPattern("  100%_\\ ")).toBe("%100\\%\\_\\\\%");
     expect(searchPattern("   ")).toBeNull();
+  });
+  it("resets the keyset cursor for every search, filter, sort and view change", () => {
+    const filters = ["q", "stage", "priority", "industry", "starred", "minScore", "maxScore", "hasContact", "activityBefore", "activityAfter", "sort", "view", "assignee", "notContacted", "noReplyDays", "tags", "customField", "customValue"];
+    for (const filter of filters) {
+      expect(updateProspectSearch({ cursor: "page-two", q: "old" }, { [filter]: "new" })["cursor"]).toBeUndefined();
+    }
+    expect(updateProspectSearch({ cursor: "page-two" }, { cursor: "page-three" }, true)["cursor"]).toBe("page-three");
   });
 
   it("round-trips a unicode name keyset cursor", () => {
