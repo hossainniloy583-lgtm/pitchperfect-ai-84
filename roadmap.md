@@ -4,7 +4,7 @@
 - [x] 1. Server-side 50-row keyset list, search, filters, counts and sorts; 5,000-fixture tests pass under 500 ms; preserve Pipeline
 - [x] 2. Personal/private client/shared saved views, five built-ins and URL state; isolation/role/filter live tests passed
 - [x] 3. Real scoped assignees, bulk/round-robin, owner-label notes and body-free notices; live security tests passed
-- [ ] 4. Account tags and custom fields across list, filters, import/export and PDF
+- [x] 4. Account tags and typed custom fields across list, filters, import/export and printable PDF
 - [ ] 5. Scoped duplicate detection, merge RPC and possible-duplicates view
 - [ ] 6. Industry/country suggestions, normalization and website-domain saves
 - [ ] 7. Durable bulk jobs with credit-safe item charging, progress and cancel
