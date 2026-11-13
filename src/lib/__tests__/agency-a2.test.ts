@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { agencyBriefDue, agencyBriefPrompt, clientHealth, defaultUnitCosts, healthRank, rebillingCsv, rebillTotal, suggestedAgencyActions } from "../agency-a2";
+import { agencyBriefDue, agencyBriefPrompt, agencyOverviewPool, clientHealth, defaultUnitCosts, healthRank, rebillingCsv, rebillTotal, suggestedAgencyActions } from "../agency-a2";
 import { parseCsv } from "../crm";
 
 const base = { target: 10, meetings: 10, day: 15, daysInMonth: 30, lastActivity: new Date().toISOString(), oldApprovals: 0, credits: [{ kind: "analysis" as const, used: 1, limit: 10 }] };
+describe("agency overview response safety", () => {
+  const pool = { analyses: 7, reveals: 3, quotas: { analysis: 2000, lead_reveal: null } };
+  it("rejects the access-denied RPC response with no pool", () => {
+    expect(agencyOverviewPool({ role: null, clients: [], workload: [] })).toBeNull();
+  });
+  it.each([undefined, null, {}, { role: "owner" }, { role: "owner", pool: {} }, { role: "owner", pool: { ...pool, quotas: undefined } }])("rejects incomplete overview %# without inventing usage", data => {
+    expect(agencyOverviewPool(data)).toBeNull();
+  });
+  it("does not accept stale pool data after access is denied", () => {
+    expect(agencyOverviewPool({ role: null, pool })).toBeNull();
+  });
+  it("preserves actual usage and explicitly unlimited quotas", () => {
+    expect(agencyOverviewPool({ role: "owner", pool })).toEqual(pool);
+  });
+});
 describe("agency A2 health rules", () => {
   it.each([
     [{ ...base, target: 20, meetings: 0 }, "Off track", "60%"],

@@ -1,5 +1,21 @@
 import { PLAN_QUOTAS, normalizeTier, type Tier, type UsageKind } from "./plans";
 import { toCsv } from "./crm";
+import { z } from "zod";
+
+const overviewPoolSchema = z.object({
+  role: z.enum(["owner", "admin", "manager", "member"]),
+  pool: z.object({
+    analyses: z.number().nonnegative(),
+    reveals: z.number().nonnegative(),
+    quotas: z.object({ analysis: z.number().nonnegative().nullable(), lead_reveal: z.number().nonnegative().nullable() }),
+  }),
+});
+
+/** Denied or incomplete overview responses must not masquerade as zero usage or unlimited quotas. */
+export function agencyOverviewPool(data: unknown) {
+  const result = overviewPoolSchema.safeParse(data);
+  return result.success ? result.data.pool : null;
+}
 
 export const USAGE_KIND_LABELS: Record<UsageKind, string> = { analysis: "analyses", lead_reveal: "lead reveals", outreach: "outreach rewrites" };
 export type CreditMetric = { kind: UsageKind; used: number; limit: number | null };

@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAgencyBilling, getAgencyOverview, generateAgencyBriefNow, exportRebilling, saveAgencyBilling } from "@/lib/agency-a2.functions";
-import { clientHealth, healthRank, USAGE_KIND_LABELS } from "@/lib/agency-a2";
+import { agencyOverviewPool, clientHealth, healthRank, USAGE_KIND_LABELS } from "@/lib/agency-a2";
 import type { UsageKind } from "@/lib/plans";
 import { getClientAllowances, saveClientAllowances } from "@/lib/agency-a2.functions";
 
@@ -17,17 +17,20 @@ const kindShort: Record<UsageKind, string> = { analysis: "Analyses", lead_reveal
 type ClientSource = { id: string; name: string; staff: { id: string; name: string }[] };
 
 export function AgencyOverviewPanel({ orgId, role, clientSources }: { orgId: string; role: string; clientSources: ClientSource[] }) {
-  const { data, isLoading, refetch } = useQuery({ queryKey: ["agency-overview", orgId], queryFn: () => getAgencyOverview({ data: { orgId } }) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["agency-overview", orgId], queryFn: () => getAgencyOverview({ data: { orgId } }) });
+  const pool = agencyOverviewPool(data);
   const [health, setHealth] = useState("all"); const [staff, setStaff] = useState("all"); const [query, setQuery] = useState(""); const [busy, setBusy] = useState(false);
   const rows = useMemo(() => {
+    if (!pool) return [];
     const clients = (data as any)?.clients ?? []; // eslint-disable-line @typescript-eslint/no-explicit-any
     return clients.map((c: any) => ({ ...c, ...clientHealth({ target: c.target, meetings: c.meetings, day: (data as any).day, daysInMonth: (data as any).daysInMonth, lastActivity: c.lastActivity, oldApprovals: c.oldApprovals, credits: c.credits }) })) // eslint-disable-line @typescript-eslint/no-explicit-any
       .filter((c: any) => (health === "all" || c.health === health) && c.name.toLowerCase().includes(query.toLowerCase())) // eslint-disable-line @typescript-eslint/no-explicit-any
       .filter((c: any) => staff === "all" || clientSources.find(s => s.id === c.spaceId)?.staff.some(p => p.id === staff)) // eslint-disable-line @typescript-eslint/no-explicit-any
       .sort((a: any, b: any) => healthRank(a.health) - healthRank(b.health) || a.name.localeCompare(b.name)); // eslint-disable-line @typescript-eslint/no-explicit-any
-  }, [data, health, staff, query, clientSources]);
+  }, [data, pool, health, staff, query, clientSources]);
+  if (error || (!isLoading && !pool)) return <div role="alert" className="space-y-3"><p>Agency overview is unavailable. Your agency access may have changed.</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div>;
   if (isLoading || !data) return <Skeleton className="h-96 w-full" />;
-  const pool = (data as any).pool; // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!pool) return null;
   return <div className="space-y-6">
     <div className="surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
       <div><h2 className="font-semibold">Agency command center</h2><p className="mt-1 text-sm text-muted-foreground">Agency pool: {pool.analyses} of {pool.quotas.analysis ?? "∞"} analyses · {pool.reveals} of {pool.quotas.lead_reveal ?? "∞"} reveals used</p></div>
