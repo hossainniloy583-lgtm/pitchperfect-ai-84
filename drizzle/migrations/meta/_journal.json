@@ -715,6 +715,20 @@
       "when": 1794496569513,
       "tag": "0101_a5b_org_telegram_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1794552292612,
+      "tag": "0102_p1_server_prospect_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1794552540181,
+      "tag": "0103_p1_list_scope_check_once",
+      "breakpoints": true
     }
   ]
 }

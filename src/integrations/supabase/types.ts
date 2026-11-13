@@ -5359,9 +5359,11 @@ export type Database = {
           created_at: string
           facebook: string | null
           follow_up_step: number
+          has_contact: boolean
           id: string
           industry: string
           instagram: string | null
+          last_activity_at: string | null
           linkedin: string | null
           next_action: string | null
           next_action_due: string | null
@@ -5394,9 +5396,11 @@ export type Database = {
           created_at?: string
           facebook?: string | null
           follow_up_step?: number
+          has_contact?: boolean
           id?: string
           industry: string
           instagram?: string | null
+          last_activity_at?: string | null
           linkedin?: string | null
           next_action?: string | null
           next_action_due?: string | null
@@ -5429,9 +5433,11 @@ export type Database = {
           created_at?: string
           facebook?: string | null
           follow_up_step?: number
+          has_contact?: boolean
           id?: string
           industry?: string
           instagram?: string | null
+          last_activity_at?: string | null
           linkedin?: string | null
           next_action?: string | null
           next_action_due?: string | null
@@ -7917,6 +7923,44 @@ export type Database = {
       }
       profile_avatar_readable: { Args: { _path: string }; Returns: boolean }
       profile_command: { Args: { _action: string; _data: Json }; Returns: Json }
+      prospect_filter_counts: {
+        Args: {
+          _activity_after: string
+          _activity_before: string
+          _has_contact: boolean
+          _industry: string
+          _max_score: number
+          _min_score: number
+          _org: string
+          _priority: string
+          _q: string
+          _space: string
+          _stage: string
+          _starred: boolean
+        }
+        Returns: Json
+      }
+      prospect_list_page: {
+        Args: {
+          _activity_after: string
+          _activity_before: string
+          _cursor_id: string
+          _cursor_value: string
+          _has_contact: boolean
+          _industry: string
+          _limit: number
+          _max_score: number
+          _min_score: number
+          _org: string
+          _priority: string
+          _q: string
+          _sort: string
+          _space: string
+          _stage: string
+          _starred: boolean
+        }
+        Returns: Json
+      }
       queue_agency_usage_alerts: {
         Args: { _ledger_id: string }
         Returns: undefined

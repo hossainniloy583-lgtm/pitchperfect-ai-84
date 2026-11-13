@@ -21,6 +21,7 @@
     "test:live:agency-api": "vitest run --project live src/lib/__tests__/agency-a5b-api-live.test.ts src/lib/__tests__/agency-a5b-sso-live.test.ts src/lib/__tests__/legacy-privileges.test.ts",
     "test:live:portal-reports": "vitest run --project live src/lib/__tests__/portal-live.test.ts src/lib/__tests__/client-reports-live.test.ts",
     "test:live:court-team": "vitest run --project live src/lib/__tests__/routines-live.test.ts src/lib/__tests__/rover-live.test.ts src/lib/agents/__tests__/ownership.test.ts src/lib/verify/__tests__/isolation.test.ts src/lib/verify/__tests__/proof-isolation.test.ts",
+    "test:live:prospects-p1": "vitest run --project live src/lib/__tests__/prospects-p1-live.test.ts",
     "format:check": "prettier --check ."
   },
   "overrides": {

@@ -1,5 +1,17 @@
 # Roadmap
 
+## Prospects P1 — team and volume foundation (current)
+- [ ] 1. Server-side 50-row keyset list, search, filters, counts and sorts; preserve Pipeline
+- [ ] 2. Personal/shared saved views, built-ins and URL state
+- [ ] 3. Real scoped assignees, bulk/round-robin, owner-label notes and body-free notices
+- [ ] 4. Account tags and custom fields across list, filters, import/export and PDF
+- [ ] 5. Scoped duplicate detection, merge RPC and possible-duplicates view
+- [ ] 6. Industry/country suggestions, normalization and website-domain saves
+- [ ] 7. Durable bulk jobs with credit-safe item charging, progress and cancel
+- [ ] 8. Three-tab prospect page, side panel, timeline and Team sheet
+- [ ] 9. Free starring and first-three-full-reports monthly gate
+- [ ] Final type/build, unit and every live group; fixture browser 1280/390; zero fixtures
+
 ## Agency close-out — live worker isolation and final verification (current)
 - [x] Timed all seven enterprise files independently: A5a/A5b files passed in 29–39s; legacy privileges alone reproduced the worker timeout after 21 passing assertions
 - [x] Root cause: serial execFileSync psql catalog calls blocked the worker event loop for ~60s; converted to async execFile with all 21 assertions unchanged, then passed without worker errors
