@@ -5350,8 +5350,57 @@ export type Database = {
           },
         ]
       }
+      prospect_saved_views: {
+        Row: {
+          created_at: string
+          filters: Json
+          id: string
+          name: string
+          org_id: string | null
+          space_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          filters?: Json
+          id?: string
+          name: string
+          org_id?: string | null
+          space_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          filters?: Json
+          id?: string
+          name?: string
+          org_id?: string | null
+          space_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_saved_views_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_saved_views_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
       prospects: {
         Row: {
+          assignee_id: string | null
           business_name: string
           city: string | null
           confidence_score: number | null
@@ -5389,6 +5438,7 @@ export type Database = {
           workspace_id: string | null
         }
         Insert: {
+          assignee_id?: string | null
           business_name: string
           city?: string | null
           confidence_score?: number | null
@@ -5426,6 +5476,7 @@ export type Database = {
           workspace_id?: string | null
         }
         Update: {
+          assignee_id?: string | null
           business_name?: string
           city?: string | null
           confidence_score?: number | null
@@ -7940,6 +7991,26 @@ export type Database = {
         }
         Returns: Json
       }
+      prospect_filter_counts_v2: {
+        Args: {
+          _activity_after: string
+          _activity_before: string
+          _assignee: string
+          _has_contact: boolean
+          _industry: string
+          _max_score: number
+          _min_score: number
+          _no_reply_before: string
+          _not_contacted: boolean
+          _org: string
+          _priority: string
+          _q: string
+          _space: string
+          _stage: string
+          _starred: boolean
+        }
+        Returns: Json
+      }
       prospect_list_page: {
         Args: {
           _activity_after: string
@@ -7951,6 +8022,30 @@ export type Database = {
           _limit: number
           _max_score: number
           _min_score: number
+          _org: string
+          _priority: string
+          _q: string
+          _sort: string
+          _space: string
+          _stage: string
+          _starred: boolean
+        }
+        Returns: Json
+      }
+      prospect_list_page_v2: {
+        Args: {
+          _activity_after: string
+          _activity_before: string
+          _assignee: string
+          _cursor_id: string
+          _cursor_value: string
+          _has_contact: boolean
+          _industry: string
+          _limit: number
+          _max_score: number
+          _min_score: number
+          _no_reply_before: string
+          _not_contacted: boolean
           _org: string
           _priority: string
           _q: string

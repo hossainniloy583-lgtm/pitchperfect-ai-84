@@ -2,7 +2,7 @@
 
 ## Prospects P1 — team and volume foundation (current)
 - [x] 1. Server-side 50-row keyset list, search, filters, counts and sorts; 5,000-fixture tests pass under 500 ms; preserve Pipeline
-- [ ] 2. Personal/shared saved views, built-ins and URL state
+- [x] 2. Personal/shared saved views, five built-ins and URL state; isolation/role/filter live tests passed
 - [ ] 3. Real scoped assignees, bulk/round-robin, owner-label notes and body-free notices
 - [ ] 4. Account tags and custom fields across list, filters, import/export and PDF
 - [ ] 5. Scoped duplicate detection, merge RPC and possible-duplicates view

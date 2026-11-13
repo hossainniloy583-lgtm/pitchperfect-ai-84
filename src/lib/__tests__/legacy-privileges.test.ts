@@ -53,7 +53,7 @@ const AUTHENTICATED_RPCS = [
   // Agency A1a: caller-checked move tool and house account (role checks run inside, as auth.uid())
   "rover_house_space", "rover_move_to_client", "rover_move_to_personal",
   // Prospects P1: read-only pages authenticate once, then apply exact Personal or rover_scope_readable filters.
-  "prospect_list_page", "prospect_filter_counts",
+  "prospect_list_page_v2", "prospect_filter_counts_v2",
 ];
 const POLICY_HELPERS = [
   "channel_access", "channel_role", "doc_access", "inbox_visible", "task_access", "workspace_access",

@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Download, FileSpreadsheet, Lock, Plus, Search, Sparkles, Star, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookmarkPlus, Download, FileSpreadsheet, Lock, Plus, Search, Sparkles, Star, Users } from "lucide-react";
 import { toast } from "sonner";
 import { usePlan } from "@/components/plan-gate";
 import { toggleStar } from "@/lib/agency.functions";
@@ -11,6 +11,7 @@ import { exportPipelineCsv } from "@/lib/crm.functions";
 import { CsvImport } from "@/components/csv-import";
 import { ClientShareButton } from "@/components/client-share-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { formatDistanceToNow } from "date-fns";
 import { AppShell, useMyContext } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, StatusBadge } from "@/components/data-bits";
@@ -26,6 +27,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PROSPECT_PAGE_SIZE, PROSPECT_SORTS, type ProspectSort } from "@/lib/prospect-list";
+import { BUILT_IN_VIEWS, builtInViewFilters, viewFiltersSchema } from "@/lib/prospect-views";
+import { deleteProspectView, listProspectViews, saveProspectView } from "@/lib/prospect-views.functions";
 
 const searchSchema = z.object({
   account: z.string().uuid().optional().catch(undefined),
@@ -42,7 +45,18 @@ const searchSchema = z.object({
   activityAfter: z.string().date().optional().catch(undefined),
   sort: z.enum(PROSPECT_SORTS).optional().catch("newest"),
   cursor: z.string().optional().catch(undefined),
+  view: z.string().max(80).optional().catch(undefined),
+  assignee: z.string().max(40).optional().catch(undefined),
+  notContacted: z.boolean().optional().catch(undefined),
+  noReplyDays: z.coerce.number().optional().catch(undefined),
 });
+
+const EMPTY_VIEW_FILTERS = {
+  q: undefined, stage: undefined, priority: undefined, industry: undefined, starred: undefined,
+  minScore: undefined, maxScore: undefined, hasContact: undefined, activityBefore: undefined,
+  activityAfter: undefined, assignee: undefined, notContacted: undefined, noReplyDays: undefined,
+  sort: "newest", cursor: undefined,
+};
 
 export const Route = createFileRoute("/_authenticated/prospects/")({
   validateSearch: searchSchema,
@@ -69,6 +83,8 @@ function ProspectsPage() {
   const [cursorHistory, setCursorHistory] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [viewDialog, setViewDialog] = useState(false);
+  const [viewName, setViewName] = useState("");
   const { data: me } = useMyContext();
   const { can } = usePlan();
   const queryClient = useQueryClient();
@@ -87,7 +103,10 @@ function ProspectsPage() {
     sort: (search.sort ?? "newest") as ProspectSort,
     cursor: search.cursor ?? null,
     limit: PROSPECT_PAGE_SIZE,
-  }), [scope, deferredQ, search]);
+    assignee: search.assignee === "me" ? me?.profile?.id ?? null : search.assignee ?? null,
+    notContacted: search.notContacted ?? false,
+    noReplyDays: search.noReplyDays ?? null,
+  }), [scope, deferredQ, search, me?.profile?.id]);
   const baseKey = JSON.stringify({ ...request, cursor: null });
   useEffect(() => { setCursorHistory([]); setSelected(new Set()); }, [baseKey]);
   const { data, isLoading, isFetching, error: loadError } = useQuery({
@@ -100,6 +119,12 @@ function ProspectsPage() {
   const { data: industries } = useQuery({
     queryKey: ["prospect-industries", acct.key],
     queryFn: () => listProspectIndustries({ data: { scope } }),
+    enabled: acct.ready,
+    retry: false,
+  });
+  const { data: savedViews } = useQuery({
+    queryKey: ["prospect-views", acct.key],
+    queryFn: () => listProspectViews({ data: { scope } }),
     enabled: acct.ready,
     retry: false,
   });
@@ -120,6 +145,37 @@ function ProspectsPage() {
     if (target === undefined) return;
     setCursorHistory((history) => history.slice(0, -1));
     update({ cursor: target || undefined }, true);
+  }
+  function applyView(value: string) {
+    if (value === "custom") { update({ view: undefined }); return; }
+    const builtIn = builtInViewFilters(value);
+    const saved = savedViews?.find((view) => view.id === value);
+    const filters = builtIn ?? (saved ? viewFiltersSchema.parse(saved.filters) : null);
+    if (!filters) return;
+    update({ ...EMPTY_VIEW_FILTERS, ...filters, view: value });
+  }
+  const currentViewFilters = viewFiltersSchema.parse({
+    q: search.q || undefined, stage: search.stage || undefined, priority: search.priority || undefined,
+    industry: search.industry || undefined, starred: search.starred, minScore: search.minScore,
+    maxScore: search.maxScore, hasContact: search.hasContact, activityBefore: search.activityBefore,
+    activityAfter: search.activityAfter, sort: search.sort ?? "newest", assignee: search.assignee,
+    notContacted: search.notContacted, noReplyDays: search.noReplyDays,
+  });
+  async function saveCurrentView() {
+    try {
+      const row = await saveProspectView({ data: { name: viewName, filters: currentViewFilters, scope } });
+      await queryClient.invalidateQueries({ queryKey: ["prospect-views"] });
+      setViewDialog(false); setViewName("");
+      update({ view: row.id });
+      toast.success("View saved");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save this view."); }
+  }
+  async function removeCurrentView() {
+    if (!search.view || !savedViews?.some((view) => view.id === search.view)) return;
+    await deleteProspectView({ data: { id: search.view, scope } });
+    await queryClient.invalidateQueries({ queryKey: ["prospect-views"] });
+    update({ view: undefined });
+    toast.success("View deleted");
   }
   async function star(id: string, starred: boolean) {
     if (!can("star_prospects")) { upsell("Starring prospects", "Starter"); return; }
@@ -200,6 +256,25 @@ function ProspectsPage() {
       </>}
     >
       <div className="surface mb-4 flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={search.view ?? "custom"} onValueChange={applyView}>
+            <SelectTrigger className="h-10 w-full sm:w-64" aria-label="Saved view"><SelectValue placeholder="Choose a view" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="custom">Custom filters</SelectItem>
+              {BUILT_IN_VIEWS.map((view) => <SelectItem key={view.id} value={view.id}>{view.name}</SelectItem>)}
+              {(savedViews ?? []).map((view) => <SelectItem key={view.id} value={view.id}>{view.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Dialog open={viewDialog} onOpenChange={setViewDialog}>
+            <DialogTrigger asChild><Button variant="outline" size="sm"><BookmarkPlus className="size-4" /> Save view</Button></DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Save these filters</DialogTitle><DialogDescription>{scope ? "Owners, admins and managers create views shared with staff on this client." : "This view is private to you."}</DialogDescription></DialogHeader>
+              <Input aria-label="View name" placeholder="e.g. Dhaka restaurants" value={viewName} onChange={(event) => setViewName(event.target.value)} maxLength={80} />
+              <DialogFooter><Button onClick={saveCurrentView} disabled={!viewName.trim()}>Save view</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
+          {savedViews?.some((view) => view.id === search.view) && (!scope || ["owner", "admin", "manager"].includes(acct.account?.role ?? "")) && <Button variant="ghost" size="sm" onClick={removeCurrentView}>Delete view</Button>}
+        </div>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
