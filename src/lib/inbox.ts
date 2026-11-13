@@ -1,14 +1,15 @@
 // Client-safe Inbox, search and profile helpers. Database rules in 0052 are the source of truth;
 // these mirror them for UI, validation and tests.
 
-export const NOTIFICATION_KINDS = ["mention", "dm", "thread_reply", "task_assigned", "task_due", "task_comment", "task_status", "doc_mention", "doc_shared"] as const;
+export const NOTIFICATION_KINDS = ["mention", "dm", "thread_reply", "task_assigned", "task_due", "task_comment", "task_status", "doc_mention", "doc_shared", "prospect_assigned"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export type ChannelLevel = "all" | "mentions" | "none";
 export type InboxFilter = "all" | "mentions" | "assigned" | "unread";
 export type InboxTarget =
   | { type: "message"; channelId: string; messageId: string; rootId: string }
   | { type: "task"; taskId: string }
-  | { type: "doc"; docId: string; spaceId: string };
+  | { type: "doc"; docId: string; spaceId: string }
+  | { type: "prospect"; prospectId: string; orgId: string; spaceId: string };
 export type InboxItem = {
   id: string; kind: NotificationKind; created_at: string; read_at: string | null;
   actor: { id: string; name: string; avatarUrl: string | null } | null;
@@ -26,6 +27,7 @@ export const KIND_LABELS: Record<NotificationKind, string> = {
   task_status: "Status changes on watched tasks",
   doc_mention: "Mentions in docs",
   doc_shared: "Docs shared with you",
+  prospect_assigned: "Prospects assigned to you",
 };
 
 export const KIND_VERBS: Record<NotificationKind, string> = {
@@ -38,6 +40,7 @@ export const KIND_VERBS: Record<NotificationKind, string> = {
   task_status: "changed a task's status",
   doc_mention: "mentioned you in a doc",
   doc_shared: "shared a doc with you",
+  prospect_assigned: "assigned you a prospect",
 };
 
 /** Mirrors inbox_message_trigger: "none" mutes the channel, "mentions" only lets @mentions through. */
@@ -67,12 +70,12 @@ export function timeToMinutes(value: string) {
 export function matchesInboxFilter(row: { kind: string; read_at: string | null }, filter: InboxFilter) {
   if (filter === "unread") return row.read_at == null;
   if (filter === "mentions") return row.kind === "mention" || row.kind === "doc_mention";
-  if (filter === "assigned") return row.kind === "task_assigned" || row.kind === "task_due";
+  if (filter === "assigned") return row.kind === "task_assigned" || row.kind === "task_due" || row.kind === "prospect_assigned";
   return true;
 }
 export const FILTER_KINDS: Record<Exclude<InboxFilter, "all" | "unread">, NotificationKind[]> = {
   mentions: ["mention", "doc_mention"],
-  assigned: ["task_assigned", "task_due"],
+  assigned: ["task_assigned", "task_due", "prospect_assigned"],
 };
 
 function dayKey(date: Date, timeZone: string) {

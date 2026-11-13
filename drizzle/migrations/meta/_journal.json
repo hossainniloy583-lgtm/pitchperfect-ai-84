@@ -736,6 +736,27 @@
       "when": 1794552767166,
       "tag": "0104_p1_saved_views_and_assignee_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1794553026115,
+      "tag": "0105_p1_real_prospect_assignees",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1794553229069,
+      "tag": "0106_p1_prospect_assignment_notice_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1794553286707,
+      "tag": "0107_p1_prospect_notification_subject",
+      "breakpoints": true
     }
   ]
 }

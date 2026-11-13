@@ -124,7 +124,6 @@ export const updateProspect = createServerFn({ method: "POST" })
       "linkedin",
       "notes",
       "status",
-      "owner_label",
       "next_action",
       "next_action_due",
       "outcome",

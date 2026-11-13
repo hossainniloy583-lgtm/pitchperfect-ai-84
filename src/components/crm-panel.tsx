@@ -8,10 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { deleteContact, getProspectCrm, saveContact, saveDeal, syncLeadContact } from "@/lib/crm.functions";
+import { assignProspects } from "@/lib/prospect-assignees.functions";
+import { listWorkspacePeople } from "@/lib/profiles.functions";
 import { updateProspect } from "@/lib/prospects.functions";
 import { meetingIcs } from "@/lib/crm";
 
-type P = { id: string; business_name: string; status: string; owner_label?: string | null; next_action?: string | null; next_action_due?: string | null; outcome?: string | null };
+type P = { id: string; business_name: string; status: string; assignee_id?: string | null; next_action?: string | null; next_action_due?: string | null; outcome?: string | null };
 
 function download(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -25,14 +27,16 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
   const { scope, key: acctKey, ready } = useAccountScope();
   const key = ["crm", prospect.id, acctKey];
   const { data } = useQuery({ queryKey: key, queryFn: () => getProspectCrm({ data: { prospectId: prospect.id, scope } }), enabled: ready });
-  const [f, setF] = useState({ owner_label: "", next_action: "", next_action_due: "" });
+  const [f, setF] = useState({ next_action: "", next_action_due: "" });
+  const { data: people } = useQuery({ queryKey: ["prospect-staff", scope?.orgId], queryFn: () => listWorkspacePeople({ data: { orgId: scope!.orgId } }), enabled: Boolean(scope && ready) });
+  const staff = (people ?? []).filter((person) => !person.is_guest && (["owner", "admin"].includes(person.role) || person.spaceIds.includes(scope?.spaceId ?? "")));
   const [deal, setDeal] = useState({ title: "", value: "", currency: "USD", outcome: "open" });
   const [c, setC] = useState({ full_name: "", title: "", email: "", linkedin_url: "" });
   const [meet, setMeet] = useState("");
 
   useEffect(() => {
-    setF({ owner_label: prospect.owner_label ?? "", next_action: prospect.next_action ?? "", next_action_due: prospect.next_action_due?.slice(0, 10) ?? "" });
-  }, [prospect.id, prospect.owner_label, prospect.next_action, prospect.next_action_due]);
+    setF({ next_action: prospect.next_action ?? "", next_action_due: prospect.next_action_due?.slice(0, 10) ?? "" });
+  }, [prospect.id, prospect.next_action, prospect.next_action_due]);
   useEffect(() => {
     if (data?.deal) setDeal({ title: data.deal.title, value: data.deal.value?.toString() ?? "", currency: data.deal.currency, outcome: data.deal.outcome });
   }, [data?.deal]);
@@ -50,10 +54,10 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
     <section className="surface mt-5 grid gap-6 p-5 lg:grid-cols-3">
       <div className="space-y-3">
         <h3 className="text-sm font-semibold">Next step</h3>
-        <div><Label htmlFor="owner">Owner</Label><Input id="owner" value={f.owner_label} maxLength={80} onChange={(e) => setF({ ...f, owner_label: e.target.value })} placeholder="Who handles this" /></div>
+        <div><Label htmlFor="assignee">Assignee</Label>{scope ? <Select value={prospect.assignee_id ?? "unassigned"} onValueChange={(value) => run(() => assignProspects({ data: { prospectIds: [prospect.id], staffIds: value === "unassigned" ? [] : [value], scope } }), "Assignee updated")}><SelectTrigger id="assignee"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{staff.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select> : <p className="text-sm text-muted-foreground">You</p>}</div>
         <div><Label htmlFor="na">Next action</Label><Input id="na" value={f.next_action} maxLength={300} onChange={(e) => setF({ ...f, next_action: e.target.value })} placeholder="e.g. Call to confirm budget" /></div>
         <div><Label htmlFor="due">Due</Label><Input id="due" type="date" value={f.next_action_due} onChange={(e) => setF({ ...f, next_action_due: e.target.value })} /></div>
-        <Button size="sm" onClick={() => run(() => updateProspect({ data: { id: prospect.id, scope, patch: { owner_label: f.owner_label || null, next_action: f.next_action || null, next_action_due: f.next_action_due ? new Date(f.next_action_due).toISOString() : null } } }), "Next step saved")}>Save next step</Button>
+        <Button size="sm" onClick={() => run(() => updateProspect({ data: { id: prospect.id, scope, patch: { next_action: f.next_action || null, next_action_due: f.next_action_due ? new Date(f.next_action_due).toISOString() : null } } }), "Next step saved")}>Save next step</Button>
       </div>
 
       <div className="space-y-3">

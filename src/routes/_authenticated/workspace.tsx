@@ -111,6 +111,7 @@ function WorkspacePage() {
     }
     else if (target.type === "task") void navigate({ search: { ...search, org: orgId, tab: search.tab === "tasks" || search.tab === "my-work" ? undefined : search.tab, task: target.taskId } });
     else if (target.type === "doc") void navigate({ search: { org: orgId, space: target.spaceId, tab: "docs", doc: target.docId } });
+    else if (target.type === "prospect") void navigate({ to: "/prospects/$id", params: { id: target.prospectId }, search: { account: target.spaceId, account_org: target.orgId } });
     else setProfileId(target.userId);
   }
   async function action(fn: () => Promise<unknown>, after?: () => void) {

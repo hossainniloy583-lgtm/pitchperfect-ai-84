@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 type OrgOwnedTable =
-  | "prospect_saved_views"
+  | "prospect_saved_views" | "notifications"
   | "org_telegram_notifications" | "org_telegram_link_codes" | "org_telegram_links"
   | "org_webhook_delivery_logs" | "org_webhook_dispatches" | "org_webhook_events" | "org_webhook_endpoints" | "org_api_key_usage" | "org_api_keys"
   | "agent_tasks" | "agent_messages" | "agent_artifacts" | "agent_missions" | "agent_routines"
@@ -15,7 +15,7 @@ type OrgOwnedTable =
 // Several Rover and A4b rows deliberately RESTRICT organization deletion. Remove only rows belonging to the
 // explicitly supplied fixture organizations, in dependency order; all other organizations remain untouched.
 const ORG_CLEANUP_ORDER: OrgOwnedTable[] = [
-  "prospect_saved_views",
+  "prospect_saved_views", "notifications",
   "org_telegram_notifications", "org_telegram_link_codes", "org_telegram_links",
   "org_webhook_delivery_logs", "org_webhook_dispatches", "org_webhook_events", "org_webhook_endpoints", "org_api_keys",
   "agent_tasks", "agent_messages", "agent_artifacts", "agent_missions", "agent_routines",

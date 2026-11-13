@@ -7974,6 +7974,15 @@ export type Database = {
       }
       profile_avatar_readable: { Args: { _path: string }; Returns: boolean }
       profile_command: { Args: { _action: string; _data: Json }; Returns: Json }
+      prospect_assign_command: {
+        Args: {
+          _assignees: string[]
+          _ids: string[]
+          _org: string
+          _space: string
+        }
+        Returns: Json
+      }
       prospect_filter_counts: {
         Args: {
           _activity_after: string

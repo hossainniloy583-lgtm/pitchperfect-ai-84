@@ -31,6 +31,7 @@ export const ALLOWLIST: Record<string, string> = {
   "src/lib/org-telegram.functions.ts": "owner/admin checks precede exact-org service-only Telegram settings; chat identifiers never leave the server",
   "src/lib/org-telegram.server.ts": "bounded service delivery joins each alert to its exact org/link and sends static body-free copy only",
   "src/lib/security-review.functions.ts": "owner/admin checks precede exact-org settings and count-only security summary reads; no client content is returned",
+  "src/lib/inbox.server.ts": "body-free notice previews load only notification subject IDs through the recipient's caller-RLS client",
 };
 
 function walk(dir: string, out: string[] = []): string[] {

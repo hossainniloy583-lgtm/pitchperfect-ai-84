@@ -29,6 +29,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PROSPECT_PAGE_SIZE, PROSPECT_SORTS, type ProspectSort } from "@/lib/prospect-list";
 import { BUILT_IN_VIEWS, builtInViewFilters, viewFiltersSchema } from "@/lib/prospect-views";
 import { deleteProspectView, listProspectViews, saveProspectView } from "@/lib/prospect-views.functions";
+import { assignProspects } from "@/lib/prospect-assignees.functions";
+import { listWorkspacePeople } from "@/lib/profiles.functions";
 
 const searchSchema = z.object({
   account: z.string().uuid().optional().catch(undefined),
@@ -85,6 +87,8 @@ function ProspectsPage() {
   const [busy, setBusy] = useState(false);
   const [viewDialog, setViewDialog] = useState(false);
   const [viewName, setViewName] = useState("");
+  const [roundStaff, setRoundStaff] = useState<string[]>([]);
+  const [roundOpen, setRoundOpen] = useState(false);
   const { data: me } = useMyContext();
   const { can } = usePlan();
   const queryClient = useQueryClient();
@@ -128,6 +132,9 @@ function ProspectsPage() {
     enabled: acct.ready,
     retry: false,
   });
+  const { data: people } = useQuery({ queryKey: ["prospect-staff", scope?.orgId], queryFn: () => listWorkspacePeople({ data: { orgId: scope!.orgId } }), enabled: Boolean(scope && acct.ready), retry: false });
+  const staff = useMemo(() => (people ?? []).filter((person) => !person.is_guest && (["owner", "admin"].includes(person.role) || person.spaceIds.includes(scope?.spaceId ?? ""))), [people, scope?.spaceId]);
+  const staffName = (id: string | null) => id === me?.profile?.id ? "You" : staff.find((person) => person.id === id)?.name ?? (id ? "Former staff" : "Unassigned");
   const rows = useMemo(() => data?.items ?? [], [data]);
   const upsell = (what: string, tier: string) => toast(`${what} is available on ${tier} and above`, { action: { label: "See plans", onClick: () => (window.location.href = "/pricing") } });
 
@@ -195,6 +202,17 @@ function ProspectsPage() {
     await Promise.all([queryClient.invalidateQueries({ queryKey: ["prospect-page"] }), queryClient.invalidateQueries({ queryKey: ["me"] })]);
     toast(success === ids.length ? "Analysis complete" : `Analyzed ${success} of ${ids.length}. Failed analyses were not charged.`);
     setBusy(false); setSelected(new Set());
+  }
+  async function assignSelected(staffIds: string[]) {
+    if (!selected.size) return;
+    setBusy(true);
+    try {
+      const result = await assignProspects({ data: { prospectIds: [...selected], staffIds, scope } });
+      await queryClient.invalidateQueries({ queryKey: ["prospect-page"] });
+      toast.success(`${result.assigned} assignments updated`);
+      setRoundOpen(false); setRoundStaff([]); setSelected(new Set());
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not assign these prospects."); }
+    finally { setBusy(false); }
   }
   async function moveSelected(status: string) {
     setBusy(true);
@@ -286,10 +304,11 @@ function ProspectsPage() {
             <SelectContent><SelectItem value="newest">Newest</SelectItem><SelectItem value="score">Highest score</SelectItem><SelectItem value="name">Name A–Z</SelectItem><SelectItem value="activity">Last activity</SelectItem><SelectItem value="due">Next action due</SelectItem></SelectContent>
           </Select>
         </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-7">
           <Filter label="Stage" value={search.stage ?? ""} onChange={(stage) => update({ stage })} options={STATUSES.map((value) => ({ value, label: `${value} · ${data?.counts.stages[value] ?? 0}` }))} />
           <Filter label="Priority" value={search.priority ?? ""} onChange={(priority) => update({ priority })} options={["High", "Medium", "Low"].map((value) => ({ value, label: `${value} · ${data?.counts.priorities[value] ?? 0}` }))} />
           <Filter label="Industry" value={search.industry ?? ""} onChange={(industry) => update({ industry })} options={(industries ?? []).map((value) => ({ value, label: `${value} · ${data?.counts.industries[value] ?? 0}` }))} />
+          {scope && <Filter label="Assignee" value={search.assignee ?? ""} onChange={(assignee) => update({ assignee: assignee || undefined })} options={staff.map((person) => ({ value: person.id, label: `${person.name} · ${data?.counts.assignees[person.id] ?? 0}` }))} />}
           <Filter label="Contact" value={search.hasContact ?? ""} onChange={(value) => update({ hasContact: value || undefined })} options={[{ value: "yes", label: `Has contact · ${data?.counts.withContact ?? 0}` }, { value: "no", label: "No contact" }]} />
           <Input aria-label="Minimum score" type="number" min={0} max={100} placeholder="Min score" className="h-11" value={search.minScore ?? ""} onChange={(e) => update({ minScore: e.target.value || undefined })} />
           <Input aria-label="Maximum score" type="number" min={0} max={100} placeholder="Max score" className="h-11" value={search.maxScore ?? ""} onChange={(e) => update({ maxScore: e.target.value || undefined })} />
@@ -303,7 +322,7 @@ function ProspectsPage() {
         </details>
       </div>
 
-      {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button><Select onValueChange={moveSelected} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>{moveTargets.length > 0 && <Select onValueChange={moveAccount} disabled={busy}><SelectTrigger className="h-9 w-56" aria-label="Move selected to account"><SelectValue placeholder="Move to account" /></SelectTrigger><SelectContent>{moveTargets.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select>}<Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
+      {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button>{scope && <><Select onValueChange={(value) => assignSelected([value])} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Assign selected"><SelectValue placeholder="Assign to staff" /></SelectTrigger><SelectContent>{staff.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select><Dialog open={roundOpen} onOpenChange={setRoundOpen}><DialogTrigger asChild><Button variant="outline" size="sm" disabled={busy || !staff.length}>Round-robin</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Round-robin assignment</DialogTitle><DialogDescription>Chosen staff receive alternating prospects in database order.</DialogDescription></DialogHeader><div className="space-y-3">{staff.map((person) => <label key={person.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={roundStaff.includes(person.id)} onChange={(event) => setRoundStaff((current) => event.target.checked ? [...current, person.id] : current.filter((id) => id !== person.id))} />{person.name}</label>)}</div><DialogFooter><Button disabled={!roundStaff.length || busy} onClick={() => assignSelected(roundStaff)}>Assign {selected.size} prospects</Button></DialogFooter></DialogContent></Dialog></>}<Select onValueChange={moveSelected} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>{moveTargets.length > 0 && <Select onValueChange={moveAccount} disabled={busy}><SelectTrigger className="h-9 w-56" aria-label="Move selected to account"><SelectValue placeholder="Move to account" /></SelectTrigger><SelectContent>{moveTargets.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select>}<Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
 
       {acct.denied || loadError ? <AccountDenied /> : isLoading || !acct.ready ? (
         <div className="surface space-y-3 p-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
@@ -314,7 +333,7 @@ function ProspectsPage() {
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th className="w-8 min-w-8 pl-3"><input type="checkbox" aria-label="Select visible prospects" checked={rows.length > 0 && rows.every((p) => selected.has(p.id))} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...rows.map((p) => p.id)]) : new Set([...selected].filter((id) => !rows.some((p) => p.id === id))))} /></th>
-              <th className="w-10 min-w-10 py-3 pl-4"><span className="sr-only">Starred</span></th><th className="min-w-[150px] px-3 py-3 font-medium">Business</th><th className="min-w-[100px] px-3 py-3 font-medium">Industry</th><th className="min-w-[110px] px-3 py-3 font-medium">Location</th><th className="min-w-[60px] px-3 py-3 font-medium">Score</th><th className="min-w-[140px] px-3 py-3 font-medium">Opportunity</th><th className="min-w-[96px] px-3 py-3 font-medium">Status</th><th className="min-w-[140px] px-3 py-3 font-medium">Next action</th><th className="min-w-[92px] px-3 py-3 font-medium">Added</th>
+              <th className="w-10 min-w-10 py-3 pl-4"><span className="sr-only">Starred</span></th><th className="min-w-[150px] px-3 py-3 font-medium">Business</th><th className="min-w-[110px] px-3 py-3 font-medium">Assignee</th><th className="min-w-[100px] px-3 py-3 font-medium">Industry</th><th className="min-w-[110px] px-3 py-3 font-medium">Location</th><th className="min-w-[60px] px-3 py-3 font-medium">Score</th><th className="min-w-[140px] px-3 py-3 font-medium">Opportunity</th><th className="min-w-[96px] px-3 py-3 font-medium">Status</th><th className="min-w-[140px] px-3 py-3 font-medium">Next action</th><th className="min-w-[92px] px-3 py-3 font-medium">Added</th>
             </tr></thead>
             <tbody>{rows.map((p) => {
               const location = [p.city, p.country].filter(Boolean).join(", ") || "—";
@@ -324,6 +343,7 @@ function ProspectsPage() {
                 <td className="pl-3"><input type="checkbox" aria-label={`Select ${p.business_name}`} checked={selected.has(p.id)} onChange={(e) => setSelected((current) => { const picked = new Set(current); if (e.target.checked) picked.add(p.id); else picked.delete(p.id); return picked; })} /></td>
                 <td className="py-3 pl-4"><button aria-label={p.starred ? "Unstar" : "Star"} onClick={() => star(p.id, !p.starred)} className="text-muted-foreground transition-colors hover:text-warning"><Star className={p.starred ? "size-4 fill-warning text-warning" : "size-4"} /></button></td>
                 <td className="px-3 py-3 font-medium"><Link to="/prospects/$id" params={{ id: p.id }} title={p.business_name} className="block max-w-[260px] truncate hover:underline">{p.business_name}</Link></td>
+                <td className="px-3 py-3 text-muted-foreground">{staffName(p.assignee_id)}</td>
                 <td className="px-3 py-3 text-muted-foreground"><span title={p.industry ?? undefined} className="block max-w-[180px] truncate">{p.industry ?? "—"}</span></td>
                 <td className="px-3 py-3 text-muted-foreground"><span title={location} className="block max-w-[200px] truncate">{location}</span></td>
                 <td className="px-3 py-3"><ScoreBadge score={p.opportunity_score} /></td>

@@ -20,14 +20,16 @@ export async function loadInboxPage(supabase: SupabaseClient<Database>, userId: 
   const rows = checked(await query) ?? [];
   const of = (t: string) => rows.filter(r => r.subject_type === t).map(r => r.subject_id);
   const commentIds = of("task_comment");
-  const [messages, comments, docs] = await Promise.all([
+  const [messages, comments, docs, prospects] = await Promise.all([
     of("message").length ? supabase.from("messages").select("id,channel_id,parent_id,body,deleted_at").in("id", of("message")) : Promise.resolve({ data: [], error: null }),
     commentIds.length ? supabase.from("task_comments").select("id,task_id,body,deleted_at").in("id", commentIds) : Promise.resolve({ data: [], error: null }),
     of("doc").length ? supabase.from("space_docs").select("id,space_id,title,icon").in("id", of("doc")) : Promise.resolve({ data: [], error: null }),
+    of("prospect").length ? supabase.from("prospects").select("id,business_name,org_id,space_id").in("id", of("prospect")) : Promise.resolve({ data: [], error: null }),
   ]);
   const messageRows = checked(messages) ?? [];
   const commentRows = checked(comments) ?? [];
   const docRows = checked(docs) ?? [];
+  const prospectRows = checked(prospects) ?? [];
   const taskIds = [...new Set([...of("task"), ...commentRows.map(c => c.task_id)])];
   const channelIds = [...new Set(messageRows.map(m => m.channel_id))];
   const [tasks, channels] = await Promise.all([
@@ -59,6 +61,10 @@ export async function loadInboxPage(supabase: SupabaseClient<Database>, userId: 
       const d = docRows.find(x => x.id === r.subject_id);
       if (!d) continue;
       items.push({ ...base, title: `${d.icon ? `${d.icon} ` : ""}${d.title}`, preview: "", target: { type: "doc", docId: d.id, spaceId: d.space_id } });
+    } else if (r.subject_type === "prospect") {
+      const p = prospectRows.find(x => x.id === r.subject_id);
+      if (!p?.org_id || !p.space_id) continue;
+      items.push({ ...base, title: p.business_name, preview: "", target: { type: "prospect", prospectId: p.id, orgId: p.org_id, spaceId: p.space_id } });
     }
   }
   const last = rows.at(-1);

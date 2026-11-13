@@ -78,9 +78,9 @@ export const listActionCenter = createServerFn({ method: "GET" })
     const { resolveScope, applyScope } = await import("./rover-scope.server");
     const r = await resolveScope(context, undefined, "read");
     const { data, error } = await applyScope(r.read.from("prospect_activities")
-      .select("id, prospect_id, kind, due_at, detail, prospects(business_name, status)"), r.scope, context.userId)
+      .select("id, prospect_id, kind, due_at, detail, prospects(business_name, status, assignee_id)"), r.scope, context.userId)
       .eq("kind", "follow_up").not("due_at", "is", null)
       .order("due_at", { ascending: true }).limit(100);
     if (error) throw new Error("Could not load follow-ups.");
-    return (data ?? []) as never[] as { id: string; prospect_id: string; kind: string; due_at: string | null; detail: string | null; prospects: { business_name: string; status: string } | null }[];
+    return (data ?? []) as never[] as { id: string; prospect_id: string; kind: string; due_at: string | null; detail: string | null; prospects: { business_name: string; status: string; assignee_id: string | null } | null }[];
   });

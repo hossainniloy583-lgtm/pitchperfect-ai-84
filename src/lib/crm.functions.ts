@@ -120,7 +120,7 @@ export const saveDeal = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const EXPORT_HEADERS = ["Rover ID", "Business", "Industry", "Website", "City", "Country", "Stage", "Owner", "Next action", "Next action due", "Outcome",
+const EXPORT_HEADERS = ["Rover ID", "Business", "Industry", "Website", "City", "Country", "Stage", "Assignee ID", "Next action", "Next action due", "Outcome",
   "Opportunity score", "Contact name", "Contact title", "Contact email", "Contact phone", "Contact LinkedIn", "Deal", "Deal value", "Currency", "Added"];
 
 export const exportPipelineCsv = createServerFn({ method: "GET" })
@@ -143,7 +143,7 @@ export const exportPipelineCsv = createServerFn({ method: "GET" })
     const deal = new Map((d.data ?? []).map((x) => [x.prospect_id, x]));
     const rows = (p.data ?? []).map((r) => {
       const ct = contact.get(r.id); const dl = deal.get(r.id);
-      return [r.id, r.business_name, r.industry, r.website, r.city, r.country, r.status, r.owner_label, r.next_action, r.next_action_due?.slice(0, 10),
+      return [r.id, r.business_name, r.industry, r.website, r.city, r.country, r.status, r.assignee_id, r.next_action, r.next_action_due?.slice(0, 10),
         r.outcome, r.opportunity_score, ct?.full_name, ct?.title, ct?.email, ct?.phone, ct?.linkedin_url, dl?.title, dl?.value, dl?.currency, r.created_at.slice(0, 10)];
     });
     return { csv: toCsv(EXPORT_HEADERS, rows), count: rows.length };
@@ -180,7 +180,7 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
     summary.created = 0; summary.updated = 0;
     for (const { r, id } of plan) {
       const fields: Record<string, unknown> = {};
-      for (const k of ["industry", "website", "city", "country", "status", "next_action", "owner_label"] as const) if (r[k]) fields[k] = r[k];
+      for (const k of ["industry", "website", "city", "country", "status", "next_action"] as const) if (r[k]) fields[k] = r[k];
       if (r.next_action_due) fields["next_action_due"] = new Date(r.next_action_due).toISOString();
       let pid = id;
       if (pid) {
@@ -195,6 +195,9 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
         if (error || !ins) { summary.errors.push({ row: r.business_name!, message: "Could not create" }); continue; }
         pid = ins.id; summary.created++;
         await supabaseAdmin.from("prospect_activities").insert({ ...cols(), prospect_id: pid, kind: "stage", detail: "Imported from CSV" });
+      }
+      if (r.owner_label) {
+        await supabaseAdmin.from("prospect_notes").insert({ ...cols(), prospect_id: pid, content: `Previous owner: ${r.owner_label.slice(0, 200)}` });
       }
       if (r.contact_name) {
         const { data: same } = await own(supabaseAdmin.from("contacts").select("id").eq("prospect_id", pid)).ilike("full_name", r.contact_name).limit(1).maybeSingle();
