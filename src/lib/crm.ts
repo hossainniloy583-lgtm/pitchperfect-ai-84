@@ -85,6 +85,12 @@ export function guessMapping(headers: string[]): Partial<Record<ImportField, num
 
 export type ImportRow = Partial<Record<ImportField, string>>;
 export type RowIssue = { row: number; message: string };
+export type CsvDuplicateAction = "skip" | "merge" | "create";
+
+/** Every existing-account match needs an explicit import decision; merge remains the safe default. */
+export function csvDuplicateAction(decisions: Record<string, CsvDuplicateAction>, key: string): CsvDuplicateAction {
+  return decisions[key] ?? "merge";
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

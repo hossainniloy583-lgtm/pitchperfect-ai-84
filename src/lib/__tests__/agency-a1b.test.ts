@@ -42,5 +42,7 @@ describe("CSV import/export by account", () => {
     expect(imp).toMatch(/resolveScope\(context, undefined, data\.dryRun \? "read" : "create"\)/);
     expect(imp).not.toMatch(/user_id: context\.userId/); // every insert takes scopedInsertValues
     expect(imp).not.toMatch(/upsert\(/); // an existing client deal keeps its creator
+    expect(imp).toMatch(/csvDuplicateAction\(decisions, item\.key\)/);
+    expect(imp).toMatch(/Only owners, admins and managers can create a separate client duplicate/);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, dedupeImport, guessMapping, importKey, mapRows, meetingIcs, parseCsv, stageStats, toCsv } from "../crm";
+import { csvCell, csvDuplicateAction, dedupeImport, guessMapping, importKey, mapRows, meetingIcs, parseCsv, stageStats, toCsv } from "../crm";
 
 describe("csv", () => {
   it("round-trips quotes, commas and newlines", () => {
@@ -45,6 +45,12 @@ describe("dedupe / idempotency keys", () => {
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]!.city).toBe("Leeds");
     expect(r.duplicates).toBe(3);
+  });
+  it("supports skip, merge and create choices for each existing-account match", () => {
+    const decisions = { "d:acme.com": "skip", "d:beta.com": "create" } as const;
+    expect(csvDuplicateAction(decisions, "d:acme.com")).toBe("skip");
+    expect(csvDuplicateAction(decisions, "d:beta.com")).toBe("create");
+    expect(csvDuplicateAction(decisions, "d:other.com")).toBe("merge");
   });
 });
 

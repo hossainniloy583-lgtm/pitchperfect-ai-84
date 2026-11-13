@@ -629,13 +629,15 @@ async function runOne(userId: string, mission: MissionRow, task: TaskRow): Promi
       const records=out.records.slice(0,25).filter(r=>r.business_name?.trim()&&r.industry?.trim()&&isValidHttpUrl(r.source_url));
       await enforceAction(userId,missionId,agent,"record_create",{taskId:task.id,body:JSON.stringify(records)});
       const created:{id:string;label:string}[]=[];
+      const reused:{id:string;label:string}[]=[];
       for(const r of records){
         await enforceAction(userId,missionId,agent,"record_create",{taskId:task.id,body:JSON.stringify(records)});
         const saved=await persistProspect(db,userId,{business_name:r.business_name,industry:r.industry,website:r.website??undefined,city:r.city??undefined,country:r.country??undefined,notes:`Public source: ${r.source_url}`},missionId,sc);
         if("capped" in saved&&saved.capped)break;
-        if(saved.id&&"created" in saved&&saved.created)created.push({id:saved.id,label:r.business_name});
+        if(saved.id&&"created" in saved)(saved.created?created:reused).push({id:saved.id,label:r.business_name});
       }
       if(created.length)await say(userId,missionId,agent,`Created ${created.length} sourced prospect records inside Rover. Review their details.`,{citations:created});
+      if(reused.length)await say(userId,missionId,agent,`Reused ${reused.length} existing prospect records instead of creating duplicates.`,{citations:reused});
     }
     if (out.note?.trim()) {
       await enforceAction(userId,missionId,agent,"note_write",{taskId:task.id,body:out.note});

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { IMPORT_FIELDS, dedupeImport, importKey, toCsv, type ImportRow } from "./crm";
+import { IMPORT_FIELDS, csvDuplicateAction, dedupeImport, importKey, toCsv, type CsvDuplicateAction, type ImportRow } from "./crm";
 import { scopeInput, type ScopeAction, type ScopeInput } from "./rover-scope";
 import { normalizeTags, validateCustomValues, type ProspectCustomFieldDefinition } from "./prospect-fields";
 
@@ -155,7 +155,10 @@ const rowSchema = z.object(Object.fromEntries(IMPORT_FIELDS.map((f) => [f, z.str
 /** Idempotent: rows match existing prospects by Rover id, then website domain, then name+city; blanks never overwrite data. */
 export const importPipelineCsv = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ rows: z.array(rowSchema).max(2000), fileHash: z.string().max(128), dryRun: z.boolean() }).parse(i))
+  .inputValidator((i: unknown) => z.object({
+    rows: z.array(rowSchema).max(2000), fileHash: z.string().max(128), dryRun: z.boolean(),
+    decisions: z.record(z.string().max(300), z.enum(["skip", "merge", "create"])).optional(),
+  }).parse(i))
   .handler(async ({ data, context }) => {
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, data.dryRun ? "write" : "lead_import");
@@ -173,9 +176,21 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
       byKey.set(importKey({ rover_id: e.id }), e.id);
       byKey.set(importKey({ website: e.website, business_name: e.business_name, city: e.city }), e.id);
     }
-    const plan = rows.map((r) => ({ r, id: (r.rover_id && byKey.get(importKey({ rover_id: r.rover_id }))) || byKey.get(importKey({ ...r, rover_id: null })) || null }));
-    const summary = { total: data.rows.length, created: plan.filter((x) => !x.id).length, updated: plan.filter((x) => x.id).length, skipped: duplicates, errors: [] as { row: string; message: string }[] };
+    const plan = rows.map((r) => {
+      const idMatch = r.rover_id ? byKey.get(importKey({ rover_id: r.rover_id })) : undefined;
+      const key = importKey({ ...r, rover_id: null });
+      const id = idMatch || byKey.get(key) || null;
+      return { r, id, key, duplicate: Boolean(id && !idMatch), existingName: (existing ?? []).find((e) => e.id === id)?.business_name ?? "" };
+    });
+    const summary = {
+      total: data.rows.length, created: plan.filter((x) => !x.id).length, updated: plan.filter((x) => x.id).length,
+      skipped: duplicates, errors: [] as { row: string; message: string }[],
+      matches: plan.filter((x) => x.duplicate).map((x) => ({ key: x.key, row: x.r.business_name!, existingId: x.id!, existingName: x.existingName })),
+      canCreateAnyway: sc.scope.kind === "personal" || ["owner", "admin", "manager"].includes(sc.role ?? ""),
+    };
     if (data.dryRun) return summary;
+    const decisions = (data.decisions ?? {}) as Record<string, CsvDuplicateAction>;
+    if (!summary.canCreateAnyway && Object.values(decisions).includes("create")) throw new Error("Only owners, admins and managers can create a separate client duplicate.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [tagRows, definitionRows] = await Promise.all([
@@ -185,7 +200,11 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
     const allowedTags = new Set((tagRows.data ?? []).map((tag) => tag.name.toLocaleLowerCase()));
     const definitions = (definitionRows.data ?? []) as unknown as ProspectCustomFieldDefinition[];
     summary.created = 0; summary.updated = 0;
-    for (const { r, id } of plan) {
+    for (const item of plan) {
+      const { r } = item;
+      const action = item.duplicate ? csvDuplicateAction(decisions, item.key) : "merge";
+      if (action === "skip") { summary.skipped++; continue; }
+      let id = action === "create" ? null : item.id;
       const fields: Record<string, unknown> = {};
       for (const k of ["industry", "website", "city", "country", "status", "next_action"] as const) if (r[k]) fields[k] = r[k];
       try {

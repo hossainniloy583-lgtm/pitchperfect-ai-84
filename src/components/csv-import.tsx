@@ -4,10 +4,14 @@ import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { guessMapping, mapRows, parseCsv, type ImportRow, type RowIssue } from "@/lib/crm";
+import { guessMapping, mapRows, parseCsv, type CsvDuplicateAction, type ImportRow, type RowIssue } from "@/lib/crm";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { importPipelineCsv } from "@/lib/crm.functions";
 
-type Summary = { total: number; created: number; updated: number; skipped: number; errors: { row: string; message: string }[] };
+type Summary = {
+  total: number; created: number; updated: number; skipped: number; errors: { row: string; message: string }[];
+  matches: { key: string; row: string; existingId: string; existingName: string }[]; canCreateAnyway: boolean;
+};
 
 async function hash(text: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -23,9 +27,11 @@ export function CsvImport({ enabled, onLocked }: { enabled: boolean; onLocked: (
   const [preview, setPreview] = useState<Summary | null>(null);
   const [done, setDone] = useState<Summary | null>(null);
   const [busy, setBusy] = useState(false);
+  const [decisions, setDecisions] = useState<Record<string, CsvDuplicateAction>>({});
+  const [applyToAll, setApplyToAll] = useState<CsvDuplicateAction>("merge");
 
   async function onFile(file: File) {
-    setPreview(null); setDone(null);
+    setPreview(null); setDone(null); setDecisions({}); setApplyToAll("merge");
     if (file.size > 2_000_000) { toast.error("File is too large (max 2 MB)."); return; }
     const text = await file.text();
     const [header, ...body] = parseCsv(text);
@@ -43,7 +49,7 @@ export function CsvImport({ enabled, onLocked }: { enabled: boolean; onLocked: (
   async function commit() {
     setBusy(true);
     try {
-      const r = await importPipelineCsv({ data: { rows, fileHash, dryRun: false } });
+      const r = await importPipelineCsv({ data: { rows, fileHash, dryRun: false, decisions } });
       setDone(r); qc.invalidateQueries({ queryKey: ["prospects"] });
       toast.success(`Imported: ${r.created} new, ${r.updated} updated`);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Import failed"); }
@@ -51,7 +57,7 @@ export function CsvImport({ enabled, onLocked }: { enabled: boolean; onLocked: (
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setPreview(null); setDone(null); } }}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setRows([]); setPreview(null); setDone(null); setDecisions({}); } }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" onClick={(e) => { if (!enabled) { e.preventDefault(); onLocked(); } }}><Upload className="size-4" /> Import</Button>
       </DialogTrigger>
@@ -61,7 +67,12 @@ export function CsvImport({ enabled, onLocked }: { enabled: boolean; onLocked: (
         <input type="file" accept=".csv,text/csv" aria-label="CSV file" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} className="text-sm" />
         {preview && !done && (
           <div className="rounded-md border border-border p-3 text-sm">
-            <p>{preview.total} rows · <b>{preview.created}</b> new · <b>{preview.updated}</b> will update · {preview.skipped} duplicates merged</p>
+            <p>{preview.total} rows · <b>{preview.created}</b> new · <b>{preview.updated}</b> existing matches · {preview.skipped} repeated file rows</p>
+            {preview.matches.length > 0 && <div className="mt-3 space-y-3">
+              <p className="font-medium">Already in this account</p>
+              <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Apply to all</span><Select value={applyToAll} onValueChange={(value: CsvDuplicateAction) => { setApplyToAll(value); setDecisions(Object.fromEntries(preview.matches.map((match) => [match.key, value]))); }}><SelectTrigger aria-label="Apply duplicate choice to all"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="merge">Merge</SelectItem><SelectItem value="skip">Skip</SelectItem>{preview.canCreateAnyway && <SelectItem value="create">Create anyway</SelectItem>}</SelectContent></Select></div>
+              <ul className="max-h-64 space-y-2 overflow-auto">{preview.matches.map((match) => <li key={match.key} className="flex flex-col gap-2 rounded border border-border p-2 sm:flex-row sm:items-center sm:justify-between"><span className="min-w-0 text-xs"><b>{match.row}</b><br /><span className="text-muted-foreground">matches {match.existingName}</span></span><Select value={decisions[match.key] ?? "merge"} onValueChange={(value: CsvDuplicateAction) => setDecisions((current) => ({ ...current, [match.key]: value }))}><SelectTrigger aria-label={`Duplicate choice for ${match.row}`} className="w-full sm:w-40"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="merge">Merge</SelectItem><SelectItem value="skip">Skip</SelectItem>{preview.canCreateAnyway && <SelectItem value="create">Create anyway</SelectItem>}</SelectContent></Select></li>)}</ul>
+            </div>}
             {issues.length > 0 && <ul className="mt-2 max-h-32 overflow-auto text-xs text-muted-foreground">{issues.slice(0, 20).map((i, n) => <li key={n}>Row {i.row}: {i.message}</li>)}</ul>}
             <Button className="mt-3" size="sm" disabled={busy || !rows.length} onClick={commit}>Import {rows.length} rows</Button>
           </div>
