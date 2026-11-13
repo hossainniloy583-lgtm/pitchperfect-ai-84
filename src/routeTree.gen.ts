@@ -46,6 +46,7 @@ import { Route as ApiPublicAgentsRunnerRouteImport } from './routes/api/public/a
 import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
 import { Route as ApiPublicDeskRunnerRouteImport } from './routes/api/public/desk-runner'
 import { Route as ApiPublicInboxDueRunnerRouteImport } from './routes/api/public/inbox-due-runner'
+import { Route as ApiPublicProspectBulkRunnerRouteImport } from './routes/api/public/prospect-bulk-runner'
 import { Route as ApiPublicRetentionRunnerRouteImport } from './routes/api/public/retention-runner'
 import { Route as ApiPublicRoutinesRunnerRouteImport } from './routes/api/public/routines-runner'
 import { Route as ApiPublicTeamBackgroundRouteImport } from './routes/api/public/team-background'
@@ -244,6 +245,12 @@ const ApiPublicInboxDueRunnerRoute = ApiPublicInboxDueRunnerRouteImport.update({
   path: '/api/public/inbox-due-runner',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicProspectBulkRunnerRoute =
+  ApiPublicProspectBulkRunnerRouteImport.update({
+    id: '/api/public/prospect-bulk-runner',
+    path: '/api/public/prospect-bulk-runner',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRetentionRunnerRoute =
   ApiPublicRetentionRunnerRouteImport.update({
     id: '/api/public/retention-runner',
@@ -329,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/inbox-due-runner': typeof ApiPublicInboxDueRunnerRoute
+  '/api/public/prospect-bulk-runner': typeof ApiPublicProspectBulkRunnerRoute
   '/api/public/retention-runner': typeof ApiPublicRetentionRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
@@ -376,6 +384,7 @@ export interface FileRoutesByTo {
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/inbox-due-runner': typeof ApiPublicInboxDueRunnerRoute
+  '/api/public/prospect-bulk-runner': typeof ApiPublicProspectBulkRunnerRoute
   '/api/public/retention-runner': typeof ApiPublicRetentionRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
@@ -425,6 +434,7 @@ export interface FileRoutesById {
   '/api/public/demo': typeof ApiPublicDemoRoute
   '/api/public/desk-runner': typeof ApiPublicDeskRunnerRoute
   '/api/public/inbox-due-runner': typeof ApiPublicInboxDueRunnerRoute
+  '/api/public/prospect-bulk-runner': typeof ApiPublicProspectBulkRunnerRoute
   '/api/public/retention-runner': typeof ApiPublicRetentionRunnerRoute
   '/api/public/routines-runner': typeof ApiPublicRoutinesRunnerRoute
   '/api/public/team-background': typeof ApiPublicTeamBackgroundRoute
@@ -474,6 +484,7 @@ export interface FileRouteTypes {
     | '/api/public/demo'
     | '/api/public/desk-runner'
     | '/api/public/inbox-due-runner'
+    | '/api/public/prospect-bulk-runner'
     | '/api/public/retention-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
@@ -521,6 +532,7 @@ export interface FileRouteTypes {
     | '/api/public/demo'
     | '/api/public/desk-runner'
     | '/api/public/inbox-due-runner'
+    | '/api/public/prospect-bulk-runner'
     | '/api/public/retention-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
@@ -569,6 +581,7 @@ export interface FileRouteTypes {
     | '/api/public/demo'
     | '/api/public/desk-runner'
     | '/api/public/inbox-due-runner'
+    | '/api/public/prospect-bulk-runner'
     | '/api/public/retention-runner'
     | '/api/public/routines-runner'
     | '/api/public/team-background'
@@ -599,6 +612,7 @@ export interface RootRouteChildren {
   ApiPublicDemoRoute: typeof ApiPublicDemoRoute
   ApiPublicDeskRunnerRoute: typeof ApiPublicDeskRunnerRoute
   ApiPublicInboxDueRunnerRoute: typeof ApiPublicInboxDueRunnerRoute
+  ApiPublicProspectBulkRunnerRoute: typeof ApiPublicProspectBulkRunnerRoute
   ApiPublicRetentionRunnerRoute: typeof ApiPublicRetentionRunnerRoute
   ApiPublicRoutinesRunnerRoute: typeof ApiPublicRoutinesRunnerRoute
   ApiPublicTeamBackgroundRoute: typeof ApiPublicTeamBackgroundRoute
@@ -870,6 +884,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicInboxDueRunnerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/prospect-bulk-runner': {
+      id: '/api/public/prospect-bulk-runner'
+      path: '/api/public/prospect-bulk-runner'
+      fullPath: '/api/public/prospect-bulk-runner'
+      preLoaderRoute: typeof ApiPublicProspectBulkRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/retention-runner': {
       id: '/api/public/retention-runner'
       path: '/api/public/retention-runner'
@@ -1006,6 +1027,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDemoRoute: ApiPublicDemoRoute,
   ApiPublicDeskRunnerRoute: ApiPublicDeskRunnerRoute,
   ApiPublicInboxDueRunnerRoute: ApiPublicInboxDueRunnerRoute,
+  ApiPublicProspectBulkRunnerRoute: ApiPublicProspectBulkRunnerRoute,
   ApiPublicRetentionRunnerRoute: ApiPublicRetentionRunnerRoute,
   ApiPublicRoutinesRunnerRoute: ApiPublicRoutinesRunnerRoute,
   ApiPublicTeamBackgroundRoute: ApiPublicTeamBackgroundRoute,

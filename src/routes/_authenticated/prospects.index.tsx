@@ -15,11 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatDistanceToNow } from "date-fns";
 import { AppShell, useMyContext } from "@/components/app-shell";
 import { EmptyState, ScoreBadge, StatusBadge } from "@/components/data-bits";
-import { updateProspect } from "@/lib/prospects.functions";
 import { listProspectIndustries, listProspectPage } from "@/lib/prospect-list.functions";
-import { analyzeProspect } from "@/lib/analysis.functions";
 import { AccountDenied, useAccountScope } from "@/lib/account-scope";
-import { moveToClient, moveToPersonal } from "@/lib/agency-scope.functions";
 import { nextAction } from "@/lib/next-action";
 import { STATUSES, type ProspectStatus } from "@/lib/prospectiq";
 import { Button } from "@/components/ui/button";
@@ -29,11 +26,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PROSPECT_PAGE_SIZE, PROSPECT_SORTS, type ProspectSort } from "@/lib/prospect-list";
 import { BUILT_IN_VIEWS, builtInViewFilters, viewFiltersSchema } from "@/lib/prospect-views";
 import { deleteProspectView, listProspectViews, saveProspectView } from "@/lib/prospect-views.functions";
-import { assignProspects } from "@/lib/prospect-assignees.functions";
 import { listWorkspacePeople } from "@/lib/profiles.functions";
 import { listProspectFields } from "@/lib/prospect-fields.functions";
 import { tryParseCustomFilter } from "@/lib/prospect-fields";
 import { ProspectFieldsManager } from "@/components/prospect-fields-manager";
+import { startProspectBulkJob } from "@/lib/prospect-bulk.functions";
+import { ProspectBulkJobs } from "@/components/prospect-bulk-jobs";
 
 const searchSchema = z.object({
   account: z.string().uuid().optional().catch(undefined),
@@ -201,57 +199,59 @@ function ProspectsPage() {
     await toggleStar({ data: { id, starred } });
     await queryClient.invalidateQueries({ queryKey: ["prospect-page"] });
   }
+  async function startBulk(kind: "analyze" | "assign" | "tag" | "stage" | "move" | "delete", extra: { staffIds?: string[]; tags?: string[]; status?: ProspectStatus; target?: typeof scope } = {}) {
+    const job = await startProspectBulkJob({ data: { prospectIds: [...selected], kind, scope, requestKey: crypto.randomUUID(), ...extra } });
+    await Promise.all([queryClient.invalidateQueries({ queryKey: ["prospect-bulk-jobs"] }), queryClient.invalidateQueries({ queryKey: ["prospect-page"] }), queryClient.invalidateQueries({ queryKey: ["me"] })]);
+    toast.success(`${job.processed}/${job.total} processed. The rest continues in the background.`);
+    setSelected(new Set());
+  }
   async function analyzeSelected() {
-    const ids = [...selected];
-    const remaining = Math.max((me?.usage?.analysis_limit ?? 10) - (me?.usage?.analyses_used ?? 0), 0);
-    if (remaining < ids.length) { toast.error(`Need ${ids.length} analysis credits; ${remaining} remaining.`); return; }
     setBusy(true);
-    let success = 0;
-    for (const id of ids) {
-      try { await analyzeProspect({ data: { prospect_id: id, scope } }); success++; }
-      catch (error) { if (error instanceof Error && error.message.includes("NO_CREDITS")) break; }
-    }
-    await Promise.all([queryClient.invalidateQueries({ queryKey: ["prospect-page"] }), queryClient.invalidateQueries({ queryKey: ["me"] })]);
-    toast(success === ids.length ? "Analysis complete" : `Analyzed ${success} of ${ids.length}. Failed analyses were not charged.`);
-    setBusy(false); setSelected(new Set());
+    try { await startBulk("analyze"); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not start analysis."); }
+    finally { setBusy(false); }
   }
   async function assignSelected(staffIds: string[]) {
     if (!selected.size) return;
     setBusy(true);
     try {
-      const result = await assignProspects({ data: { prospectIds: [...selected], staffIds, scope } });
+      await startBulk("assign", { staffIds });
       await queryClient.invalidateQueries({ queryKey: ["prospect-page"] });
-      toast.success(`${result.assigned} assignments updated`);
       setRoundOpen(false); setRoundStaff([]); setSelected(new Set());
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not assign these prospects."); }
     finally { setBusy(false); }
   }
-  async function moveSelected(status: string) {
+  async function moveSelected(status: ProspectStatus) {
     setBusy(true);
-    let success = 0;
-    for (const id of selected) {
-      try { await updateProspect({ data: { id, patch: { status }, scope } }); success++; } catch { /* summarized below */ }
-    }
-    await queryClient.invalidateQueries({ queryKey: ["prospect-page"] });
-    toast(success === selected.size ? `${success} prospects moved to ${status}` : `Moved ${success} of ${selected.size} prospects`);
-    setBusy(false); setSelected(new Set());
+    try { await startBulk("stage", { status }); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not start this stage change."); }
+    finally { setBusy(false); }
+  }
+  async function tagSelected(tag: string) {
+    setBusy(true);
+    try { await startBulk("tag", { tags: [tag] }); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not start tagging."); }
+    finally { setBusy(false); }
+  }
+  async function deleteSelected() {
+    if (!window.confirm(`Delete ${selected.size} prospects? Finished deletions cannot be undone.`)) return;
+    setBusy(true);
+    try { await startBulk("delete"); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not start deletion."); }
+    finally { setBusy(false); }
   }
   async function moveAccount(target: string) {
     if (selected.size > 500) { toast.error("Move up to 500 prospects at a time."); return; }
     setBusy(true);
     try {
-      const ids = [...selected];
       if (target === "personal") {
-        const r = await moveToPersonal({ data: { prospectIds: ids } });
-        toast(`${r.moved} moved back to personal`);
+        await startBulk("move", { target: null });
       } else {
         const a = acct.accounts.find((x) => x.spaceId === target);
         if (!a) return;
-        const r = await moveToClient({ data: { prospectIds: ids, orgId: a.orgId, spaceId: a.spaceId } });
-        toast(`${r.moved} moved to ${a.name}${r.already ? ` · ${r.already} already there` : ""}${r.skipped ? ` · ${r.skipped} skipped` : ""}`);
+        await startBulk("move", { target: { orgId: a.orgId, spaceId: a.spaceId } });
       }
       await queryClient.invalidateQueries({ queryKey: ["prospect-page"] });
-      setSelected(new Set());
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not move these prospects."); }
     finally { setBusy(false); }
   }
@@ -286,6 +286,7 @@ function ProspectsPage() {
         <Button asChild size="sm"><Link to="/prospects/new"><Plus className="size-4" /> Add Prospect</Link></Button>
       </>}
     >
+      <ProspectBulkJobs scope={scope} />
       <div className="surface mb-4 flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Select value={search.view ?? "custom"} onValueChange={applyView}>
@@ -339,7 +340,7 @@ function ProspectsPage() {
         </details>
       </div>
 
-      {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button>{scope && <><Select onValueChange={(value) => assignSelected([value])} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Assign selected"><SelectValue placeholder="Assign to staff" /></SelectTrigger><SelectContent>{staff.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select><Dialog open={roundOpen} onOpenChange={setRoundOpen}><DialogTrigger asChild><Button variant="outline" size="sm" disabled={busy || !staff.length}>Round-robin</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Round-robin assignment</DialogTitle><DialogDescription>Chosen staff receive alternating prospects in database order.</DialogDescription></DialogHeader><div className="space-y-3">{staff.map((person) => <label key={person.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={roundStaff.includes(person.id)} onChange={(event) => setRoundStaff((current) => event.target.checked ? [...current, person.id] : current.filter((id) => id !== person.id))} />{person.name}</label>)}</div><DialogFooter><Button disabled={!roundStaff.length || busy} onClick={() => assignSelected(roundStaff)}>Assign {selected.size} prospects</Button></DialogFooter></DialogContent></Dialog></>}<Select onValueChange={moveSelected} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>{moveTargets.length > 0 && <Select onValueChange={moveAccount} disabled={busy}><SelectTrigger className="h-9 w-56" aria-label="Move selected to account"><SelectValue placeholder="Move to account" /></SelectTrigger><SelectContent>{moveTargets.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select>}<Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
+      {selected.size > 0 && <div className="surface mb-4 flex flex-wrap items-center gap-2 p-3 text-sm"><span className="mr-2 font-medium">{selected.size} selected</span><Button size="sm" disabled={busy} onClick={analyzeSelected}><Sparkles className="size-4" /> Analyze · up to {selected.size} credits</Button>{scope && <><Select onValueChange={(value) => assignSelected([value])} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Assign selected"><SelectValue placeholder="Assign to staff" /></SelectTrigger><SelectContent>{staff.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select><Dialog open={roundOpen} onOpenChange={setRoundOpen}><DialogTrigger asChild><Button variant="outline" size="sm" disabled={busy || !staff.length}>Round-robin</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Round-robin assignment</DialogTitle><DialogDescription>Chosen staff receive alternating prospects in database order.</DialogDescription></DialogHeader><div className="space-y-3">{staff.map((person) => <label key={person.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={roundStaff.includes(person.id)} onChange={(event) => setRoundStaff((current) => event.target.checked ? [...current, person.id] : current.filter((id) => id !== person.id))} />{person.name}</label>)}</div><DialogFooter><Button disabled={!roundStaff.length || busy} onClick={() => assignSelected(roundStaff)}>Assign {selected.size} prospects</Button></DialogFooter></DialogContent></Dialog></>}<Select onValueChange={(value) => moveSelected(value as ProspectStatus)} disabled={busy}><SelectTrigger className="h-9 w-44" aria-label="Move selected to stage"><SelectValue placeholder="Move to stage" /></SelectTrigger><SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>{moveTargets.length > 0 && <Select onValueChange={moveAccount} disabled={busy}><SelectTrigger className="h-9 w-56" aria-label="Move selected to account"><SelectValue placeholder="Move to account" /></SelectTrigger><SelectContent>{moveTargets.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select>}<Select onValueChange={tagSelected} disabled={busy || !accountFields?.tags.length}><SelectTrigger className="h-9 w-36" aria-label="Tag selected"><SelectValue placeholder="Add tag" /></SelectTrigger><SelectContent>{(accountFields?.tags ?? []).map((tag) => <SelectItem key={tag.id} value={tag.name}>{tag.name}</SelectItem>)}</SelectContent></Select>{(!scope || ["owner", "admin", "manager"].includes(acct.account?.role ?? "")) && <Button variant="destructive" size="sm" disabled={busy} onClick={deleteSelected}>Delete</Button>}<Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>Clear selection</Button></div>}
 
       {acct.denied || loadError ? <AccountDenied /> : isLoading || !acct.ready ? (
         <div className="surface space-y-3 p-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>

@@ -7,7 +7,7 @@
 - [x] 4. Account tags and typed custom fields across list, filters, import/export and printable PDF
 - [x] 5. Scoped detection, manual-create and per-row CSV choices, atomic all-child merge RPC, possible-duplicates view and Team match reuse
 - [x] 6. Free-text industry/country with full-country and account suggestions, case/plural normalization and website-domain saves
-- [ ] 7. Durable bulk jobs with credit-safe item charging, progress and cancel
+- [x] 7. Durable 500-item bulk analyze/assign/tag/stage/move/delete jobs, credit-safe item charging, progress, cancel and secured minute runner
 - [ ] 8. Three-tab prospect page, side panel, timeline and Team sheet
 - [ ] 9. Free starring and first-three-full-reports monthly gate
 - [ ] Final type/build, unit and every live group; fixture browser 1280/390; zero fixtures

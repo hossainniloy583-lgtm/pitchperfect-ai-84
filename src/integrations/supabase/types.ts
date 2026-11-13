@@ -5295,6 +5295,87 @@ export type Database = {
           },
         ]
       }
+      prospect_bulk_jobs: {
+        Row: {
+          cancel_requested: boolean
+          claim_expires_at: string | null
+          created_at: string
+          failed: number
+          finished_at: string | null
+          id: string
+          kind: string
+          org_id: string | null
+          payload: Json
+          processed: number
+          prospect_ids: string[]
+          request_key: string
+          space_id: string | null
+          status: string
+          succeeded: number
+          summary: Json
+          total: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cancel_requested?: boolean
+          claim_expires_at?: string | null
+          created_at?: string
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          kind: string
+          org_id?: string | null
+          payload?: Json
+          processed?: number
+          prospect_ids: string[]
+          request_key: string
+          space_id?: string | null
+          status?: string
+          succeeded?: number
+          summary?: Json
+          total: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cancel_requested?: boolean
+          claim_expires_at?: string | null
+          created_at?: string
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          kind?: string
+          org_id?: string | null
+          payload?: Json
+          processed?: number
+          prospect_ids?: string[]
+          request_key?: string
+          space_id?: string | null
+          status?: string
+          succeeded?: number
+          summary?: Json
+          total?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_bulk_jobs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_bulk_jobs_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prospect_custom_field_definitions: {
         Row: {
           created_at: string
@@ -8087,6 +8168,14 @@ export type Database = {
           _space: string
         }
         Returns: Json
+      }
+      prospect_bulk_move_client: {
+        Args: { _actor: string; _id: string; _org: string; _space: string }
+        Returns: undefined
+      }
+      prospect_bulk_move_personal: {
+        Args: { _actor: string; _id: string }
+        Returns: undefined
       }
       prospect_domain_key: { Args: { _value: string }; Returns: string }
       prospect_duplicate_candidates: {
