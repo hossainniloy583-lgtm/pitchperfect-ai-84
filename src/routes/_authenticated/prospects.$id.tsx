@@ -51,6 +51,8 @@ import { CourtBadge, DraftActions, DraftOpenCheck } from "@/components/court-sha
 import { SenderIdentitySelect } from "@/components/sender-identity-select";
 import { KnowledgeReceipt } from "@/components/knowledge-receipt";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ProspectTimeline } from "@/components/prospect-timeline";
 import { Progress } from "@/components/ui/progress";
 import {
   Select,
@@ -303,7 +305,7 @@ function ProspectDetail() {
             <h2 className="mt-3 text-2xl font-bold tracking-tight">{prospect.business_name}</h2>
             {prospect.website && (
               <a
-                href={prospect.website}
+                href={`https://${prospect.website.replace(/^https?:\/\//, "")}`}
                 target="_blank"
                 rel="noreferrer noopener"
                 className="mt-1 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
@@ -320,28 +322,7 @@ function ProspectDetail() {
              </div>}
           </div>
 
-          <div className="flex items-center gap-6">
-            <div className="print:hidden">
-              <label className="mb-1.5 block text-xs text-muted-foreground" htmlFor="status">
-                Status
-              </label>
-              <Select
-                value={prospect.status}
-                onValueChange={(v) => statusMutation.mutate(v)}
-              >
-                <SelectTrigger id="status" className="h-10 w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+
         </div>
       </section>
 
@@ -352,126 +333,29 @@ function ProspectDetail() {
          <SummaryItem label="Next action" value={nextAction(prospect, workflow?.activities ?? [])} detail={workflow?.activities?.find((a) => a.kind === "follow_up" && a.due_at)?.due_at ? `Follow-up ${format(new Date(workflow.activities.find((a) => a.kind === "follow_up" && a.due_at)?.due_at ?? ""), "d MMM yyyy")}` : "Keep this relationship moving."} />
        </div>
 
-       <Tabs value={tab} onValueChange={setTab} className="mt-6">
-         <TabsList className="w-full justify-start overflow-x-auto print:hidden">
-           <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="research">Research</TabsTrigger><TabsTrigger value="outreach">Outreach</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger><TabsTrigger value="team">Rover Team</TabsTrigger>
-         </TabsList>
-         <TabsContent value="overview" className="mt-0">
-             {report && <section className="mt-5 border-b border-border pb-5">
-             <h2 className="text-base font-semibold">Why this prospect matters</h2>
-             <p className="mt-2 text-sm text-muted-foreground">{report.business_summary}</p>
-             <ul className="mt-4 grid gap-2 md:grid-cols-2">
-               {report.observations.slice(0, 5).map((o, i) => <li key={i} className="flex items-start gap-2 border-l-2 border-border py-1 pl-3 text-sm"><EvidenceBadge type={o.type === "observed" && !analysis?.website_fetched ? "unknown" : o.type} /><span>{o.text}{o.evidence && <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence} · {o.confidence || "Confidence unavailable"} · Checked {analysis ? format(new Date(analysis.created_at), "d MMM yyyy") : "unknown"}{prospect.website && analysis?.website_fetched && <a href={prospect.website} target="_blank" rel="noreferrer" className="ml-1 underline">Source</a>}</details>}</span></li>)}
-             </ul>
-           </section>}
-           {!report && <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
-             {report && <section className="mt-5"><h2 className="mb-3 font-semibold">Key opportunities</h2><div className="grid gap-3 md:grid-cols-3">{report.top_opportunities.slice(0, 3).map((o, i) => <div key={i} className="border border-border p-4"><EvidenceBadge type={o.evidence && analysis?.website_fetched ? "inferred" : "unknown"} /><h3 className="mt-2 font-semibold">{o.title}</h3><p className="mt-1 text-sm text-muted-foreground">{o.description}</p>{o.evidence && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence}</details>}</div>)}</div></section>}
-           <div className="flex justify-end"><WatchProspect prospectId={prospect.id} /></div>
+       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+         <Tabs value={tab} onValueChange={setTab}>
+           <TabsList className="w-full justify-start overflow-x-auto print:hidden">
+             <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="research">Research</TabsTrigger><TabsTrigger value="engage">Engage</TabsTrigger>
+           </TabsList>
+           <TabsContent value="overview">
+             {report ? <section className="mt-5 border-b border-border pb-5"><h2 className="text-base font-semibold">Why this prospect matters</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{report.business_summary}</p><div className="mt-4 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("engage")}><Mail className="size-4" /> Review engagement</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div></section> : <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
+             <ProspectTimeline prospectId={id} createdAt={prospect.created_at} activities={workflow?.activities ?? []} notes={data?.notes ?? []} outreach={data?.outreach ?? []} analyses={data?.analyses ?? []} onLog={async (kind) => logActivity(kind)} onAddNote={async (content) => { await addNote({ data: { prospect_id: id, content, scope } }); await refresh(); }} onDeleteNote={async (noteId) => { await deleteNote({ data: { id: noteId, scope } }); await refresh(); }} />
+           </TabsContent>
+           <TabsContent value="research">
+             {!report ? <div className="surface mt-5 flex flex-col items-center gap-3 px-6 py-14 text-center"><span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Sparkles className="size-5" aria-hidden /></span><h3 className="text-base font-semibold">No report yet</h3><p className="max-w-sm text-sm text-muted-foreground">Run an analysis to see opportunities, recommended services and evidence.</p><Button className="mt-2" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze now</Button></div> : <><div className="mt-4"><KnowledgeReceipt ids={(analysis as { used_knowledge?: string[] } | undefined)?.used_knowledge} /></div><ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} /></>}
+           </TabsContent>
+           <TabsContent value="engage">
+             {report ? <OutreachPanel prospectId={id} messages={data?.outreach ?? []} onChanged={refresh} plan={plan} outreachUsed={(me?.usage as { outreach_used?: number } | undefined)?.outreach_used ?? 0} onSent={(channel) => logActivity("sent", channel)} onFollowUp={(dueAt) => logActivity("follow_up", undefined, dueAt)} contactEmail={workflow?.lead?.email ?? null} /> : <p className="mt-5 text-sm text-muted-foreground">Analyze this prospect before composing an evidence-backed message.</p>}
+           </TabsContent>
+         </Tabs>
+         <aside className="surface space-y-5 p-5 xl:sticky xl:top-24" aria-label="Prospect details">
+           <div><label className="mb-1.5 block text-xs text-muted-foreground" htmlFor="side-status">Stage</label><Select value={prospect.status} onValueChange={(value) => statusMutation.mutate(value)}><SelectTrigger id="side-status"><SelectValue /></SelectTrigger><SelectContent>{STATUSES.map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent></Select></div>
+           <div className="flex flex-wrap gap-2"><WatchProspect prospectId={prospect.id} /><Sheet><SheetTrigger asChild><Button variant="outline" size="sm"><Sparkles className="size-4" />Rover Team</Button></SheetTrigger><SheetContent className="w-full overflow-y-auto sm:max-w-2xl"><SheetHeader><SheetTitle>Rover Team · {prospect.business_name}</SheetTitle></SheetHeader><RoverTeamTab prospectId={id} businessName={prospect.business_name} /></SheetContent></Sheet></div>
            <CrmPanel prospect={prospect} onChanged={refresh} />
-           <section className="surface mt-5 p-4"><h2 className="mb-3 font-semibold">Tags & custom fields</h2><ProspectFieldsManager scope={scope} role={acct.account?.role ?? null} prospect={{ id: prospect.id, tags: prospect.tags, custom_fields: (prospect.custom_fields ?? {}) as Record<string, unknown> }} onChanged={refresh} /></section>
-           {report && <div className="mt-5 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("outreach")}><Mail className="size-4" /> Review outreach</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div>}
-         </TabsContent>
-         <TabsContent value="research" className="mt-0">
-
-      {!report ? (
-        <div className="surface mt-5 flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-            <Sparkles className="size-5" aria-hidden />
-          </span>
-          <h3 className="text-base font-semibold">No report yet</h3>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            Run an analysis to see opportunities, recommended services and ready-to-send outreach.
-          </p>
-          <Button className="mt-2" onClick={runAnalysis} disabled={remaining <= 0}>
-            <Sparkles className="size-4" /> Analyze now
-          </Button>
-        </div>
-      ) : (
-        <>
-          <div className="mt-4"><KnowledgeReceipt ids={(analysis as { used_knowledge?: string[] } | undefined)?.used_knowledge} /></div>
-          <ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} />
-        </>
-      )}
-         </TabsContent>
-         <TabsContent value="outreach" className="mt-0">
-
-      {report && (
-        <OutreachPanel
-          prospectId={id}
-          messages={data?.outreach ?? []}
-          onChanged={refresh}
-          plan={plan}
-          outreachUsed={(me?.usage as { outreach_used?: number } | undefined)?.outreach_used ?? 0}
-           onSent={(channel) => logActivity("sent", channel)}
-           onFollowUp={(dueAt) => logActivity("follow_up", undefined, dueAt)}
-           contactEmail={workflow?.lead?.email ?? null}
-        />
-      )}
-         {!report && <p className="mt-5 text-sm text-muted-foreground">Analyze this prospect before composing an evidence-backed message.</p>}
-         </TabsContent>
-         <TabsContent value="activity" className="mt-0">
-           <section className="mt-5 border-b border-border pb-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Relationship timeline</h2><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => logActivity("reply")}>Log reply</Button><Button variant="outline" size="sm" onClick={() => logActivity("meeting")}>Log meeting</Button></div></div>
-             <ul className="mt-4 space-y-3 text-sm">{[
-               ...(workflow?.activities ?? []).map((a) => ({ id: a.id, date: a.created_at, label: a.kind === "sent" ? `${a.channel || "Message"} marked as sent` : a.kind === "follow_up" ? `Follow-up scheduled${a.due_at ? ` · ${format(new Date(a.due_at), "d MMM yyyy")}` : ""}` : a.kind === "reply" ? "Reply received" : a.kind === "meeting" ? "Meeting booked" : "Stage updated" })),
-               ...(data?.notes ?? []).map((n) => ({ id: n.id, date: n.created_at, label: `Note: ${n.content}` })),
-               ...(data?.outreach ?? []).map((m) => ({ id: m.id, date: m.created_at, label: `${m.channel} draft generated or edited` })),
-               ...(data?.analyses ?? []).map((a) => ({ id: a.id, date: a.created_at, label: "Website analysis completed" })),
-               { id: prospect.id, date: prospect.created_at, label: "Prospect added" },
-             ].sort((a, b) => b.date.localeCompare(a.date)).map((item) => <li key={item.id} className="flex gap-3"><Clock3 className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span><span className="font-medium">{item.label}</span><span className="ml-2 text-xs text-muted-foreground">{formatDistanceToNow(new Date(item.date), { addSuffix: true })}</span></span></li>)}</ul>
-           </section>
-
-      <section className="surface mt-5 p-6 print:hidden">
-        <h2 className="text-base font-semibold">Your notes</h2>
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <Textarea
-            aria-label="New note"
-            placeholder="Add a private note about this prospect."
-            className="min-h-11"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Button
-            className="h-11 shrink-0"
-            disabled={!note.trim()}
-            onClick={async () => {
-              await addNote({ data: { prospect_id: id, content: note, scope } });
-              setNote("");
-              await queryClient.invalidateQueries({ queryKey: ["prospect", id] });
-            }}
-          >
-            Add note
-          </Button>
-        </div>
-        <ul className="mt-5 space-y-3">
-          {(data?.notes ?? []).map((n) => (
-            <li key={n.id} className="rounded-lg border border-border bg-secondary/50 p-4">
-              <p className="text-sm whitespace-pre-wrap">{n.content}</p>
-              <div className="mt-2 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
-                </span>
-                 <Button variant="ghost" size="sm"
-                   className="text-xs text-muted-foreground hover:text-destructive"
-                  onClick={async () => {
-                    await deleteNote({ data: { id: n.id, scope } });
-                    await queryClient.invalidateQueries({ queryKey: ["prospect", id] });
-                  }}
-                >
-                  Delete
-                 </Button>
-              </div>
-            </li>
-          ))}
-          {(data?.notes ?? []).length === 0 && (
-            <li className="text-sm text-muted-foreground">No notes yet.</li>
-          )}
-        </ul>
-      </section>
-         </TabsContent>
-         <TabsContent value="team" className="mt-0">
-           <RoverTeamTab prospectId={id} businessName={prospect.business_name} />
-         </TabsContent>
-       </Tabs>
+           <section className="border-t border-border pt-4"><h2 className="mb-3 text-sm font-semibold">Tags & custom fields</h2><ProspectFieldsManager scope={scope} role={acct.account?.role ?? null} prospect={{ id: prospect.id, tags: prospect.tags, custom_fields: (prospect.custom_fields ?? {}) as Record<string, unknown> }} onChanged={refresh} /></section>
+         </aside>
+       </div>
 
       {analysis && (
         <p className="mt-6 text-center text-xs text-muted-foreground">

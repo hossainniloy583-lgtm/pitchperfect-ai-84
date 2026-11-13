@@ -51,7 +51,7 @@ export function CrmPanel({ prospect, onChanged }: { prospect: P; onChanged: () =
   }
 
   return (
-    <section className="surface mt-5 grid gap-6 p-5 lg:grid-cols-3">
+    <section className="space-y-6">
       <div className="space-y-3">
         <h3 className="text-sm font-semibold">Next step</h3>
         <div><Label htmlFor="assignee">Assignee</Label>{scope ? <Select value={prospect.assignee_id ?? "unassigned"} onValueChange={(value) => run(() => assignProspects({ data: { prospectIds: [prospect.id], staffIds: value === "unassigned" ? [] : [value], scope } }), "Assignee updated")}><SelectTrigger id="assignee"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{staff.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select> : <p className="text-sm text-muted-foreground">You</p>}</div>
