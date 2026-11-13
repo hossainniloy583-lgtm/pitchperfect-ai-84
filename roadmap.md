@@ -12,6 +12,8 @@
 - [x] 9. Free starring and first-three-full-reports monthly gate with later summaries and upgrade prompts
 - [x] Fix UI search request regression and test the server handler plus cursor reset for every filter
 - [x] Existing case/plural industry normalization completed by the user; no real-data update or prospect merge performed by the agent
+- [x] Bulk-worker applyScope fix already committed in 6cd220d; clean type check verified
+- [x] Merge refuses missing auth.uid and member/missing scope roles; fixture live regression passed 4/4; fail-closed migration
 - [ ] Final type/build, unit and every live group; fixture browser 1280/390 passed with stubbed background analysis and empty-tag merge fix; zero fixtures
 
 ## Agency close-out — live worker isolation and final verification (current)

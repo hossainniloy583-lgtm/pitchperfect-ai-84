@@ -60,6 +60,28 @@ describe.skipIf(!session)("Prospects P1 duplicates and atomic merge (fixtures on
     expect(groups.flatMap((group) => group.prospects.map((p: { id: string }) => p.id))).not.toContain(foreign);
   });
 
+  it("refuses service calls without auth.uid and callers with member or missing scope roles without changing rows", async () => {
+    const args = { _keep: emptyKeep, _drop: emptyDrop };
+    expect((await admin.rpc("prospect_merge", args)).error?.code).toBe("42501");
+    try {
+      ok(await admin.from("members").update({ role: "member" }).eq("org_id", org).eq("user_id", uid));
+      expect((await client.rpc("prospect_merge", args)).error?.code).toBe("42501");
+      ok(await admin.from("space_members").delete().eq("space_id", A).eq("user_id", uid));
+      expect((await client.rpc("rover_scope_role", { _org: org, _space: A })).data).toBeNull();
+      expect((await client.rpc("prospect_merge", args)).error?.code).toBe("42501");
+      const rows = await admin.from("prospects").select("id,tags").in("id", [emptyKeep, emptyDrop]);
+      ok(rows);
+      expect(rows.data).toHaveLength(2);
+      expect(rows.data?.every((row: { tags: string[] }) => row.tags.length === 0)).toBe(true);
+      const audit = await admin.from("org_audit_events").select("id").eq("org_id", org).eq("action", "prospects.merged");
+      ok(audit);
+      expect(audit.data).toEqual([]);
+    } finally {
+      ok(await admin.from("members").update({ role: "owner" }).eq("org_id", org).eq("user_id", uid));
+      ok(await admin.from("space_members").upsert({ org_id: org, space_id: A, user_id: uid }));
+    }
+  });
+
   it("moves every child, keeps newest outreach per channel and never crosses scope", async () => {
     expect((await client.rpc("prospect_merge", { _keep: keep, _drop: foreign })).error).not.toBeNull();
     expect((await admin.from("prospects").select("id").eq("id", foreign)).data).toHaveLength(1);
