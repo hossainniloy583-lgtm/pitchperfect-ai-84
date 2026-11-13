@@ -8088,6 +8088,11 @@ export type Database = {
         }
         Returns: Json
       }
+      prospect_domain_key: { Args: { _value: string }; Returns: string }
+      prospect_duplicate_candidates: {
+        Args: { _org: string; _space: string }
+        Returns: Json
+      }
       prospect_filter_counts: {
         Args: {
           _activity_after: string
@@ -8217,6 +8222,11 @@ export type Database = {
           _tags: string[]
         }
         Returns: Json
+      }
+      prospect_merge: { Args: { _drop: string; _keep: string }; Returns: Json }
+      prospect_name_city_key: {
+        Args: { _city: string; _name: string }
+        Returns: string
       }
       queue_agency_usage_alerts: {
         Args: { _ledger_id: string }

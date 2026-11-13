@@ -282,6 +282,7 @@ function ProspectsPage() {
             }}><FileSpreadsheet className="size-4" /> Full pipeline with contacts & deals (.csv)</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
+        <Button asChild variant="outline" size="sm"><Link to="/prospects/duplicates">Possible duplicates</Link></Button>
         <Button asChild size="sm"><Link to="/prospects/new"><Plus className="size-4" /> Add Prospect</Link></Button>
       </>}
     >

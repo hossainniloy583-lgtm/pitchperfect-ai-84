@@ -20,6 +20,8 @@ import { createProspect } from "@/lib/prospects.functions";
 import { analyzeProspect } from "@/lib/analysis.functions";
 import { useAccountScope } from "@/lib/account-scope";
 import { AnalyzingOverlay, describeAnalysisError } from "@/components/analyze";
+import { findProspectDuplicates } from "@/lib/prospect-duplicates.functions";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/prospects/new")({
   head: () => ({
@@ -43,7 +45,8 @@ function NewProspect() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: me } = useMyContext();
-  const { scope } = useAccountScope();
+  const acct = useAccountScope();
+  const { scope } = acct;
   const [form, setForm] = useState({
     business_name: "",
     industry: "",
@@ -57,6 +60,8 @@ function NewProspect() {
   });
   const [busy, setBusy] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [duplicates, setDuplicates] = useState<{ id: string; business_name: string }[]>([]);
+  const [pendingAnalysis, setPendingAnalysis] = useState(false);
 
   const used = me?.usage?.analyses_used ?? 0;
   const limit = me?.usage?.analysis_limit ?? 3;
@@ -66,7 +71,7 @@ function NewProspect() {
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  async function submit(runAnalysis: boolean): Promise<void> {
+  async function submit(runAnalysis: boolean, duplicateAction?: "merge" | "create"): Promise<void> {
     if (!form.business_name.trim()) {
       toast.error("Business name is required");
       return;
@@ -91,6 +96,10 @@ function NewProspect() {
     setBusy(true);
     let prospectId: string;
     try {
+      if (!duplicateAction) {
+        const matches = await findProspectDuplicates({ data: { business_name: form.business_name, website: form.website, city: form.city, scope } });
+        if (matches.length) { setDuplicates(matches); setPendingAnalysis(runAnalysis); setBusy(false); return; }
+      }
       const row = await createProspect({
         data: {
           business_name: form.business_name,
@@ -102,13 +111,14 @@ function NewProspect() {
           facebook: form.facebook ? normalizeUrl(form.facebook) : "",
           linkedin: form.linkedin ? normalizeUrl(form.linkedin) : "",
           notes: form.notes,
+          duplicateAction,
           scope,
         },
       });
       prospectId = row.id;
-    } catch {
+    } catch (cause) {
       setBusy(false);
-      toast.error("We couldn't save this prospect", { description: "Please try again." });
+      toast.error("We couldn't save this prospect", { description: cause instanceof Error ? cause.message : "Please try again." });
       return;
     }
 
@@ -301,6 +311,12 @@ function NewProspect() {
           </div>
         </aside>
       </form>
+      <Dialog open={duplicates.length > 0} onOpenChange={(open) => { if (!open) setDuplicates([]); }}>
+        <DialogContent><DialogHeader><DialogTitle>Already in this account</DialogTitle><DialogDescription>Open the existing prospect, merge this new information into it, or create a separate record.</DialogDescription></DialogHeader>
+          <ul className="space-y-2 text-sm">{duplicates.map((duplicate) => <li key={duplicate.id}><Button variant="link" onClick={() => navigate({ to: "/prospects/$id", params: { id: duplicate.id } })}>Open {duplicate.business_name}</Button></li>)}</ul>
+          <DialogFooter><Button variant="outline" onClick={() => { setDuplicates([]); void submit(pendingAnalysis, "merge"); }}>Merge</Button>{(!scope || ["owner", "admin", "manager"].includes(acct.account?.role ?? "")) && <Button onClick={() => { setDuplicates([]); void submit(pendingAnalysis, "create"); }}>Create anyway</Button>}</DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

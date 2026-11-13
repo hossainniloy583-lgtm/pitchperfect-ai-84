@@ -82,12 +82,13 @@ export const createProspect = createServerFn({ method: "POST" })
       facebook?: string;
       linkedin?: string;
       notes?: string;
+      duplicateAction?: "merge" | "create" | undefined;
       scope?: { orgId: string; spaceId: string } | null;
     }) => {
       if (typeof input?.business_name !== "string" || !input.business_name.trim()) throw new Error("Business name is required.");
       if (typeof input?.industry !== "string" || !input.industry.trim()) throw new Error("Industry is required.");
       return z
-        .object({ business_name: z.string().max(5000), industry: z.string().max(5000), country: field, city: field, website: field, instagram: field, facebook: field, linkedin: field, notes: z.string().max(20000).optional(), scope: scopeInput })
+        .object({ business_name: z.string().max(5000), industry: z.string().max(5000), country: field, city: field, website: field, instagram: field, facebook: field, linkedin: field, notes: z.string().max(20000).optional(), duplicateAction: z.enum(["merge", "create"]).optional(), scope: scopeInput })
         .parse(input);
     },
   )
@@ -95,10 +96,20 @@ export const createProspect = createServerFn({ method: "POST" })
     const { enforceRateLimit } = await import("./rate-limit.server");
     await enforceRateLimit(context.userId, "heavy_write");
     const { resolveScope } = await import("./rover-scope.server");
-    const { scope: _input, ...fields } = data;
+    const { scope: _input, duplicateAction, ...fields } = data;
     const r = await resolveScope(context, _input, "create");
+    const { findDuplicatesInScope } = await import("./prospect-duplicates.server");
+    const duplicates = await findDuplicatesInScope(r, fields);
+    if (duplicates.length && !duplicateAction) throw new Error("DUPLICATE: Already in this account.");
+    if (duplicateAction === "create" && r.scope.kind === "client" && !["owner", "admin", "manager"].includes(r.role ?? "")) throw new Error("Only owners, admins and managers can create a duplicate anyway.");
     const { persistProspect } = await import("./prospect-create.server");
-    return await persistProspect(r.write as never, context.userId, fields, undefined, r.scope) as import("@/integrations/supabase/types").Database["public"]["Tables"]["prospects"]["Row"];
+    const created = await persistProspect(r.write as never, context.userId, fields, undefined, r.scope) as import("@/integrations/supabase/types").Database["public"]["Tables"]["prospects"]["Row"];
+    if (duplicates.length && duplicateAction === "merge") {
+      const { error } = await r.write.rpc("prospect_merge", { _keep: duplicates[0]!.id, _drop: created.id });
+      if (error) throw new Error("The duplicate was created but could not be merged. Open Possible duplicates to finish safely.");
+      return { ...created, id: duplicates[0]!.id };
+    }
+    return created;
   });
 
 export const updateProspect = createServerFn({ method: "POST" })
