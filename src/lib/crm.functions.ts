@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { IMPORT_FIELDS, dedupeImport, importKey, toCsv, type ImportRow } from "./crm";
 import { scopeInput, type ScopeAction, type ScopeInput } from "./rover-scope";
+import { normalizeTags, validateCustomValues, type ProspectCustomFieldDefinition } from "./prospect-fields";
 
 const uuid = z.string().uuid();
 const opt = (n: number) => z.string().trim().max(n).optional().nullable();
@@ -121,7 +122,7 @@ export const saveDeal = createServerFn({ method: "POST" })
   });
 
 const EXPORT_HEADERS = ["Rover ID", "Business", "Industry", "Website", "City", "Country", "Stage", "Assignee ID", "Next action", "Next action due", "Outcome",
-  "Opportunity score", "Contact name", "Contact title", "Contact email", "Contact phone", "Contact LinkedIn", "Deal", "Deal value", "Currency", "Added"];
+  "Opportunity score", "Tags", "Custom fields", "Contact name", "Contact title", "Contact email", "Contact phone", "Contact LinkedIn", "Deal", "Deal value", "Currency", "Added"];
 
 export const exportPipelineCsv = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -144,7 +145,7 @@ export const exportPipelineCsv = createServerFn({ method: "GET" })
     const rows = (p.data ?? []).map((r) => {
       const ct = contact.get(r.id); const dl = deal.get(r.id);
       return [r.id, r.business_name, r.industry, r.website, r.city, r.country, r.status, r.assignee_id, r.next_action, r.next_action_due?.slice(0, 10),
-        r.outcome, r.opportunity_score, ct?.full_name, ct?.title, ct?.email, ct?.phone, ct?.linkedin_url, dl?.title, dl?.value, dl?.currency, r.created_at.slice(0, 10)];
+        r.outcome, r.opportunity_score, (r.tags ?? []).join("|"), JSON.stringify(r.custom_fields ?? {}), ct?.full_name, ct?.title, ct?.email, ct?.phone, ct?.linkedin_url, dl?.title, dl?.value, dl?.currency, r.created_at.slice(0, 10)];
     });
     return { csv: toCsv(EXPORT_HEADERS, rows), count: rows.length };
   });
@@ -177,10 +178,26 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
     if (data.dryRun) return summary;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [tagRows, definitionRows] = await Promise.all([
+      own(context.supabase.from("prospect_tags").select("name")),
+      own(context.supabase.from("prospect_custom_field_definitions").select("*")),
+    ]);
+    const allowedTags = new Set((tagRows.data ?? []).map((tag) => tag.name.toLocaleLowerCase()));
+    const definitions = (definitionRows.data ?? []) as unknown as ProspectCustomFieldDefinition[];
     summary.created = 0; summary.updated = 0;
     for (const { r, id } of plan) {
       const fields: Record<string, unknown> = {};
       for (const k of ["industry", "website", "city", "country", "status", "next_action"] as const) if (r[k]) fields[k] = r[k];
+      try {
+        if (r.tags) {
+          const tags = normalizeTags(r.tags.split("|"));
+          if (tags.some((tag) => !allowedTags.has(tag.toLocaleLowerCase()))) throw new Error("Unknown tag");
+          fields["tags"] = tags;
+        }
+        if (r.custom_fields) fields["custom_fields"] = validateCustomValues(JSON.parse(r.custom_fields) as Record<string, unknown>, definitions);
+      } catch {
+        summary.errors.push({ row: r.business_name!, message: "Invalid tags or custom fields" }); continue;
+      }
       if (r.next_action_due) fields["next_action_due"] = new Date(r.next_action_due).toISOString();
       let pid = id;
       if (pid) {

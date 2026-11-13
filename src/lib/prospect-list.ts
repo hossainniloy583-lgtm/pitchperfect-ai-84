@@ -21,6 +21,8 @@ export const prospectListInputSchema = z.object({
   assignee: z.string().uuid().nullable().default(null),
   notContacted: z.boolean().default(false),
   noReplyDays: z.number().int().min(1).max(365).nullable().default(null),
+  tags: z.array(z.string().trim().min(1).max(60)).max(20).nullable().default(null),
+  custom: z.record(z.string().uuid(), z.union([z.string().max(2000), z.number()])).nullable().default(null),
 });
 export type ProspectListInput = z.infer<typeof prospectListInputSchema>;
 
@@ -62,6 +64,7 @@ export type ProspectFilterCounts = {
   priorities: Record<string, number>;
   industries: Record<string, number>;
   assignees: Record<string, number>;
+  tags: Record<string, number>;
   starred: number;
   withContact: number;
 };

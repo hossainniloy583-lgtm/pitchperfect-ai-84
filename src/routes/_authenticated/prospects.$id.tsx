@@ -43,6 +43,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CrmPanel } from "@/components/crm-panel";
+import { ProspectFieldsManager } from "@/components/prospect-fields-manager";
 import { AccountDenied, useAccountScope } from "@/lib/account-scope";
 import { getReportBranding } from "@/lib/agency-clients.functions";
 import { WatchProspect } from "@/components/work-desk";
@@ -367,6 +368,7 @@ function ProspectDetail() {
              {report && <section className="mt-5"><h2 className="mb-3 font-semibold">Key opportunities</h2><div className="grid gap-3 md:grid-cols-3">{report.top_opportunities.slice(0, 3).map((o, i) => <div key={i} className="border border-border p-4"><EvidenceBadge type={o.evidence && analysis?.website_fetched ? "inferred" : "unknown"} /><h3 className="mt-2 font-semibold">{o.title}</h3><p className="mt-1 text-sm text-muted-foreground">{o.description}</p>{o.evidence && <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer text-primary">View evidence</summary>{o.evidence}</details>}</div>)}</div></section>}
            <div className="flex justify-end"><WatchProspect prospectId={prospect.id} /></div>
            <CrmPanel prospect={prospect} onChanged={refresh} />
+           <section className="surface mt-5 p-4"><h2 className="mb-3 font-semibold">Tags & custom fields</h2><ProspectFieldsManager scope={scope} role={acct.account?.role} prospect={{ id: prospect.id, tags: prospect.tags, custom_fields: (prospect.custom_fields ?? {}) as Record<string, unknown> }} onChanged={refresh} /></section>
            {report && <div className="mt-5 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("outreach")}><Mail className="size-4" /> Review outreach</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div>}
          </TabsContent>
          <TabsContent value="research" className="mt-0">

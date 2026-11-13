@@ -45,7 +45,7 @@ export function toCsv(headers: string[], rows: unknown[][]): string {
 
 export const IMPORT_FIELDS = [
   "rover_id", "business_name", "industry", "website", "city", "country", "status",
-  "next_action", "next_action_due", "owner_label", "contact_name", "contact_title",
+  "next_action", "next_action_due", "owner_label", "tags", "custom_fields", "contact_name", "contact_title",
   "contact_email", "contact_phone", "contact_linkedin", "deal_title", "deal_value", "deal_currency",
 ] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
@@ -61,6 +61,8 @@ const ALIASES: Record<ImportField, string[]> = {
   next_action: ["next action"],
   next_action_due: ["next action due", "due", "due date"],
   owner_label: ["owner"],
+  tags: ["tags", "tag list"],
+  custom_fields: ["custom fields", "custom fields json"],
   contact_name: ["contact", "contact name"],
   contact_title: ["contact title", "title", "job title"],
   contact_email: ["contact email", "email"],

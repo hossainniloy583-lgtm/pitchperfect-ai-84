@@ -16,6 +16,9 @@ export const viewFiltersSchema = z.object({
   assignee: z.string().max(40).optional(),
   notContacted: z.boolean().optional(),
   noReplyDays: z.number().int().min(1).max(365).optional(),
+  tags: z.array(z.string().max(60)).max(20).optional(),
+  customField: z.string().uuid().optional(),
+  customValue: z.string().max(2000).optional(),
 }).strict();
 export type ProspectViewFilters = z.infer<typeof viewFiltersSchema>;
 

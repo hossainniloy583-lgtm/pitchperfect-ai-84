@@ -5295,6 +5295,60 @@ export type Database = {
           },
         ]
       }
+      prospect_custom_field_definitions: {
+        Row: {
+          created_at: string
+          field_type: string
+          id: string
+          name: string
+          options: Json
+          org_id: string | null
+          position: number
+          space_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          field_type: string
+          id?: string
+          name: string
+          options?: Json
+          org_id?: string | null
+          position?: number
+          space_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          field_type?: string
+          id?: string
+          name?: string
+          options?: Json
+          org_id?: string | null
+          position?: number
+          space_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_custom_fields_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_custom_fields_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
       prospect_notes: {
         Row: {
           content: string
@@ -5401,6 +5455,48 @@ export type Database = {
           },
         ]
       }
+      prospect_tags: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          org_id: string | null
+          space_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          org_id?: string | null
+          space_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string | null
+          space_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_tags_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_tags_space_fk"
+            columns: ["org_id", "space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
       prospects: {
         Row: {
           assignee_id: string | null
@@ -5409,6 +5505,7 @@ export type Database = {
           confidence_score: number | null
           country: string | null
           created_at: string
+          custom_fields: Json
           facebook: string | null
           follow_up_step: number
           has_contact: boolean
@@ -5433,6 +5530,7 @@ export type Database = {
           stage_changed_at: string | null
           starred: boolean
           status: string
+          tags: string[]
           team_company_key: string | null
           top_opportunity: string | null
           updated_at: string
@@ -5447,6 +5545,7 @@ export type Database = {
           confidence_score?: number | null
           country?: string | null
           created_at?: string
+          custom_fields?: Json
           facebook?: string | null
           follow_up_step?: number
           has_contact?: boolean
@@ -5471,6 +5570,7 @@ export type Database = {
           stage_changed_at?: string | null
           starred?: boolean
           status?: string
+          tags?: string[]
           team_company_key?: string | null
           top_opportunity?: string | null
           updated_at?: string
@@ -5485,6 +5585,7 @@ export type Database = {
           confidence_score?: number | null
           country?: string | null
           created_at?: string
+          custom_fields?: Json
           facebook?: string | null
           follow_up_step?: number
           has_contact?: boolean
@@ -5509,6 +5610,7 @@ export type Database = {
           stage_changed_at?: string | null
           starred?: boolean
           status?: string
+          tags?: string[]
           team_company_key?: string | null
           top_opportunity?: string | null
           updated_at?: string
@@ -8023,6 +8125,28 @@ export type Database = {
         }
         Returns: Json
       }
+      prospect_filter_counts_v3: {
+        Args: {
+          _activity_after: string
+          _activity_before: string
+          _assignee: string
+          _custom: Json
+          _has_contact: boolean
+          _industry: string
+          _max_score: number
+          _min_score: number
+          _no_reply_before: string
+          _not_contacted: boolean
+          _org: string
+          _priority: string
+          _q: string
+          _space: string
+          _stage: string
+          _starred: boolean
+          _tags: string[]
+        }
+        Returns: Json
+      }
       prospect_list_page: {
         Args: {
           _activity_after: string
@@ -8065,6 +8189,32 @@ export type Database = {
           _space: string
           _stage: string
           _starred: boolean
+        }
+        Returns: Json
+      }
+      prospect_list_page_v3: {
+        Args: {
+          _activity_after: string
+          _activity_before: string
+          _assignee: string
+          _cursor_id: string
+          _cursor_value: string
+          _custom: Json
+          _has_contact: boolean
+          _industry: string
+          _limit: number
+          _max_score: number
+          _min_score: number
+          _no_reply_before: string
+          _not_contacted: boolean
+          _org: string
+          _priority: string
+          _q: string
+          _sort: string
+          _space: string
+          _stage: string
+          _starred: boolean
+          _tags: string[]
         }
         Returns: Json
       }

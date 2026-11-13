@@ -31,6 +31,9 @@ import { BUILT_IN_VIEWS, builtInViewFilters, viewFiltersSchema } from "@/lib/pro
 import { deleteProspectView, listProspectViews, saveProspectView } from "@/lib/prospect-views.functions";
 import { assignProspects } from "@/lib/prospect-assignees.functions";
 import { listWorkspacePeople } from "@/lib/profiles.functions";
+import { listProspectFields } from "@/lib/prospect-fields.functions";
+import { tryParseCustomFilter } from "@/lib/prospect-fields";
+import { ProspectFieldsManager } from "@/components/prospect-fields-manager";
 
 const searchSchema = z.object({
   account: z.string().uuid().optional().catch(undefined),
@@ -51,13 +54,16 @@ const searchSchema = z.object({
   assignee: z.string().max(40).optional().catch(undefined),
   notContacted: z.boolean().optional().catch(undefined),
   noReplyDays: z.coerce.number().optional().catch(undefined),
+  tags: z.string().optional().catch(undefined),
+  customField: z.string().uuid().optional().catch(undefined),
+  customValue: z.string().optional().catch(undefined),
 });
 
 const EMPTY_VIEW_FILTERS = {
   q: undefined, stage: undefined, priority: undefined, industry: undefined, starred: undefined,
   minScore: undefined, maxScore: undefined, hasContact: undefined, activityBefore: undefined,
   activityAfter: undefined, assignee: undefined, notContacted: undefined, noReplyDays: undefined,
-  sort: "newest", cursor: undefined,
+  tags: undefined, customField: undefined, customValue: undefined, sort: "newest", cursor: undefined,
 };
 
 export const Route = createFileRoute("/_authenticated/prospects/")({
@@ -88,11 +94,13 @@ function ProspectsPage() {
   const [viewDialog, setViewDialog] = useState(false);
   const [viewName, setViewName] = useState("");
   const [sharedView, setSharedView] = useState(false);
+  const [visibleFields, setVisibleFields] = useState<string[]>([]);
   const [roundStaff, setRoundStaff] = useState<string[]>([]);
   const [roundOpen, setRoundOpen] = useState(false);
   const { data: me } = useMyContext();
   const { can } = usePlan();
   const queryClient = useQueryClient();
+  const { data: accountFields } = useQuery({ queryKey: ["prospect-fields", scope], queryFn: () => listProspectFields({ data: { scope } }), enabled: acct.ready, retry: false });
   const request = useMemo(() => ({
     scope,
     q: deferredQ,
@@ -111,7 +119,9 @@ function ProspectsPage() {
     assignee: search.assignee === "me" ? me?.profile?.id ?? null : search.assignee ?? null,
     notContacted: search.notContacted ?? false,
     noReplyDays: search.noReplyDays ?? null,
-  }), [scope, deferredQ, search, me?.profile?.id]);
+    tags: search.tags ? [search.tags] : null,
+    custom: tryParseCustomFilter(search.customField ?? "", search.customValue ?? "", accountFields?.definitions ?? []),
+  }), [scope, deferredQ, search, me?.profile?.id, accountFields]);
   const baseKey = JSON.stringify({ ...request, cursor: null });
   useEffect(() => { setCursorHistory([]); setSelected(new Set()); }, [baseKey]);
   const { data, isLoading, isFetching, error: loadError } = useQuery({
@@ -168,6 +178,7 @@ function ProspectsPage() {
     maxScore: search.maxScore, hasContact: search.hasContact, activityBefore: search.activityBefore,
     activityAfter: search.activityAfter, sort: search.sort ?? "newest", assignee: search.assignee,
     notContacted: search.notContacted, noReplyDays: search.noReplyDays,
+    tags: search.tags ? [search.tags] : undefined, customField: search.customField, customValue: search.customValue,
   });
   async function saveCurrentView() {
     try {
@@ -311,10 +322,13 @@ function ProspectsPage() {
           <Filter label="Priority" value={search.priority ?? ""} onChange={(priority) => update({ priority })} options={["High", "Medium", "Low"].map((value) => ({ value, label: `${value} · ${data?.counts.priorities[value] ?? 0}` }))} />
           <Filter label="Industry" value={search.industry ?? ""} onChange={(industry) => update({ industry })} options={(industries ?? []).map((value) => ({ value, label: `${value} · ${data?.counts.industries[value] ?? 0}` }))} />
           {scope && <Filter label="Assignee" value={search.assignee ?? ""} onChange={(assignee) => update({ assignee: assignee || undefined })} options={staff.map((person) => ({ value: person.id, label: `${person.name} · ${data?.counts.assignees[person.id] ?? 0}` }))} />}
+          <Filter label="Tag" value={search.tags ?? ""} onChange={(tags) => update({ tags: tags || undefined })} options={(accountFields?.tags ?? []).map((tag) => ({ value: tag.name, label: `${tag.name} · ${data?.counts.tags[tag.name] ?? 0}` }))} />
           <Filter label="Contact" value={search.hasContact ?? ""} onChange={(value) => update({ hasContact: value || undefined })} options={[{ value: "yes", label: `Has contact · ${data?.counts.withContact ?? 0}` }, { value: "no", label: "No contact" }]} />
           <Input aria-label="Minimum score" type="number" min={0} max={100} placeholder="Min score" className="h-11" value={search.minScore ?? ""} onChange={(e) => update({ minScore: e.target.value || undefined })} />
           <Input aria-label="Maximum score" type="number" min={0} max={100} placeholder="Max score" className="h-11" value={search.maxScore ?? ""} onChange={(e) => update({ maxScore: e.target.value || undefined })} />
         </div>
+        <details className="text-sm"><summary className="cursor-pointer font-medium text-muted-foreground">Custom field filter</summary><div className="mt-3 grid gap-2 sm:grid-cols-2"><Select value={search.customField ?? "none"} onValueChange={(customField) => update({ customField: customField === "none" ? undefined : customField, customValue: undefined })}><SelectTrigger aria-label="Custom filter field"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Choose a custom field</SelectItem>{(accountFields?.definitions ?? []).map((field) => <SelectItem key={field.id} value={field.id}>{field.name}</SelectItem>)}</SelectContent></Select><Input aria-label="Custom filter value" placeholder="Exact value" value={search.customValue ?? ""} onChange={(event) => update({ customValue: event.target.value || undefined })} disabled={!search.customField} /></div></details>
+        <details className="text-sm"><summary className="cursor-pointer font-medium text-muted-foreground">Tags, custom fields & optional columns</summary><div className="mt-3"><ProspectFieldsManager scope={scope} role={acct.account?.role ?? null} /><div className="mt-3 flex flex-wrap gap-3 border-t border-border pt-3">{(accountFields?.definitions ?? []).map((field) => <label key={field.id} className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={visibleFields.includes(field.id)} onChange={(event) => setVisibleFields((current) => event.target.checked ? [...current, field.id] : current.filter((id) => id !== field.id))} />Show {field.name} column</label>)}</div></div></details>
         <details className="text-sm">
           <summary className="cursor-pointer font-medium text-muted-foreground">Activity date filters</summary>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -335,7 +349,7 @@ function ProspectsPage() {
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th className="w-8 min-w-8 pl-3"><input type="checkbox" aria-label="Select visible prospects" checked={rows.length > 0 && rows.every((p) => selected.has(p.id))} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...rows.map((p) => p.id)]) : new Set([...selected].filter((id) => !rows.some((p) => p.id === id))))} /></th>
-              <th className="w-10 min-w-10 py-3 pl-4"><span className="sr-only">Starred</span></th><th className="min-w-[150px] px-3 py-3 font-medium">Business</th><th className="min-w-[110px] px-3 py-3 font-medium">Assignee</th><th className="min-w-[100px] px-3 py-3 font-medium">Industry</th><th className="min-w-[110px] px-3 py-3 font-medium">Location</th><th className="min-w-[60px] px-3 py-3 font-medium">Score</th><th className="min-w-[140px] px-3 py-3 font-medium">Opportunity</th><th className="min-w-[96px] px-3 py-3 font-medium">Status</th><th className="min-w-[140px] px-3 py-3 font-medium">Next action</th><th className="min-w-[92px] px-3 py-3 font-medium">Added</th>
+              <th className="w-10 min-w-10 py-3 pl-4"><span className="sr-only">Starred</span></th><th className="min-w-[150px] px-3 py-3 font-medium">Business</th><th className="min-w-[110px] px-3 py-3 font-medium">Assignee</th><th className="min-w-[100px] px-3 py-3 font-medium">Industry</th><th className="min-w-[140px] px-3 py-3 font-medium">Tags</th>{(accountFields?.definitions ?? []).filter((field) => visibleFields.includes(field.id)).map((field) => <th key={field.id} className="min-w-[120px] px-3 py-3 font-medium">{field.name}</th>)}<th className="min-w-[110px] px-3 py-3 font-medium">Location</th><th className="min-w-[60px] px-3 py-3 font-medium">Score</th><th className="min-w-[140px] px-3 py-3 font-medium">Opportunity</th><th className="min-w-[96px] px-3 py-3 font-medium">Status</th><th className="min-w-[140px] px-3 py-3 font-medium">Next action</th><th className="min-w-[92px] px-3 py-3 font-medium">Added</th>
             </tr></thead>
             <tbody>{rows.map((p) => {
               const location = [p.city, p.country].filter(Boolean).join(", ") || "—";
@@ -347,6 +361,8 @@ function ProspectsPage() {
                 <td className="px-3 py-3 font-medium"><Link to="/prospects/$id" params={{ id: p.id }} title={p.business_name} className="block max-w-[260px] truncate hover:underline">{p.business_name}</Link></td>
                 <td className="px-3 py-3 text-muted-foreground">{staffName(p.assignee_id)}</td>
                 <td className="px-3 py-3 text-muted-foreground"><span title={p.industry ?? undefined} className="block max-w-[180px] truncate">{p.industry ?? "—"}</span></td>
+                <td className="px-3 py-3"><div className="flex max-w-[240px] flex-wrap gap-1">{p.tags.map((tag) => <span key={tag} className="rounded-full bg-secondary px-2 py-0.5 text-xs">{tag}</span>)}</div></td>
+                {(accountFields?.definitions ?? []).filter((field) => visibleFields.includes(field.id)).map((field) => <td key={field.id} className="px-3 py-3 text-muted-foreground">{String((p.custom_fields as Record<string, unknown> | null)?.[field.id] ?? "—")}</td>)}
                 <td className="px-3 py-3 text-muted-foreground"><span title={location} className="block max-w-[200px] truncate">{location}</span></td>
                 <td className="px-3 py-3"><ScoreBadge score={p.opportunity_score} /></td>
                 <td className="px-3 py-3 text-muted-foreground"><span title={opportunity} className="block max-w-[240px] truncate">{opportunity}</span></td>

@@ -40,7 +40,7 @@ export const listProspectPage = createServerFn({ method: "GET" })
     };
     const noReplyBefore = data.noReplyDays ? noReplyCutoff(data.noReplyDays) : null;
     const [pageResult, countResult] = await Promise.all([
-      r.read.rpc("prospect_list_page_v2", {
+      r.read.rpc("prospect_list_page_v3", {
         ...common,
         _sort: data.sort,
         _cursor_value: cursor?.v ?? null,
@@ -49,12 +49,16 @@ export const listProspectPage = createServerFn({ method: "GET" })
         _assignee: data.assignee,
         _not_contacted: data.notContacted,
         _no_reply_before: noReplyBefore,
+        _tags: data.tags,
+        _custom: data.custom,
       }),
-      r.read.rpc("prospect_filter_counts_v2", {
+      r.read.rpc("prospect_filter_counts_v3", {
         ...common,
         _assignee: data.assignee,
         _not_contacted: data.notContacted,
         _no_reply_before: noReplyBefore,
+        _tags: data.tags,
+        _custom: data.custom,
       }),
     ]);
     if (pageResult.error || countResult.error) throw new Error("Could not load this prospect page.");
@@ -64,7 +68,7 @@ export const listProspectPage = createServerFn({ method: "GET" })
     return {
       items,
       total: Number(page?.total ?? 0),
-      counts: (countResult.data ?? { total: 0, stages: {}, priorities: {}, industries: {}, assignees: {}, starred: 0, withContact: 0 }) as ProspectFilterCounts,
+      counts: (countResult.data ?? { total: 0, stages: {}, priorities: {}, industries: {}, assignees: {}, tags: {}, starred: 0, withContact: 0 }) as ProspectFilterCounts,
       nextCursor: items.length === data.limit && last ? cursorForProspect(data.sort, last) : null,
     };
   });
