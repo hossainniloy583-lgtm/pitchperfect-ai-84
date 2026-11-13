@@ -27,10 +27,12 @@ describe.skipIf(!session)("Prospects P1 saved views (fixtures only)", () => {
     ok(await admin.from("spaces").insert([{ id: A, org_id: org, name: `${tag} A`, kind: "client" }, { id: B, org_id: org, name: `${tag} B`, kind: "client" }]));
     ok(await admin.from("space_members").insert([{ org_id: org, space_id: A, user_id: uid }, { org_id: org, space_id: B, user_id: other }]));
     ok(await admin.from("prospect_saved_views").insert([
-      { user_id: uid, name: `${tag} personal`, filters: { stage: "New" } },
-      { user_id: other, name: `${tag} other personal`, filters: { stage: "Lost" } },
-      { user_id: uid, org_id: org, space_id: A, name: `${tag} shared A`, filters: { minScore: 80 } },
-      { user_id: uid, org_id: org, space_id: B, name: `${tag} shared B`, filters: { starred: true } },
+      { user_id: uid, name: `${tag} personal`, filters: { stage: "New" }, shared: false },
+      { user_id: other, name: `${tag} other personal`, filters: { stage: "Lost" }, shared: false },
+      { user_id: uid, org_id: org, space_id: A, name: `${tag} shared A`, filters: { minScore: 80 }, shared: true },
+      { user_id: uid, org_id: org, space_id: B, name: `${tag} shared B`, filters: { starred: true }, shared: true },
+      { user_id: uid, org_id: org, space_id: A, name: `${tag} own private A`, filters: { stage: "New" }, shared: false },
+      { user_id: other, org_id: org, space_id: A, name: `${tag} other private A`, filters: { stage: "Lost" }, shared: false },
     ]));
     ok(await admin.from("prospects").insert([
       { user_id: uid, org_id: org, space_id: A, business_name: `${tag} assigned hot`, industry: "Dental", assignee_id: uid, opportunity_score: 90, status: "New", starred: false },
@@ -53,7 +55,16 @@ describe.skipIf(!session)("Prospects P1 saved views (fixtures only)", () => {
     const { resolveScope, applyScope } = await import("../rover-scope.server");
     const r = await resolveScope({ supabase: client, userId: uid }, { orgId: org, spaceId: A }, "read");
     const rows = (await applyScope(r.read.from("prospect_saved_views").select("name"), r.scope, uid)).data ?? [];
-    expect(rows.map((row: { name: string }) => row.name)).toEqual([`${tag} shared A`]);
+    expect(rows.map((row: { name: string }) => row.name).sort()).toEqual([`${tag} own private A`, `${tag} shared A`]);
+  });
+
+  it("hides another member's private client view while showing shared and own views", async () => {
+    ok(await admin.from("members").update({ role: "member" }).eq("org_id", org).eq("user_id", uid));
+    const names = ((await client.from("prospect_saved_views").select("name").eq("space_id", A)).data ?? []).map((row) => row.name);
+    expect(names).toContain(`${tag} shared A`);
+    expect(names).toContain(`${tag} own private A`);
+    expect(names).not.toContain(`${tag} other private A`);
+    ok(await admin.from("members").update({ role: "owner" }).eq("org_id", org).eq("user_id", uid));
   });
 
   it("allows manager+ shared-view management but not members or guests", async () => {

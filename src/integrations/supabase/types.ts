@@ -5357,6 +5357,7 @@ export type Database = {
           id: string
           name: string
           org_id: string | null
+          shared: boolean
           space_id: string | null
           updated_at: string
           user_id: string
@@ -5367,6 +5368,7 @@ export type Database = {
           id?: string
           name: string
           org_id?: string | null
+          shared?: boolean
           space_id?: string | null
           updated_at?: string
           user_id: string
@@ -5377,6 +5379,7 @@ export type Database = {
           id?: string
           name?: string
           org_id?: string | null
+          shared?: boolean
           space_id?: string | null
           updated_at?: string
           user_id?: string

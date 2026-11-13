@@ -757,6 +757,13 @@
       "when": 1794553286707,
       "tag": "0107_p1_prospect_notification_subject",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1794553698753,
+      "tag": "0108_p1_private_client_saved_views",
+      "breakpoints": true
     }
   ]
 }

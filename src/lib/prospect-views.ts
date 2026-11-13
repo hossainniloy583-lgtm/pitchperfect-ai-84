@@ -19,6 +19,10 @@ export const viewFiltersSchema = z.object({
 }).strict();
 export type ProspectViewFilters = z.infer<typeof viewFiltersSchema>;
 
+export function canWriteProspectView(role: string | null | undefined, shared: boolean, ownerId: string, userId: string): boolean {
+  return shared ? ["owner", "admin", "manager"].includes(role ?? "") : ownerId === userId;
+}
+
 export const BUILT_IN_VIEWS = [
   { id: "assigned", name: "Assigned to me" },
   { id: "not-contacted", name: "Not contacted" },

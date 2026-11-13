@@ -87,6 +87,7 @@ function ProspectsPage() {
   const [busy, setBusy] = useState(false);
   const [viewDialog, setViewDialog] = useState(false);
   const [viewName, setViewName] = useState("");
+  const [sharedView, setSharedView] = useState(false);
   const [roundStaff, setRoundStaff] = useState<string[]>([]);
   const [roundOpen, setRoundOpen] = useState(false);
   const { data: me } = useMyContext();
@@ -170,7 +171,7 @@ function ProspectsPage() {
   });
   async function saveCurrentView() {
     try {
-      const row = await saveProspectView({ data: { name: viewName, filters: currentViewFilters, scope } });
+      const row = await saveProspectView({ data: { name: viewName, filters: currentViewFilters, shared: sharedView, scope } });
       await queryClient.invalidateQueries({ queryKey: ["prospect-views"] });
       setViewDialog(false); setViewName("");
       update({ view: row.id });
@@ -286,12 +287,13 @@ function ProspectsPage() {
           <Dialog open={viewDialog} onOpenChange={setViewDialog}>
             <DialogTrigger asChild><Button variant="outline" size="sm"><BookmarkPlus className="size-4" /> Save view</Button></DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Save these filters</DialogTitle><DialogDescription>{scope ? "Owners, admins and managers create views shared with staff on this client." : "This view is private to you."}</DialogDescription></DialogHeader>
+              <DialogHeader><DialogTitle>Save these filters</DialogTitle><DialogDescription>{scope ? "Keep this view private, or share it with staff if you manage this client." : "This view is private to you."}</DialogDescription></DialogHeader>
               <Input aria-label="View name" placeholder="e.g. Dhaka restaurants" value={viewName} onChange={(event) => setViewName(event.target.value)} maxLength={80} />
+              {scope && ["owner", "admin", "manager"].includes(acct.account?.role ?? "") && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sharedView} onChange={(event) => setSharedView(event.target.checked)} />Share with client staff</label>}
               <DialogFooter><Button onClick={saveCurrentView} disabled={!viewName.trim()}>Save view</Button></DialogFooter>
             </DialogContent>
           </Dialog>
-          {savedViews?.some((view) => view.id === search.view) && (!scope || ["owner", "admin", "manager"].includes(acct.account?.role ?? "")) && <Button variant="ghost" size="sm" onClick={removeCurrentView}>Delete view</Button>}
+          {savedViews?.some((view) => view.id === search.view && (!view.shared ? view.user_id === me?.profile?.id : ["owner", "admin", "manager"].includes(acct.account?.role ?? ""))) && <Button variant="ghost" size="sm" onClick={removeCurrentView}>Delete view</Button>}
         </div>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
