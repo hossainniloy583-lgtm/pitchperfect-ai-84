@@ -14,6 +14,7 @@ describe.skipIf(!session)("Prospects P1 duplicates and atomic merge (fixtures on
   const admin = createClient<Database>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_SERVICE_ROLE_KEY"]!, { auth: { persistSession: false } }) as SupabaseClient<any>;
   const uid = s?.user.id ?? "", tag = `p1mergefixture${Date.now().toString(36)}`;
   const org = crypto.randomUUID(), A = crypto.randomUUID(), B = crypto.randomUUID(), keep = crypto.randomUUID(), drop = crypto.randomUUID(), foreign = crypto.randomUUID();
+  const emptyKeep = crypto.randomUUID(), emptyDrop = crypto.randomUUID();
   const mission = crypto.randomUUID(), routine = crypto.randomUUID(), scope = { org_id: org, space_id: A };
   const ok = (result: { error: unknown }) => expect(result.error).toBeNull();
 
@@ -27,6 +28,8 @@ describe.skipIf(!session)("Prospects P1 duplicates and atomic merge (fixtures on
       { id: keep, user_id: uid, ...scope, business_name: `${tag} Cafe`, industry: "Restaurant", website: "https://Example.com/path", city: "Dhaka", tags: [], custom_fields: {} },
       { id: drop, user_id: uid, ...scope, business_name: `${tag} Cafe duplicate`, industry: "Restaurant", website: "example.com/other", city: "Dhaka", tags: ["Merged"], custom_fields: {} },
       { id: foreign, user_id: uid, org_id: org, space_id: B, business_name: `${tag} Cafe`, industry: "Restaurant", website: "example.com", city: "Dhaka", tags: [], custom_fields: {} },
+      { id: emptyKeep, user_id: uid, ...scope, business_name: `${tag} Empty Keep`, industry: "Restaurant", website: "empty-keep.example", tags: [], custom_fields: {} },
+      { id: emptyDrop, user_id: uid, ...scope, business_name: `${tag} Empty Drop`, industry: "Restaurant", website: "empty-drop.example", tags: [], custom_fields: {} },
     ]));
     const base = { user_id: uid, ...scope, prospect_id: drop };
     ok(await admin.from("prospect_notes").insert({ ...base, content: "merge note" }));
@@ -72,5 +75,12 @@ describe.skipIf(!session)("Prospects P1 duplicates and atomic merge (fixtures on
     expect((await admin.from("outreach_messages").select("content").eq("prospect_id", keep)).data).toEqual([{ content: "newest" }]);
     expect((await admin.from("prospects").select("tags").eq("id", keep)).data?.[0]?.tags).toContain("Merged");
     expect((await admin.from("org_audit_events").select("action").eq("org_id", org).eq("action", "prospects.merged")).data).toHaveLength(1);
+  });
+
+  it("merges two prospects with empty tag lists without writing null", async () => {
+    const result = await client.rpc("prospect_merge", { _keep: emptyKeep, _drop: emptyDrop });
+    expect(result.error).toBeNull();
+    expect((await admin.from("prospects").select("tags").eq("id", emptyKeep).single()).data?.tags).toEqual([]);
+    expect((await admin.from("prospects").select("id").eq("id", emptyDrop)).data).toEqual([]);
   });
 });

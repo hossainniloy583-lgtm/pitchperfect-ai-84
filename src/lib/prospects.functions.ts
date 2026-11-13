@@ -125,7 +125,8 @@ export const createProspect = createServerFn({ method: "POST" })
     const { persistProspect } = await import("./prospect-create.server");
     const created = await persistProspect(r.write as never, context.userId, fields, undefined, r.scope) as import("@/integrations/supabase/types").Database["public"]["Tables"]["prospects"]["Row"];
     if (duplicates.length && duplicateAction === "merge") {
-      const { error } = await r.write.rpc("prospect_merge", { _keep: duplicates[0]!.id, _drop: created.id });
+      // The security-definer RPC uses auth.uid() for its final same-scope/role check; keep the caller's JWT.
+      const { error } = await r.read.rpc("prospect_merge", { _keep: duplicates[0]!.id, _drop: created.id });
       if (error) throw new Error("The duplicate was created but could not be merged. Open Possible duplicates to finish safely.");
       return { ...created, id: duplicates[0]!.id };
     }

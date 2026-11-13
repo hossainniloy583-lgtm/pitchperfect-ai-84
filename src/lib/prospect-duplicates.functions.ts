@@ -30,7 +30,8 @@ export const mergeProspects = createServerFn({ method: "POST" }).middleware([req
     const { resolveScope } = await import("./rover-scope.server");
     const r = await resolveScope(context, data.scope, "edit");
     if (r.scope.kind === "client" && !["owner", "admin", "manager"].includes(r.role ?? "")) throw new Error("Only owners, admins and managers merge client prospects.");
-    const { data: result, error } = await r.write.rpc("prospect_merge", { _keep: data.keepId, _drop: data.dropId });
+    // The security-definer RPC uses auth.uid() for its final same-scope/role check; keep the caller's JWT.
+    const { data: result, error } = await r.read.rpc("prospect_merge", { _keep: data.keepId, _drop: data.dropId });
     if (error) throw new Error("Could not merge these prospects. No changes were saved.");
     return result as { keep_id: string; merged: boolean };
   });
