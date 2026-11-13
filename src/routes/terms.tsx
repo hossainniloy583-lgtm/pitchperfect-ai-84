@@ -103,7 +103,7 @@ function Terms() {
           <div>
             <p className="font-medium text-foreground">Feature tiers.</p>
             <p>
-              Features such as full reports, additional outreach channels, starring and exports,
+              Features such as additional full reports, additional outreach channels and exports,
               the lead pipeline and the agency workflow unlock with the plan you purchase. Plan
               features are enforced on our servers and take effect on upgrade or downgrade.
             </p>

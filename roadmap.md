@@ -9,7 +9,7 @@
 - [x] 6. Free-text industry/country with full-country and account suggestions, case/plural normalization and website-domain saves
 - [x] 7. Durable 500-item bulk analyze/assign/tag/stage/move/delete jobs, credit-safe item charging, progress, cancel and secured minute runner
 - [x] 8. Three-tab prospect page, stacked side panel, merged filterable timeline and Team sheet
-- [ ] 9. Free starring and first-three-full-reports monthly gate
+- [x] 9. Free starring and first-three-full-reports monthly gate with later summaries and upgrade prompts
 - [ ] Final type/build, unit and every live group; fixture browser 1280/390; zero fixtures
 
 ## Agency close-out — live worker isolation and final verification (current)

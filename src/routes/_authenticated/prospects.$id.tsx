@@ -110,6 +110,8 @@ function ProspectDetail() {
   const prospect = data?.prospect;
   const analysis = data?.analyses?.[0];
   const report = analysis?.analysis_json as AnalysisReport | undefined;
+  const summaryOnly = Boolean(analysis && !analysis.analysis_json);
+  const fullReportAvailable = Boolean(analysis?.analysis_json);
   const { can, plan } = usePlan();
   const { data: reportBranding } = useQuery({
     queryKey: ["report-branding", acct.key],
@@ -339,14 +341,14 @@ function ProspectDetail() {
              <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="research">Research</TabsTrigger><TabsTrigger value="engage">Engage</TabsTrigger>
            </TabsList>
            <TabsContent value="overview">
-             {report ? <section className="mt-5 border-b border-border pb-5"><h2 className="text-base font-semibold">Why this prospect matters</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{report.business_summary}</p><div className="mt-4 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("engage")}><Mail className="size-4" /> Review engagement</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div></section> : <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
+             {report ? <section className="mt-5 border-b border-border pb-5"><h2 className="text-base font-semibold">Why this prospect matters</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{report.business_summary}</p><div className="mt-4 flex flex-wrap gap-2 print:hidden"><Button onClick={() => setTab("engage")}><Mail className="size-4" /> Review engagement</Button><Button variant="outline" onClick={() => setTab("research")}>Explore research</Button></div></section> : summaryOnly ? <section className="mt-5 border-b border-border pb-5"><h2 className="text-base font-semibold">Report summary</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{analysis?.business_summary ?? analysis?.executive_summary}</p><div className="mt-4 rounded-lg border border-border p-4"><p className="text-sm font-medium">You’ve used your 3 full Free reports this month.</p><Button asChild size="sm" className="mt-3"><Link to="/pricing">Upgrade for full reports</Link></Button></div></section> : <div className="mt-5 border border-border p-6"><h2 className="font-semibold">Ready for research</h2><p className="mt-1 text-sm text-muted-foreground">Analyze this company to review evidence and plan your approach.</p><Button className="mt-4" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze · 1 credit</Button></div>}
              <ProspectTimeline prospectId={id} createdAt={prospect.created_at} activities={workflow?.activities ?? []} notes={data?.notes ?? []} outreach={data?.outreach ?? []} analyses={data?.analyses ?? []} onLog={async (kind) => logActivity(kind)} onAddNote={async (content) => { await addNote({ data: { prospect_id: id, content, scope } }); await refresh(); }} onDeleteNote={async (noteId) => { await deleteNote({ data: { id: noteId, scope } }); await refresh(); }} />
            </TabsContent>
            <TabsContent value="research">
-             {!report ? <div className="surface mt-5 flex flex-col items-center gap-3 px-6 py-14 text-center"><span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Sparkles className="size-5" aria-hidden /></span><h3 className="text-base font-semibold">No report yet</h3><p className="max-w-sm text-sm text-muted-foreground">Run an analysis to see opportunities, recommended services and evidence.</p><Button className="mt-2" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze now</Button></div> : <><div className="mt-4"><KnowledgeReceipt ids={(analysis as { used_knowledge?: string[] } | undefined)?.used_knowledge} /></div><ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} /></>}
+             {report ? <><div className="mt-4"><KnowledgeReceipt ids={(analysis as { used_knowledge?: string[] } | undefined)?.used_knowledge} /></div><ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} fullReport={fullReportAvailable} /></> : summaryOnly ? <section className="surface mt-5 p-6"><h2 className="text-base font-semibold">Executive summary</h2><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{analysis?.executive_summary ?? analysis?.business_summary}</p><div className="mt-5 border-t border-border pt-4"><p className="text-sm">Your 3 full Free reports this month have been used. This summary remains available.</p><Button asChild size="sm" className="mt-3"><Link to="/pricing">Upgrade for the full report</Link></Button></div></section> : <div className="surface mt-5 flex flex-col items-center gap-3 px-6 py-14 text-center"><span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Sparkles className="size-5" aria-hidden /></span><h3 className="text-base font-semibold">No report yet</h3><p className="max-w-sm text-sm text-muted-foreground">Run an analysis to see opportunities, recommended services and evidence.</p><Button className="mt-2" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze now</Button></div>}
            </TabsContent>
            <TabsContent value="engage">
-             {report ? <OutreachPanel prospectId={id} messages={data?.outreach ?? []} onChanged={refresh} plan={plan} outreachUsed={(me?.usage as { outreach_used?: number } | undefined)?.outreach_used ?? 0} onSent={(channel) => logActivity("sent", channel)} onFollowUp={(dueAt) => logActivity("follow_up", undefined, dueAt)} contactEmail={workflow?.lead?.email ?? null} /> : <p className="mt-5 text-sm text-muted-foreground">Analyze this prospect before composing an evidence-backed message.</p>}
+             {report ? <OutreachPanel prospectId={id} messages={data?.outreach ?? []} onChanged={refresh} plan={plan} outreachUsed={(me?.usage as { outreach_used?: number } | undefined)?.outreach_used ?? 0} onSent={(channel) => logActivity("sent", channel)} onFollowUp={(dueAt) => logActivity("follow_up", undefined, dueAt)} contactEmail={workflow?.lead?.email ?? null} /> : summaryOnly ? <div className="surface mt-5 p-6"><p className="text-sm text-muted-foreground">Your monthly full-report allowance is used. Upgrade to review full research-backed engagement drafts.</p><Button asChild size="sm" className="mt-3"><Link to="/pricing">See plans</Link></Button></div> : <p className="mt-5 text-sm text-muted-foreground">Analyze this prospect before composing an evidence-backed message.</p>}
            </TabsContent>
          </Tabs>
          <aside className="surface space-y-5 p-5 xl:sticky xl:top-24" aria-label="Prospect details">
@@ -372,9 +374,11 @@ function ProspectDetail() {
 function ReportBody({
   report,
   websiteFetched,
+  fullReport,
 }: {
   report: AnalysisReport;
   websiteFetched: boolean;
+  fullReport: boolean;
 }) {
   const { can } = usePlan();
   const showEvidence = can("advanced_report");
@@ -437,7 +441,7 @@ function ReportBody({
         </div>
       </section>
 
-      <Locked feature="full_report" className="mt-5">
+      <Locked feature="full_report" className="mt-5" unlocked={fullReport}>
       <section className="surface mt-5 p-6">
         <h2 className="text-base font-semibold">Digital presence</h2>
         <Tabs defaultValue="website" className="mt-4">
@@ -549,7 +553,7 @@ function ReportBody({
       </Locked>
 
       {report.observations?.length > 0 && (
-        <Locked feature="full_report" className="mt-5">
+        <Locked feature="full_report" className="mt-5" unlocked={fullReport}>
         <section className="surface mt-5 p-6">
           <h2 className="text-base font-semibold">What we observed</h2>
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">

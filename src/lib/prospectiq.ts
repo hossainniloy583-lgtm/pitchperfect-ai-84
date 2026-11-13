@@ -113,7 +113,7 @@ export const PLANS = [
     period: "",
     limit: 10,
     cta: "Start Free",
-    features: ["10 prospect analyses", "50 lead contact reveals", "Basic AI audit", "Email & LinkedIn outreach", "Save prospects"],
+    features: ["10 prospect analyses", "3 full reports each month", "50 lead contact reveals", "Email & LinkedIn outreach", "Star & save prospects"],
   },
   {
     id: "starter",

@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getEntitlement } from "@/lib/entitlements.server";
-import { hasFeature } from "@/lib/plans";
 import { stageChangePatch } from "@/lib/pipeline";
 import { scopeInput } from "@/lib/rover-scope";
 import { z } from "zod";
 import { FULL_COUNTRIES, normalizeCountry, normalizeIndustry, normalizeProspectFields, taxonomySuggestions } from "./prospect-taxonomy";
+import { fullReportAnalysisIds } from "./report-access";
 import { INDUSTRIES } from "./prospectiq";
 
 // Agency A1: every function takes an optional `scope` ({ orgId, spaceId } of a client account; absent = personal)
@@ -63,16 +63,17 @@ export const getProspect = createServerFn({ method: "POST" })
     // Full report bodies are a paid feature: without the entitlement, return
     // only report metadata (dates, model, fetch status) — never the content.
     const ent = await getEntitlement(supabase, userId);
-    const canReadFullReport = hasFeature(ent.plan, "full_report");
-    const analyses = ((analysesRes.data ?? []) as Tables["analyses"]["Row"][]).map((a) =>
-      canReadFullReport
+    const analysisRows = (analysesRes.data ?? []) as Tables["analyses"]["Row"][];
+    const fullReportIds = fullReportAnalysisIds(ent.plan, analysisRows);
+    const analyses = analysisRows.map((a) =>
+      fullReportIds.has(a.id)
         ? a
         : {
             id: a.id,
             prospect_id: a.prospect_id,
             user_id: a.user_id,
-            business_summary: null,
-            executive_summary: null,
+            business_summary: a.business_summary,
+            executive_summary: a.executive_summary,
             analysis_json: null,
             website_fetched: a.website_fetched,
             model: a.model,

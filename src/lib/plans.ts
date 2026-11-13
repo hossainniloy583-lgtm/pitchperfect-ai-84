@@ -5,7 +5,7 @@ export type Tier = (typeof TIERS)[number];
 export const FEATURES = {
   full_report: "Starter",
   all_channels: "Starter",
-  star_prospects: "Starter",
+  star_prospects: "Free",
   pdf_export: "Starter",
   advanced_report: "Pro",
   unlimited_outreach: "Pro",

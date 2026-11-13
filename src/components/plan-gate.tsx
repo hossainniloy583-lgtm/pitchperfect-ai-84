@@ -33,14 +33,16 @@ export function Locked({
   children,
   className,
   teaser,
+  unlocked = false,
 }: {
   feature: Feature;
   children: ReactNode;
   className?: string;
   teaser?: ReactNode;
+  unlocked?: boolean;
 }) {
   const { can, loading } = usePlan();
-  if (loading || can(feature)) return <>{children}</>;
+  if (loading || unlocked || can(feature)) return <>{children}</>;
   return (
     <div className={cn("relative overflow-hidden rounded-xl print:hidden", className)}>
       <div aria-hidden className="pointer-events-none select-none blur-[6px] opacity-60" inert>
