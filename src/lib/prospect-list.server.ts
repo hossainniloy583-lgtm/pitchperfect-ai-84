@@ -7,7 +7,7 @@ type Db = { rpc: (fn: string, args?: Record<string, unknown>) => any };
 type Context = { supabase: unknown; userId: string };
 
 /** Implementation behind listProspectPage; live tests exercise this exact handler with their caller-scoped client. */
-export async function runListProspectPage(data: ProspectListInput & { scope: ScopeInput }, context: Context) {
+export async function runListProspectPage(data: ProspectListInput & { scope?: ScopeInput }, context: Context) {
   const { resolveScope } = await import("./rover-scope.server");
   const r = await resolveScope(context, data.scope, "read");
   const org = r.scope.kind === "client" ? r.scope.orgId : null;
