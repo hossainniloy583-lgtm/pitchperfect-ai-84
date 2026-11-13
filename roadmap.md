@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Prospects P1 — team and volume foundation (current)
-- [ ] 1. Server-side 50-row keyset list, search, filters, counts and sorts; preserve Pipeline
+- [x] 1. Server-side 50-row keyset list, search, filters, counts and sorts; 5,000-fixture tests pass under 500 ms; preserve Pipeline
 - [ ] 2. Personal/shared saved views, built-ins and URL state
 - [ ] 3. Real scoped assignees, bulk/round-robin, owner-label notes and body-free notices
 - [ ] 4. Account tags and custom fields across list, filters, import/export and PDF
