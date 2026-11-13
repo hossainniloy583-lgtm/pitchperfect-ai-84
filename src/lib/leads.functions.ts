@@ -295,7 +295,7 @@ export const leadsToProspects = createServerFn({ method: "POST" })
         .join("\n");
       const { data: p } = await r.write
         .from("prospects")
-        .insert({
+        .insert((await import("./prospect-taxonomy")).normalizeProspectFields({
           ...r.scopedInsertValues(r.scope, userId),
           business_name: l.company_name || contact || "Unknown business",
           industry: l.industry || INDUSTRY_FALLBACK,
@@ -304,7 +304,7 @@ export const leadsToProspects = createServerFn({ method: "POST" })
           city: l.city,
           country: l.country,
           notes,
-        })
+        }))
         .select("id")
         .single();
       if (p) {

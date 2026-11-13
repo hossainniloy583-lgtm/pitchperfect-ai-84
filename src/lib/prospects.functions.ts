@@ -5,6 +5,8 @@ import { hasFeature } from "@/lib/plans";
 import { stageChangePatch } from "@/lib/pipeline";
 import { scopeInput } from "@/lib/rover-scope";
 import { z } from "zod";
+import { FULL_COUNTRIES, normalizeCountry, normalizeIndustry, normalizeProspectFields, taxonomySuggestions } from "./prospect-taxonomy";
+import { INDUSTRIES } from "./prospectiq";
 
 // Agency A1: every function takes an optional `scope` ({ orgId, spaceId } of a client account; absent = personal)
 // and touches rows only through rover-scope.server (resolveScope → applyScope / scopedInsertValues).
@@ -22,6 +24,23 @@ export const listProspects = createServerFn({ method: "GET" })
     const { data: rows, error } = await applyScope(r.read.from("prospects").select("*"), r.scope, r.userId).order("created_at", { ascending: false });
     if (error) throw new Error("Could not load your prospects.");
     return (rows ?? []) as import("@/integrations/supabase/types").Database["public"]["Tables"]["prospects"]["Row"][];
+  });
+
+export const getProspectTaxonomy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => scoped.parse(input ?? {}))
+  .handler(async ({ data, context }) => {
+    const { resolveScope, applyScope } = await import("./rover-scope.server");
+    const r = await resolveScope(context, data.scope, "read");
+    const { data: rows, error } = await applyScope(r.read.from("prospects").select("industry,country").limit(5000), r.scope, r.userId);
+    if (error) throw new Error("Could not load suggestions.");
+    const values = (rows ?? []) as { industry: string; country: string | null }[];
+    const accountIndustries = [...new Set(values.map((row) => row.industry).filter(Boolean))];
+    const accountCountries = [...new Set(values.map((row) => row.country).filter((value): value is string => Boolean(value)))];
+    return {
+      industries: taxonomySuggestions(accountIndustries.map((value) => normalizeIndustry(value)), INDUSTRIES),
+      countries: taxonomySuggestions(accountCountries.map(normalizeCountry), FULL_COUNTRIES),
+    };
   });
 
 export const getProspect = createServerFn({ method: "POST" })
@@ -142,6 +161,7 @@ export const updateProspect = createServerFn({ method: "POST" })
     ];
     const patch: Record<string, string | number | null> = {};
     for (const [k, v] of Object.entries(data.patch)) if (allowed.includes(k)) patch[k] = typeof v === "string" ? v.slice(0, 2000) : v;
+    Object.assign(patch, normalizeProspectFields(patch));
     if (typeof patch["outcome"] === "string" && patch["outcome"] && !["won", "lost", "no_decision"].includes(patch["outcome"])) throw new Error("Unknown outcome.");
     if (typeof patch["next_action_due"] === "string" && patch["next_action_due"] && Number.isNaN(Date.parse(patch["next_action_due"]))) throw new Error("Invalid due date.");
     const previous = (await prospectInScope(r, data.id, "id,status")) as { id: string; status: string };

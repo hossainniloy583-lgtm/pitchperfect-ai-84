@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, useMyContext } from "@/components/app-shell";
@@ -8,15 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { COUNTRIES, INDUSTRIES, isValidUrl, normalizeUrl } from "@/lib/prospectiq";
-import { createProspect } from "@/lib/prospects.functions";
+import { isValidUrl, normalizeUrl } from "@/lib/prospectiq";
+import { createProspect, getProspectTaxonomy } from "@/lib/prospects.functions";
+import { normalizeCountry, normalizeIndustry } from "@/lib/prospect-taxonomy";
 import { analyzeProspect } from "@/lib/analysis.functions";
 import { useAccountScope } from "@/lib/account-scope";
 import { AnalyzingOverlay, describeAnalysisError } from "@/components/analyze";
@@ -47,6 +41,7 @@ function NewProspect() {
   const { data: me } = useMyContext();
   const acct = useAccountScope();
   const { scope } = acct;
+  const { data: taxonomy } = useQuery({ queryKey: ["prospect-taxonomy", scope], queryFn: () => getProspectTaxonomy({ data: { scope } }) });
   const [form, setForm] = useState({
     business_name: "",
     industry: "",
@@ -77,7 +72,7 @@ function NewProspect() {
       return;
     }
     if (!form.industry) {
-      toast.error("Pick an industry");
+      toast.error("Enter an industry");
       return;
     }
     for (const key of ["website", "instagram", "facebook", "linkedin"] as const) {
@@ -181,33 +176,13 @@ function NewProspect() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="industry">Industry *</Label>
-                <Select value={form.industry} onValueChange={(v) => set("industry", v)}>
-                  <SelectTrigger id="industry" className="h-11 w-full">
-                    <SelectValue placeholder="Select industry" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {INDUSTRIES.map((i) => (
-                      <SelectItem key={i} value={i}>
-                        {i}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Input id="industry" className="h-11" list="industry-suggestions" placeholder="Restaurant or your own industry" value={form.industry} onChange={(e) => set("industry", e.target.value)} onBlur={() => set("industry", normalizeIndustry(form.industry, taxonomy?.industries))} required />
+                <datalist id="industry-suggestions">{(taxonomy?.industries ?? []).map((industry) => <option key={industry} value={industry} />)}</datalist>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="country">Country</Label>
-                <Select value={form.country} onValueChange={(v) => set("country", v)}>
-                  <SelectTrigger id="country" className="h-11 w-full">
-                    <SelectValue placeholder="Select country" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COUNTRIES.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Input id="country" className="h-11" list="country-suggestions" placeholder="Start typing a country" value={form.country} onChange={(e) => set("country", e.target.value)} onBlur={() => set("country", normalizeCountry(form.country))} />
+                <datalist id="country-suggestions">{(taxonomy?.countries ?? []).map((country) => <option key={country} value={country} />)}</datalist>
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="city">City</Label>

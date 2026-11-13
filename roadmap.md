@@ -6,7 +6,7 @@
 - [x] 3. Real scoped assignees, bulk/round-robin, owner-label notes and body-free notices; live security tests passed
 - [x] 4. Account tags and typed custom fields across list, filters, import/export and printable PDF
 - [x] 5. Scoped detection, manual-create and per-row CSV choices, atomic all-child merge RPC, possible-duplicates view and Team match reuse
-- [ ] 6. Industry/country suggestions, normalization and website-domain saves
+- [x] 6. Free-text industry/country with full-country and account suggestions, case/plural normalization and website-domain saves
 - [ ] 7. Durable bulk jobs with credit-safe item charging, progress and cancel
 - [ ] 8. Three-tab prospect page, side panel, timeline and Team sheet
 - [ ] 9. Free starring and first-three-full-reports monthly gate

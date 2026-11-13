@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { IMPORT_FIELDS, csvDuplicateAction, dedupeImport, importKey, toCsv, type CsvDuplicateAction, type ImportRow } from "./crm";
 import { scopeInput, type ScopeAction, type ScopeInput } from "./rover-scope";
 import { normalizeTags, validateCustomValues, type ProspectCustomFieldDefinition } from "./prospect-fields";
+import { normalizeProspectFields } from "./prospect-taxonomy";
 
 const uuid = z.string().uuid();
 const opt = (n: number) => z.string().trim().max(n).optional().nullable();
@@ -207,6 +208,7 @@ export const importPipelineCsv = createServerFn({ method: "POST" })
       let id = action === "create" ? null : item.id;
       const fields: Record<string, unknown> = {};
       for (const k of ["industry", "website", "city", "country", "status", "next_action"] as const) if (r[k]) fields[k] = r[k];
+      Object.assign(fields, normalizeProspectFields(fields));
       try {
         if (r.tags) {
           const tags = normalizeTags(r.tags.split("|"));
