@@ -40,6 +40,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as ReportTokenRouteImport } from './routes/report.$token'
 import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authenticated/prospects.index'
 import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
+import { Route as AuthenticatedProspectsDuplicatesRouteImport } from './routes/_authenticated/prospects.duplicates'
 import { Route as AuthenticatedProspectsNewRouteImport } from './routes/_authenticated/prospects.new'
 import { Route as ApiPublicAgentsRunnerRouteImport } from './routes/api/public/agents-runner'
 import { Route as ApiPublicDemoRouteImport } from './routes/api/public/demo'
@@ -211,6 +212,12 @@ const AuthenticatedProspectsIdRoute =
     path: '/prospects/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedProspectsDuplicatesRoute =
+  AuthenticatedProspectsDuplicatesRouteImport.update({
+    id: '/prospects/duplicates',
+    path: '/prospects/duplicates',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedProspectsNewRoute =
   AuthenticatedProspectsNewRouteImport.update({
     id: '/prospects/new',
@@ -316,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/report/$token': typeof ReportTokenRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
+  '/prospects/duplicates': typeof AuthenticatedProspectsDuplicatesRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
@@ -362,6 +370,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/report/$token': typeof ReportTokenRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
+  '/prospects/duplicates': typeof AuthenticatedProspectsDuplicatesRoute
   '/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
@@ -410,6 +419,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/report/$token': typeof ReportTokenRoute
   '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
+  '/_authenticated/prospects/duplicates': typeof AuthenticatedProspectsDuplicatesRoute
   '/_authenticated/prospects/new': typeof AuthenticatedProspectsNewRoute
   '/api/public/agents-runner': typeof ApiPublicAgentsRunnerRoute
   '/api/public/demo': typeof ApiPublicDemoRoute
@@ -458,6 +468,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/report/$token'
     | '/prospects/$id'
+    | '/prospects/duplicates'
     | '/prospects/new'
     | '/api/public/agents-runner'
     | '/api/public/demo'
@@ -504,6 +515,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/report/$token'
     | '/prospects/$id'
+    | '/prospects/duplicates'
     | '/prospects/new'
     | '/api/public/agents-runner'
     | '/api/public/demo'
@@ -551,6 +563,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/report/$token'
     | '/_authenticated/prospects/$id'
+    | '/_authenticated/prospects/duplicates'
     | '/_authenticated/prospects/new'
     | '/api/public/agents-runner'
     | '/api/public/demo'
@@ -815,6 +828,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProspectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/prospects/duplicates': {
+      id: '/_authenticated/prospects/duplicates'
+      path: '/prospects/duplicates'
+      fullPath: '/prospects/duplicates'
+      preLoaderRoute: typeof AuthenticatedProspectsDuplicatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/prospects/new': {
       id: '/_authenticated/prospects/new'
       path: '/prospects/new'
@@ -934,6 +954,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedVerifierRoute: typeof AuthenticatedVerifierRoute
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
   AuthenticatedProspectsIdRoute: typeof AuthenticatedProspectsIdRoute
+  AuthenticatedProspectsDuplicatesRoute: typeof AuthenticatedProspectsDuplicatesRoute
   AuthenticatedProspectsNewRoute: typeof AuthenticatedProspectsNewRoute
   AuthenticatedProspectsIndexRoute: typeof AuthenticatedProspectsIndexRoute
   AuthenticatedProspectsIdAgentsMissionIdRoute: typeof AuthenticatedProspectsIdAgentsMissionIdRoute
@@ -957,6 +978,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedVerifierRoute: AuthenticatedVerifierRoute,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
   AuthenticatedProspectsIdRoute: AuthenticatedProspectsIdRoute,
+  AuthenticatedProspectsDuplicatesRoute: AuthenticatedProspectsDuplicatesRoute,
   AuthenticatedProspectsNewRoute: AuthenticatedProspectsNewRoute,
   AuthenticatedProspectsIndexRoute: AuthenticatedProspectsIndexRoute,
   AuthenticatedProspectsIdAgentsMissionIdRoute:

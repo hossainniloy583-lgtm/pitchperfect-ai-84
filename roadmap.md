@@ -5,7 +5,7 @@
 - [x] 2. Personal/private client/shared saved views, five built-ins and URL state; isolation/role/filter live tests passed
 - [x] 3. Real scoped assignees, bulk/round-robin, owner-label notes and body-free notices; live security tests passed
 - [x] 4. Account tags and typed custom fields across list, filters, import/export and printable PDF
-- [x] 5. Scoped duplicate detection, atomic all-child merge RPC and possible-duplicates view
+- [ ] 5. Scoped detection, manual-create choices, atomic all-child merge RPC and possible-duplicates view done; CSV/Team duplicate-choice prompts remain
 - [ ] 6. Industry/country suggestions, normalization and website-domain saves
 - [ ] 7. Durable bulk jobs with credit-safe item charging, progress and cancel
 - [ ] 8. Three-tab prospect page, side panel, timeline and Team sheet
