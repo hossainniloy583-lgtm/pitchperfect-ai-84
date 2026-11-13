@@ -1,4 +1,4 @@
-import type { Scope } from "./rover-scope";
+import { applyScope, type Scope } from "./rover-scope";
 import { bulkBatchSize, bulkJobStatus, type ProspectBulkKind } from "./prospect-bulk";
 
 export type BulkJob = {
@@ -72,8 +72,7 @@ export async function runProspectBulkJob(jobId: string) {
     if (current?.cancel_requested) break;
     try {
       const base = supabaseAdmin.from("prospects").select("id,status,tags,assignee_id,user_id").eq("id", prospectId);
-      const scopedRead = scope.kind === "client" ? base.eq("org_id", scope.orgId).eq("space_id", scope.spaceId) : base.eq("user_id", job.user_id).is("org_id", null);
-      const { data: prospect } = await scopedRead.maybeSingle();
+      const { data: prospect } = await applyScope(base, scope, job.user_id).maybeSingle();
       if (!prospect && job.kind !== "delete") throw new Error("not_in_scope");
       if (job.kind === "analyze") {
         const { runProspectAnalysis } = await import("./analysis-run.server");
@@ -111,7 +110,7 @@ export async function runProspectBulkJob(jobId: string) {
         if (error) throw new Error("move_failed");
       } else {
         const query = supabaseAdmin.from("prospects").delete().eq("id", prospectId);
-        const { error } = await (scope.kind === "client" ? query.eq("org_id", scope.orgId).eq("space_id", scope.spaceId) : query.eq("user_id", job.user_id).is("org_id", null));
+        const { error } = await applyScope(query, scope, job.user_id);
         if (error) throw new Error("delete_failed");
       }
       succeeded++;
