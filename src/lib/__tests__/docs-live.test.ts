@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 const sessionPath = `${homedir()}/.cache/lovable-auth/session.json`;
 const session = process.env["LOVABLE_BROWSER_SUPABASE_SESSION_JSON"] || (existsSync(sessionPath) ? JSON.stringify(JSON.parse(readFileSync(sessionPath, "utf8")).session) : undefined);
 const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
-const docOf = (...content: unknown[]) => ({ type: "doc", content }) as unknown as Json;
+const docOf = (...content: unknown[]) => ({ type: "doc", content }) as unknown as NonNullable<Json>;
 
 it.skipIf(!session)("live docs: roles, guest visibility and versions, allowlist, images, links, versions, rate limit, isolation, backfill", async () => {
   if (!session) throw new Error("Session required");
