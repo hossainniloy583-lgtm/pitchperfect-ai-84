@@ -17,7 +17,7 @@ describe.skipIf(!session)("Prospects P1 server list (5,000 fixtures only)", () =
   const uid = s?.user.id ?? "";
   const tag = `p1fixture${Date.now().toString(36)}`;
   const org = crypto.randomUUID(), space = crypto.randomUUID();
-  const base = { _org: org, _space: space, _q: null, _stage: null, _priority: null, _industry: null, _starred: null, _min_score: null, _max_score: null, _has_contact: null, _activity_before: null, _activity_after: null };
+  const base = { _org: org, _space: space, _q: null, _stage: null, _priority: null, _industry: null, _starred: null, _min_score: null, _max_score: null, _has_contact: null, _activity_before: null, _activity_after: null, _assignee: null, _not_contacted: null, _no_reply_before: null };
   const ok = (result: { error: unknown }) => expect(result.error).toBeNull();
 
   beforeAll(async () => {
@@ -41,13 +41,13 @@ describe.skipIf(!session)("Prospects P1 server list (5,000 fixtures only)", () =
   afterAll(async () => { if (s) await cleanupWorkFixtureOrgs(admin, [org]); }, 120_000);
 
   it("returns stable 50-row keyset pages with no duplicate or omitted boundary row", async () => {
-    const first = await client.rpc("prospect_list_page", { ...base, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
+    const first = await client.rpc("prospect_list_page_v2", { ...base, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
     ok(first);
     const page = first.data as { items: any[]; total: number };
     expect(page.items).toHaveLength(50);
     expect(page.total).toBe(5000);
     const last = page.items.at(-1);
-    const second = await client.rpc("prospect_list_page", { ...base, _sort: "newest", _cursor_value: last.created_at, _cursor_id: last.id, _limit: 50 });
+    const second = await client.rpc("prospect_list_page_v2", { ...base, _sort: "newest", _cursor_value: last.created_at, _cursor_id: last.id, _limit: 50 });
     const next = second.data as { items: any[] };
     expect(next.items).toHaveLength(50);
     expect(next.items.some((row) => page.items.some((prior) => prior.id === row.id))).toBe(false);
@@ -55,18 +55,18 @@ describe.skipIf(!session)("Prospects P1 server list (5,000 fixtures only)", () =
   });
 
   it("searches name/domain/city and applies every item-one filter with counts", async () => {
-    const needle = await client.rpc("prospect_list_page", { ...base, _q: `%Unique Needle%`, _sort: "name", _cursor_value: null, _cursor_id: null, _limit: 50 });
+    const needle = await client.rpc("prospect_list_page_v2", { ...base, _q: `%Unique Needle%`, _sort: "name", _cursor_value: null, _cursor_id: null, _limit: 50 });
     expect((needle.data as any).total).toBe(1);
-    const domain = await client.rpc("prospect_list_page", { ...base, _q: `%fixture-42.example%`, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
+    const domain = await client.rpc("prospect_list_page_v2", { ...base, _q: `%fixture-42.example%`, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
     expect((domain.data as any).total).toBe(1);
-    const filtered = await client.rpc("prospect_list_page", { ...base, _stage: "Reviewed", _priority: "High", _industry: "Dental", _starred: true, _min_score: 20, _max_score: 80, _has_contact: false, _activity_after: "2026-10-15T00:00:00Z", _activity_before: "2026-11-15T00:00:00Z", _sort: "score", _cursor_value: null, _cursor_id: null, _limit: 50 });
+    const filtered = await client.rpc("prospect_list_page_v2", { ...base, _stage: "Reviewed", _priority: "High", _industry: "Dental", _starred: true, _min_score: 20, _max_score: 80, _has_contact: false, _activity_after: "2026-10-15T00:00:00Z", _activity_before: "2026-11-15T00:00:00Z", _sort: "score", _cursor_value: null, _cursor_id: null, _limit: 50 });
     const filteredRows = (filtered.data as any).items;
     expect(filteredRows.length).toBeGreaterThan(0);
     for (const row of filteredRows) {
       expect(row.status).toBe("Reviewed"); expect(row.priority).toBe("High"); expect(row.industry).toBe("Dental");
       expect(row.starred).toBe(true); expect(row.has_contact).toBe(false); expect(row.opportunity_score).toBeGreaterThanOrEqual(20); expect(row.opportunity_score).toBeLessThanOrEqual(80);
     }
-    const counts = await client.rpc("prospect_filter_counts", { ...base, _stage: "New" });
+    const counts = await client.rpc("prospect_filter_counts_v2", { ...base, _stage: "New" });
     expect((counts.data as any).total).toBe(2500);
     expect((counts.data as any).stages.New).toBe(2500);
     expect((counts.data as any).industries.Restaurant).toBe(2500);
@@ -84,20 +84,20 @@ describe.skipIf(!session)("Prospects P1 server list (5,000 fixtures only)", () =
 
   it("supports all five keyset sorts", async () => {
     for (const sort of ["newest", "score", "name", "activity", "due"] as const) {
-      const first = await client.rpc("prospect_list_page", { ...base, _sort: sort, _cursor_value: null, _cursor_id: null, _limit: 50 });
+      const first = await client.rpc("prospect_list_page_v2", { ...base, _sort: sort, _cursor_value: null, _cursor_id: null, _limit: 50 });
       const page = first.data as any;
       expect(page.items).toHaveLength(50);
       const last = page.items.at(-1);
       const value = sort === "score" ? String(last.opportunity_score ?? -1) : sort === "name" ? last.business_name.toLowerCase() : sort === "activity" ? last.last_activity_at ?? "1970-01-01T00:00:00+00:00" : sort === "due" ? last.next_action_due ?? "infinity" : last.created_at;
-      const second = await client.rpc("prospect_list_page", { ...base, _sort: sort, _cursor_value: value, _cursor_id: last.id, _limit: 50 });
+      const second = await client.rpc("prospect_list_page_v2", { ...base, _sort: sort, _cursor_value: value, _cursor_id: last.id, _limit: 50 });
       expect((second.data as any).items.some((row: any) => page.items.some((prior: any) => prior.id === row.id))).toBe(false);
     }
   });
 
   it("meets the 500 ms fixture database budget after warm-up", async () => {
-    for (let i = 0; i < 2; i++) await client.rpc("prospect_list_page", { ...base, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
+    for (let i = 0; i < 2; i++) await client.rpc("prospect_list_page_v2", { ...base, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
     const started = performance.now();
-    const result = await client.rpc("prospect_list_page", { ...base, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
+    const result = await client.rpc("prospect_list_page_v2", { ...base, _sort: "newest", _cursor_value: null, _cursor_id: null, _limit: 50 });
     const elapsed = performance.now() - started;
     ok(result);
     expect(elapsed).toBeLessThan(500);

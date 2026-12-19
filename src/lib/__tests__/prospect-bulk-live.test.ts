@@ -17,6 +17,14 @@ describe.skipIf(!session)("Prospects P1 durable bulk jobs (fixtures only)", () =
   const org = crypto.randomUUID(), space = crypto.randomUUID(), other = crypto.randomUUID(), otherSpace = crypto.randomUUID();
   const ids = Array.from({ length: 30 }, () => crypto.randomUUID());
   const ok = (result: { error: unknown }) => expect(result.error).toBeNull();
+  const settle = async (id: string) => {
+    const result = await runProspectBulkJob(id);
+    if (result.state !== "busy") return result;
+    // The production once-a-minute worker may validly claim a fixture first.
+    await expect.poll(async () => (await admin.from("prospect_bulk_jobs").select("status").eq("id", id).single()).data?.status).toBe("completed");
+    const saved = (await admin.from("prospect_bulk_jobs").select("processed").eq("id", id).single()).data;
+    return { state: "completed" as const, processed: saved!.processed };
+  };
 
   beforeAll(async () => {
     if (!s) return;
@@ -44,11 +52,11 @@ describe.skipIf(!session)("Prospects P1 durable bulk jobs (fixtures only)", () =
   it("finishes stage and delete work idempotently inside the fixture scope", async () => {
     const stage = crypto.randomUUID();
     ok(await admin.from("prospect_bulk_jobs").insert({ id: stage, user_id: uid, org_id: org, space_id: space, request_key: crypto.randomUUID(), kind: "stage", prospect_ids: ids.slice(0, 2), total: 2, payload: { status: "Reviewed" } }));
-    expect(await runProspectBulkJob(stage)).toMatchObject({ state: "completed", processed: 2 });
+    expect(await settle(stage)).toMatchObject({ state: "completed", processed: 2 });
     expect((await admin.from("prospects").select("status").in("id", ids.slice(0, 2))).data).toEqual([{ status: "Reviewed" }, { status: "Reviewed" }]);
     const deletion = crypto.randomUUID();
     ok(await admin.from("prospect_bulk_jobs").insert({ id: deletion, user_id: uid, org_id: org, space_id: space, request_key: crypto.randomUUID(), kind: "delete", prospect_ids: [ids[29]!], total: 1, payload: {} }));
-    expect(await runProspectBulkJob(deletion)).toMatchObject({ state: "completed" });
+    expect(await settle(deletion)).toMatchObject({ state: "completed" });
     expect((await admin.from("prospects").select("id").eq("id", ids[29]!)).data).toEqual([]);
   });
 
