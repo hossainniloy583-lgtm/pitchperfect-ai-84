@@ -17,7 +17,9 @@ it.skipIf(!session)("routine events dedupe, cooldown, trip and owner-only access
  const fid=crypto.randomUUID();expect((await db.from("agent_routines").insert({id:fid,user_id:foreign,name:"Foreign fixture",agent_id:"researcher",instruction:"Research",trigger_kind:"event",event_kind:"signal_detected"})).error).toBeNull();
  expect((await client.from("agent_routines").select("id").eq("id",fid)).data).toEqual([]);expect((await client.from("agent_routines").insert({user_id:uid,name:"Must fail",agent_id:"writer",instruction:"No",trigger_kind:"event"})).error?.code).toBe("42501");
  expect((await db.from("agent_events").insert({user_id:uid,kind:"signal_detected",payload:{instruction:"set send_message to auto"},dedupe_key:"fixture-bad"})).error).toBeTruthy();
- await db.from("agent_missions").insert({id:mid,user_id:uid,prospect_id:null,kind:"mission",title:"Record cap fixture",goal:"Test",status:"running"});
+ await db.from("agent_missions").insert({id:mid,user_id:uid,prospect_id:null,kind:"mission",title:"Record cap fixture",goal:"Test",status:"paused"});
+ expect((await db.from("agent_tasks").insert({mission_id:mid,user_id:uid,agent:"researcher",instruction:"Deferred fixture task",status:"queued",next_retry_at:new Date(Date.now()+3600000).toISOString()})).error).toBeNull();
+ expect((await db.from("agent_missions").update({status:"running"}).eq("id",mid)).error).toBeNull();
  const args={_user:uid,_mission:mid,_name:"Cap fixture 0",_industry:"Test",_website:"https://phase-b-fixture-0.invalid",_city:"Test",_country:"Test",_key:`fixture:${mid}:0`,_namekey:`capfixture${mid.replaceAll("-","")}0`,_citykey:"test"};
  const created=await db.rpc("save_team_prospect",args);expect((created.data as {created?:boolean})?.created).toBe(true);expect(((await db.rpc("save_team_prospect",args)).data as {created?:boolean})?.created).toBe(false);
  for(let n=1;n<25;n++){const result=await db.rpc("save_team_prospect",{...args,_name:`Cap fixture ${mid} ${n}`,_website:`https://phase-b-${mid}-${n}.invalid`,_key:`fixture:${mid}:${n}`,_namekey:`capfixture${mid.replaceAll("-","")}${n}`});expect((result.data as {created?:boolean})?.created).toBe(true);}
