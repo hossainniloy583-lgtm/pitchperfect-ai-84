@@ -1,5 +1,11 @@
 # Roadmap
 
+## Prospects P2 — deep research
+- [ ] A. Scoped runs/signals, crawl limits/robots/SSRF, modes, scores, source verifier and credit-safe server logic; unit tests; clean type/build; commit
+- [ ] B. Research section, Fit/Timing list sorts, fixture live/browser tests; clean type/build; commit
+- [ ] Final unit and every live group separately, preview confirmation and zero fixtures (no edits after final sequence)
+
+
 ## Prospects P1 — team and volume foundation (current)
 - [x] 1. Server-side 50-row keyset list, search, filters, counts and sorts; 5,000-fixture tests pass under 500 ms; preserve Pipeline
 - [x] 2. Personal/private client/shared saved views, five built-ins and URL state; isolation/role/filter live tests passed

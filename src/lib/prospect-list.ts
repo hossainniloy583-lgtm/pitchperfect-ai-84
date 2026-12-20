@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const PROSPECT_PAGE_SIZE = 50;
-export const PROSPECT_SORTS = ["newest", "score", "name", "activity", "due"] as const;
+export const PROSPECT_SORTS = ["newest", "score", "name", "activity", "due", "fit", "timing"] as const;
 export type ProspectSort = (typeof PROSPECT_SORTS)[number];
 
 export const prospectListInputSchema = z.object({
@@ -53,9 +53,9 @@ export function decodeProspectCursor(value: string | null | undefined): Prospect
 /** Cursor values exactly match the database's NULL-safe sort expressions. */
 export function cursorForProspect(sort: ProspectSort, row: {
   id: string; created_at: string; business_name: string; opportunity_score: number | null;
-  last_activity_at?: string | null; next_action_due: string | null;
+  fit_score?: number | null; timing_score?: number | null; last_activity_at?: string | null; next_action_due: string | null;
 }): string {
-  const v = sort === "score" ? String(row.opportunity_score ?? -1)
+  const v = sort === "fit" ? String(row.fit_score ?? -1) : sort === "timing" ? String(row.timing_score ?? -1) : sort === "score" ? String(row.opportunity_score ?? -1)
     : sort === "name" ? row.business_name.toLowerCase()
       : sort === "activity" ? row.last_activity_at ?? "1970-01-01T00:00:00+00:00"
         : sort === "due" ? row.next_action_due ?? "infinity"

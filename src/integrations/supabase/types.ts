@@ -5587,6 +5587,78 @@ export type Database = {
           },
         ]
       }
+      prospect_research_runs: {
+        Row: {
+          created_at: string
+          credit_cost: number
+          failures: NonNullable<Json>
+          id: string
+          ideal_client_brief: NonNullable<Json>
+          org_id: string | null
+          prospect_id: string
+          report: NonNullable<Json>
+          research_mode: string
+          space_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credit_cost?: number
+          failures?: NonNullable<Json>
+          id?: string
+          ideal_client_brief?: NonNullable<Json>
+          org_id?: string | null
+          prospect_id: string
+          report: NonNullable<Json>
+          research_mode: string
+          space_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credit_cost?: number
+          failures?: NonNullable<Json>
+          id?: string
+          ideal_client_brief?: NonNullable<Json>
+          org_id?: string | null
+          prospect_id?: string
+          report?: NonNullable<Json>
+          research_mode?: string
+          space_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_research_runs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_research_runs_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_research_runs_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_research_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prospect_saved_views: {
         Row: {
           created_at: string
@@ -5636,6 +5708,81 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "spaces"
             referencedColumns: ["org_id", "id"]
+          },
+        ]
+      }
+      prospect_signals: {
+        Row: {
+          created_at: string
+          detail: string
+          id: string
+          kind: string
+          observed_at: string
+          org_id: string | null
+          prospect_id: string
+          source_date: string | null
+          space_id: string | null
+          title: string
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail: string
+          id?: string
+          kind: string
+          observed_at: string
+          org_id?: string | null
+          prospect_id: string
+          source_date?: string | null
+          space_id?: string | null
+          title: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          id?: string
+          kind?: string
+          observed_at?: string
+          org_id?: string | null
+          prospect_id?: string
+          source_date?: string | null
+          space_id?: string | null
+          title?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_signals_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_signals_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_signals_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_signals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -5692,6 +5839,7 @@ export type Database = {
           created_at: string
           custom_fields: NonNullable<Json>
           facebook: string | null
+          fit_score: number | null
           follow_up_step: number
           has_contact: boolean
           id: string
@@ -5709,6 +5857,9 @@ export type Database = {
           owner_label: string | null
           priority: string | null
           recommended_service: string | null
+          research_mode: string
+          score_factors: NonNullable<Json>
+          scored_at: string | null
           source: string | null
           source_mission_id: string | null
           space_id: string | null
@@ -5717,6 +5868,7 @@ export type Database = {
           status: string
           tags: string[]
           team_company_key: string | null
+          timing_score: number | null
           top_opportunity: string | null
           updated_at: string
           user_id: string
@@ -5733,6 +5885,7 @@ export type Database = {
           created_at?: string
           custom_fields?: NonNullable<Json>
           facebook?: string | null
+          fit_score?: number | null
           follow_up_step?: number
           has_contact?: boolean
           id?: string
@@ -5750,6 +5903,9 @@ export type Database = {
           owner_label?: string | null
           priority?: string | null
           recommended_service?: string | null
+          research_mode?: string
+          score_factors?: NonNullable<Json>
+          scored_at?: string | null
           source?: string | null
           source_mission_id?: string | null
           space_id?: string | null
@@ -5758,6 +5914,7 @@ export type Database = {
           status?: string
           tags?: string[]
           team_company_key?: string | null
+          timing_score?: number | null
           top_opportunity?: string | null
           updated_at?: string
           user_id: string
@@ -5773,6 +5930,7 @@ export type Database = {
           created_at?: string
           custom_fields?: NonNullable<Json>
           facebook?: string | null
+          fit_score?: number | null
           follow_up_step?: number
           has_contact?: boolean
           id?: string
@@ -5790,6 +5948,9 @@ export type Database = {
           owner_label?: string | null
           priority?: string | null
           recommended_service?: string | null
+          research_mode?: string
+          score_factors?: NonNullable<Json>
+          scored_at?: string | null
           source?: string | null
           source_mission_id?: string | null
           space_id?: string | null
@@ -5798,6 +5959,7 @@ export type Database = {
           status?: string
           tags?: string[]
           team_company_key?: string | null
+          timing_score?: number | null
           top_opportunity?: string | null
           updated_at?: string
           user_id?: string
@@ -8492,6 +8654,20 @@ export type Database = {
       }
       redeem_telegram_link: {
         Args: { _chat: string; _hash: string; _username: string }
+        Returns: string
+      }
+      research_save: {
+        Args: {
+          _actor: string
+          _brief: Json
+          _factors: Json
+          _failures: Json
+          _fit: number
+          _mode: string
+          _prospect: string
+          _report: Json
+          _timing: number
+        }
         Returns: string
       }
       reserve_agency_usage: {

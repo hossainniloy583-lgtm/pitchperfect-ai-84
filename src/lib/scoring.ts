@@ -74,3 +74,26 @@ export function computeScore(ratings: Partial<Record<Component, ComponentRating>
 }
 
 export const priorityFor = (score: number) => (score >= 80 ? "High" : score >= 60 ? "Medium" : "Low");
+
+// P2 independent, reproducible estimates. Unknown inputs contribute no positive evidence.
+export type IdealClientBrief = { industry: string; size: string; services: string; location: string };
+export type ResearchFactor = { key: string; points: number; maximum: number; reason: string; sources: Array<{ url: string; fetched_at: string; source_date?: string | null }> };
+export function computeFitEstimate(brief: IdealClientBrief, company: IdealClientBrief, sources: ResearchFactor["sources"]) {
+  const clean = (s: string) => s.trim().toLowerCase();
+  const factors: ResearchFactor[] = (["industry", "size", "services", "location"] as const).map(key => {
+    const desired = clean(brief[key]), actual = clean(company[key]);
+    const match = desired.length > 0 && actual.length > 0 && sources.length > 0 && desired.split(/[,;]+/).some(value => actual.includes(value.trim()));
+    return { key, points: match ? 25 : 0, maximum: 25, reason: !desired ? "No ideal-client criterion supplied" : !actual || !sources.length ? "Source data unavailable" : match ? "Matches supplied ideal-client criterion" : "No evidenced match", sources: actual ? sources : [] };
+  });
+  return { score: factors.reduce((sum,f) => sum+f.points,0), factors };
+}
+export function computeTimingEstimate(signals: Array<{ kind: string; url: string; observed_at: string; source_date: string | null }>, now: string) {
+  const factors: ResearchFactor[] = ([{key: "hiring",max:40},{key:"news",max:35},{key:"tool_change",max:25}]).map(({key,max}) => {
+    const recent = signals.filter(s => s.kind === key && s.url && (key === "tool_change" || s.source_date)).filter(s => {
+      const age = Date.parse(now)-Date.parse(key === "tool_change" ? s.observed_at : s.source_date!);
+      return Number.isFinite(age) && age >= 0 && age <= 90*86_400_000;
+    });
+    return { key, points: recent.length ? max : 0, maximum: max, reason: recent.length ? "Dated signal within 90 days" : "No recent dated evidence (not evidence of no activity)", sources: recent.map(s => ({url:s.url,fetched_at:s.observed_at,source_date:s.source_date})) };
+  });
+  return { score: factors.reduce((sum,f) => sum+f.points,0), factors };
+}
