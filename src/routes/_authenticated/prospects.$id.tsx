@@ -52,6 +52,7 @@ import { SenderIdentitySelect } from "@/components/sender-identity-select";
 import { KnowledgeReceipt } from "@/components/knowledge-receipt";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ProspectResearch } from "@/components/prospect-research";
 import { ProspectTimeline } from "@/components/prospect-timeline";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -345,6 +346,7 @@ function ProspectDetail() {
              <ProspectTimeline prospectId={id} createdAt={prospect.created_at} activities={workflow?.activities ?? []} notes={data?.notes ?? []} outreach={data?.outreach ?? []} analyses={data?.analyses ?? []} onLog={async (kind) => logActivity(kind)} onAddNote={async (content) => { await addNote({ data: { prospect_id: id, content, scope } }); await refresh(); }} onDeleteNote={async (noteId) => { await deleteNote({ data: { id: noteId, scope } }); await refresh(); }} />
            </TabsContent>
            <TabsContent value="research">
+             <ProspectResearch key={`${id}:${acct.key}`} prospect={prospect} scope={scope} scopeKey={acct.key} />
              {report ? <><div className="mt-4"><KnowledgeReceipt ids={(analysis as { used_knowledge?: string[] } | undefined)?.used_knowledge} /></div><ReportBody report={report} websiteFetched={Boolean(analysis?.website_fetched)} fullReport={fullReportAvailable} /></> : summaryOnly ? <section className="surface mt-5 p-6"><h2 className="text-base font-semibold">Executive summary</h2><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{analysis?.executive_summary ?? analysis?.business_summary}</p><div className="mt-5 border-t border-border pt-4"><p className="text-sm">Your 3 full Free reports this month have been used. This summary remains available.</p><Button asChild size="sm" className="mt-3"><Link to="/pricing">Upgrade for the full report</Link></Button></div></section> : <div className="surface mt-5 flex flex-col items-center gap-3 px-6 py-14 text-center"><span className="flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground"><Sparkles className="size-5" aria-hidden /></span><h3 className="text-base font-semibold">No report yet</h3><p className="max-w-sm text-sm text-muted-foreground">Run an analysis to see opportunities, recommended services and evidence.</p><Button className="mt-2" onClick={runAnalysis} disabled={remaining <= 0}><Sparkles className="size-4" /> Analyze now</Button></div>}
            </TabsContent>
            <TabsContent value="engage">
