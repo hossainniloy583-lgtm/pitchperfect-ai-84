@@ -5,9 +5,9 @@ import { checkClaims } from "./claim-check";
 export const RESEARCH_MODES = ["agency_audit", "b2b_account", "local"] as const;
 export type ResearchMode = typeof RESEARCH_MODES[number];
 export const MODE_LABELS: Record<ResearchMode, string> = { agency_audit: "Agency audit", b2b_account: "B2B account", local: "Local business" };
-export const INTERNAL_PAGE_LIMITS = { free: 1, starter: 3, pro: 6, agency: 10 } as const;
+export const INTERNAL_PAGE_LIMITS = { Free: 1, Starter: 3, Pro: 6, Agency: 10 } as const satisfies Record<Tier, number>;
 export const RESEARCH_COST = 1; // One bounded page group, reserved/settled once through chargeUsage.
-export function researchAllowed(plan: Tier, mode: ResearchMode) { return plan !== "free" || mode === "local"; }
+export function researchAllowed(plan: Tier, mode: ResearchMode) { return plan !== "Free" || mode === "local"; }
 export const sourceSchema = z.object({ url: z.string().url().max(2048), fetched_at: z.string().datetime(), source_date: z.string().datetime().nullable().optional() });
 export type ResearchSource = z.infer<typeof sourceSchema>;
 export const claimSchema = z.object({ text: z.string().trim().min(1).max(1000), status: z.enum(["observed", "inferred"]), quote: z.string().max(1000).default(""), sources: z.array(sourceSchema).max(12) });

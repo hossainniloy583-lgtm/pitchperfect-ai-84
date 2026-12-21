@@ -5,7 +5,12 @@ import { scopeInput } from "./rover-scope";
 import { RESEARCH_MODES, RESEARCH_COST, INTERNAL_PAGE_LIMITS, researchAllowed } from "./prospect-research";
 const id=z.string().uuid();
 export const researchInputSchema=z.object({prospect_id:id,research_mode:z.enum(RESEARCH_MODES),request_id:id,scope:scopeInput,ideal_client_brief:z.object({industry:z.string().max(200),size:z.string().max(200),services:z.string().max(500),location:z.string().max(200)}).optional(),reviews:z.object({text:z.string().trim().min(1).max(5000),url:z.string().url().max(2048),source_date:z.string().datetime().optional()}).optional()});
-export const rerunProspectResearch=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>researchInputSchema.parse(input)).handler(async({data,context})=>(await import("./prospect-research.server")).runProspectResearch(data,context));
+export const rerunProspectResearch=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>researchInputSchema.parse(input)).handler(async({data,context})=>(await import("./prospect-research.server")).runProspectResearch({
+  prospect_id:data.prospect_id,research_mode:data.research_mode,request_id:data.request_id,
+  ...(data.scope !== undefined ? {scope:data.scope} : {}),
+  ...(data.ideal_client_brief !== undefined ? {ideal_client_brief:data.ideal_client_brief} : {}),
+  ...(data.reviews !== undefined ? {reviews:{text:data.reviews.text,url:data.reviews.url,...(data.reviews.source_date !== undefined ? {source_date:data.reviews.source_date} : {})}} : {}),
+},context));
 export const getProspectResearch=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({prospect_id:id,scope:scopeInput}).parse(input)).handler(async({data,context})=>{
   const {resolveScope,prospectInScope,applyScope}=await import("./rover-scope.server");
   const r=await resolveScope(context,data.scope,"read"); await prospectInScope(r,data.prospect_id);
