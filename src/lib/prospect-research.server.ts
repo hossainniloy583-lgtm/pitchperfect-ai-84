@@ -39,12 +39,18 @@ export function buildResearchReport(pages: ResearchPage[], mode: ResearchMode, r
       add("Location and opening hours should be confirmed from the company source excerpt; omitted details are unknown", "inferred", "");
     }
   }
-  if(reviews) signals.push({kind:"reviews",title:"Provided review excerpt",url:reviews.url,observed_at:new Date().toISOString(),source_date:reviews.source_date??null,detail:reviews.text.slice(0,500)});
-  return {claims:filterResearchClaims(claims,pages),pages:pages.map(({text:_text,html:_html,...page})=>page),signals,research_mode:mode,rendering:"Rendered pages unavailable · static HTML only",news:"News: not configured"};
+  const manualPages: ResearchPage[] = [];
+  if(reviews) {
+    const observed_at = new Date().toISOString();
+    signals.push({kind:"reviews",title:"Provided review excerpt",url:reviews.url,observed_at,source_date:reviews.source_date??null,detail:reviews.text.slice(0,500)});
+    manualPages.push({url:reviews.url,fetched_at:observed_at,source_date:reviews.source_date??null,title:"Manually provided review source (not crawled)",text:reviews.text,html:"",elapsed_ms:0,rendered:false});
+    claims.push({text:`Provided review excerpt (not independently verified): ${reviews.text.slice(0,500)}`,status:"observed",quote:reviews.text.slice(0,500),sources:[{url:reviews.url,fetched_at:observed_at,source_date:reviews.source_date??null}]});
+  }
+  return {claims:filterResearchClaims(claims,[...pages,...manualPages]),pages:pages.map(({text:_text,html:_html,...page})=>page),signals,research_mode:mode,rendering:"Rendered pages unavailable · static HTML only",news:"News: not configured"};
 }
 
 export async function runProspectResearch(input: ResearchInput, context: {supabase:any;userId:string}, deps: ResearchDependencies={}) {
-  const {resolveScope,prospectInScope,chargeUsage}=await import("./rover-scope.server");
+  const {resolveScope,prospectInScope,chargeUsage,applyScope}=await import("./rover-scope.server");
   const r=await resolveScope(context,input.scope,"edit");
   const prospect=await prospectInScope(r,input.prospect_id);
   const {getEntitlement}=await import("./entitlements.server");
@@ -59,6 +65,13 @@ export async function runProspectResearch(input: ResearchInput, context: {supaba
     const report=buildResearchReport(crawl.pages,input.research_mode,input.reviews);
     if(deps.generate) report.claims=filterResearchClaims(await deps.generate(crawl.pages,input.research_mode),crawl.pages);
     if(!report.claims.length) throw new Error("No sourced claims survived verification; no credits charged");
+    // A first-ever tool hint is not a change. Compare only two actually fetched snapshots of the same URL.
+    const previous = await applyScope(r.read.from("prospect_research_runs").select("report").eq("prospect_id",prospect.id),r.scope,context.userId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(previous.error) throw new Error("Previous research unavailable; no credits charged");
+    const old = previous.data?.report as ResearchReport | undefined;
+    for(const hint of report.signals.filter(signal=>signal.kind==="tech")) {
+      if(old?.pages?.some(p=>p.url===hint.url) && !old.signals?.some(s=>s.kind==="tech" && s.url===hint.url && s.title===hint.title)) report.signals.push({...hint,kind:"tool_change",title:`New ${hint.title}`,detail:"Markup signature appeared since the previous fetched snapshot; actual adoption unverified"});
+    }
     const brief=input.ideal_client_brief??emptyBrief;
     // Website excerpts, not a model's numeric score, are the source for fit comparisons.
     const company={industry:String(prospect["industry"]??""),size:crawl.pages.map(p=>p.text).join(" "),services:crawl.pages.map(p=>p.text).join(" "),location:[prospect["city"],prospect["country"]].filter(Boolean).join(", ")};

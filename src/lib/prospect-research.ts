@@ -8,7 +8,8 @@ export const MODE_LABELS: Record<ResearchMode, string> = { agency_audit: "Agency
 export const INTERNAL_PAGE_LIMITS = { Free: 1, Starter: 3, Pro: 6, Agency: 10 } as const satisfies Record<Tier, number>;
 export const RESEARCH_COST = 1; // One bounded page group, reserved/settled once through chargeUsage.
 export function researchAllowed(plan: Tier, mode: ResearchMode) { return plan !== "Free" || mode === "local"; }
-export const sourceSchema = z.object({ url: z.string().url().max(2048), fetched_at: z.string().datetime(), source_date: z.string().datetime().nullable().optional() });
+export const researchUrlSchema = z.string().url().max(2048).refine(value => /^https?:\/\//i.test(value), "Use an HTTP or HTTPS source URL");
+export const sourceSchema = z.object({ url: researchUrlSchema, fetched_at: z.string().datetime(), source_date: z.string().datetime().nullable().optional() });
 export type ResearchSource = z.infer<typeof sourceSchema>;
 export const claimSchema = z.object({ text: z.string().trim().min(1).max(1000), status: z.enum(["observed", "inferred"]), quote: z.string().max(1000).default(""), sources: z.array(sourceSchema).max(12) });
 export type ResearchClaim = z.infer<typeof claimSchema>;
@@ -65,8 +66,9 @@ export function robotsAllowed(text: string, rawUrl: string): boolean {
   const selected = specific.length ? specific : groups.filter(g => g.agents.includes("*"));
   const url = new URL(rawUrl); const path = url.pathname + url.search;
   const matches = selected.flatMap(g => g.rules).filter(r => {
-    const pattern = r.path.split("*").map(p => p.replace(/[.+?^{}()|[\]\\]/g, "\\$&")).join(".*");
-    try { return new RegExp("^"+pattern).test(path); } catch { return false; }
+    const anchored = r.path.endsWith("$");
+    const pattern = (anchored ? r.path.slice(0,-1) : r.path).split("*").map(p => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+    try { return new RegExp("^"+pattern+(anchored ? "$" : "")).test(path); } catch { return false; }
   }).sort((a,b) => b.path.replace(/\*/g, "").length-a.path.replace(/\*/g, "").length || Number(b.allow)-Number(a.allow));
   return matches[0]?.allow ?? true;
 }

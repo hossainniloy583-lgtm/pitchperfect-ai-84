@@ -82,7 +82,8 @@ export function computeFitEstimate(brief: IdealClientBrief, company: IdealClient
   const clean = (s: string) => s.trim().toLowerCase();
   const factors: ResearchFactor[] = (["industry", "size", "services", "location"] as const).map(key => {
     const desired = clean(brief[key]), actual = clean(company[key]);
-    const match = desired.length > 0 && actual.length > 0 && sources.length > 0 && desired.split(/[,;]+/).some(value => actual.includes(value.trim()));
+    const criteria = desired.split(/[,;]+/).map(value => value.trim()).filter(Boolean);
+    const match = criteria.length > 0 && actual.length > 0 && sources.length > 0 && criteria.some(value => actual.includes(value));
     return { key, points: match ? 25 : 0, maximum: 25, reason: !desired ? "No ideal-client criterion supplied" : !actual || !sources.length ? "Source data unavailable" : match ? "Matches supplied ideal-client criterion" : "No evidenced match", sources: actual ? sources : [] };
   });
   return { score: factors.reduce((sum,f) => sum+f.points,0), factors };
