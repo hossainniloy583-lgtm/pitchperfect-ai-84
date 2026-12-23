@@ -1,5 +1,10 @@
 # Roadmap
 
+## Prospects P3 — people
+- [ ] A. Model, deterministic/verbatim extraction, safe billing, privacy/lifecycle, unit tests; clean type/build; commit
+- [ ] B. Committee UI/list sort, fixture live/browser checks; clean type/build; commit
+- [ ] Final type/unit/live groups separately, preview, zero fixture orgs/users; no edits after sequence
+
 ## Prospects P2 — deep research
 - [ ] A. Scoped runs/signals, crawl limits/robots/SSRF, modes, scores, source verifier and credit-safe server logic; unit tests; clean type/build; commit
 - [ ] B. Research section, Fit/Timing list sorts, fixture live/browser tests; clean type/build; commit
