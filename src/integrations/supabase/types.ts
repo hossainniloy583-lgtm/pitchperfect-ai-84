@@ -5587,6 +5587,144 @@ export type Database = {
           },
         ]
       }
+      prospect_people: {
+        Row: {
+          created_at: string
+          fetched_at: string
+          full_name: string
+          id: string
+          org_id: string | null
+          prospect_id: string
+          public_email: string | null
+          public_phone: string | null
+          role_group: string
+          role_title: string
+          seniority: string
+          source_date: string | null
+          source_url: string
+          space_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fetched_at: string
+          full_name: string
+          id?: string
+          org_id?: string | null
+          prospect_id: string
+          public_email?: string | null
+          public_phone?: string | null
+          role_group: string
+          role_title: string
+          seniority: string
+          source_date?: string | null
+          source_url: string
+          space_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          fetched_at?: string
+          full_name?: string
+          id?: string
+          org_id?: string | null
+          prospect_id?: string
+          public_email?: string | null
+          public_phone?: string | null
+          role_group?: string
+          role_title?: string
+          seniority?: string
+          source_date?: string | null
+          source_url?: string
+          space_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_people_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_people_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_people_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_people_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prospect_people_removals: {
+        Row: {
+          name_hash: string
+          org_id: string | null
+          prospect_id: string
+          space_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          name_hash: string
+          org_id?: string | null
+          prospect_id: string
+          space_id?: string | null
+          user_id: string
+        }
+        Update: {
+          name_hash?: string
+          org_id?: string | null
+          prospect_id?: string
+          space_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_people_removals_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_people_removals_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_people_removals_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_people_removals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prospect_research_runs: {
         Row: {
           created_at: string
@@ -5855,6 +5993,7 @@ export type Database = {
           outcome: string | null
           outcome_reason: string | null
           owner_label: string | null
+          people_count: number
           priority: string | null
           recommended_service: string | null
           research_mode: string
@@ -5901,6 +6040,7 @@ export type Database = {
           outcome?: string | null
           outcome_reason?: string | null
           owner_label?: string | null
+          people_count?: number
           priority?: string | null
           recommended_service?: string | null
           research_mode?: string
@@ -5946,6 +6086,7 @@ export type Database = {
           outcome?: string | null
           outcome_reason?: string | null
           owner_label?: string | null
+          people_count?: number
           priority?: string | null
           recommended_service?: string | null
           research_mode?: string
@@ -8634,6 +8775,15 @@ export type Database = {
       prospect_name_city_key: {
         Args: { _city: string; _name: string }
         Returns: string
+      }
+      prospect_people_command: {
+        Args: {
+          _action: string
+          _actor: string
+          _data: Json
+          _prospect: string
+        }
+        Returns: Json
       }
       queue_agency_usage_alerts: {
         Args: { _ledger_id: string }

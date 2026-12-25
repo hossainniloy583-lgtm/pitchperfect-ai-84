@@ -43,7 +43,7 @@ export function selectResearchPages(home: string, hrefs: string[], limit: number
       const url = new URL(href, root); url.hash = "";
       if (url.hostname !== root.hostname || !/^https?:$/.test(url.protocol) || url.search || url.pathname === root.pathname || /\.(pdf|jpg|png|zip)$/i.test(url.pathname)) continue;
       const path = url.pathname.toLowerCase();
-      const rank = /about|company/.test(path) ? 5 : /services|products|solutions/.test(path) ? 4 : /pricing/.test(path) ? 3 : /careers|jobs/.test(path) ? 2 : /blog|news|press/.test(path) ? 1 : 0;
+      const rank = /team|leadership|contact|about|company/.test(path) ? 5 : /services|products|solutions/.test(path) ? 4 : /pricing/.test(path) ? 3 : /careers|jobs/.test(path) ? 2 : /blog|news|press/.test(path) ? 1 : 0;
       if (rank) candidates.set(url.toString(), rank);
     } catch { /* Untrusted malformed href. */ }
   }

@@ -1,0 +1,11 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { scopeInput } from "./rover-scope";
+const base=z.object({prospect_id:z.string().uuid(),scope:scopeInput});
+const clean=(d:z.infer<typeof base>)=>({prospect_id:d.prospect_id,...(d.scope!==undefined?{scope:d.scope}:{})});
+export const getProspectPeople=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>base.parse(d)).handler(async({data,context})=>(await import("./prospect-people.server")).readProspectPeople(clean(data),context));
+export const runPeopleResearch=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>base.extend({request_id:z.string().uuid()}).parse(d)).handler(async({data,context})=>(await import("./prospect-people.server")).runProspectPeople({...clean(data),request_id:data.request_id},context));
+export const removePerson=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>base.extend({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>(await import("./prospect-people.server")).removeProspectPerson({...clean(data),id:data.id},context));
+export const addPersonToContacts=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>base.extend({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>(await import("./prospect-people.server")).copyProspectPerson({...clean(data),id:data.id},context));
+export const exportOrganizationPeople=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>z.object({orgId:z.string().uuid()}).parse(d)).handler(async({data,context})=>(await import("./prospect-people.server")).exportOrgPeople(data.orgId,context));
